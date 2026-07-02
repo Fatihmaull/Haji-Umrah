@@ -57,9 +57,15 @@ app.use('/api/collections', collectionsRoutes);
 // AI Chat Assistant API
 app.use('/api/ai', aiRoutes);
 
-// Endpoint Health Check
-app.get('/health', (req, res) => {
-  res.json({ status: 'healthy', database: 'connected', timestamp: new Date() });
+// Serve static files from React build folder in production
+app.use(express.static(path.join(__dirname, '../../frontend/dist')));
+
+// Route fallback to React app (Single Page Application routing)
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api')) {
+    return next();
+  }
+  res.sendFile(path.join(__dirname, '../../frontend/dist/index.html'));
 });
 
 // Middleware Global Error Handler
