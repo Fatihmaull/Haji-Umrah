@@ -9,6 +9,7 @@ const agentRoutes = require('./routes/agents');
 const jamaahRoutes = require('./routes/jamaah');
 const commissionRoutes = require('./routes/commissions');
 const collectionsRoutes = require('./routes/collections');
+const aiRoutes = require('./routes/ai');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -23,14 +24,14 @@ const allowedOrigins = [
 app.use(cors({
   origin: function (origin, callback) {
     if (!origin) return callback(null, true);
-    
+
     // Periksa apakah origin diizinkan
-    const isAllowed = allowedOrigins.includes('*') || 
-                      allowedOrigins.includes(origin) || 
-                      origin.startsWith('http://localhost:') || 
-                      origin.endsWith('.vercel.app') ||
-                      origin.includes('vercel.app');
-                      
+    const isAllowed = allowedOrigins.includes('*') ||
+      allowedOrigins.includes(origin) ||
+      origin.startsWith('http://localhost:') ||
+      origin.endsWith('.vercel.app') ||
+      origin.includes('vercel.app');
+
     if (isAllowed) {
       callback(null, true);
     } else {
@@ -52,6 +53,9 @@ app.use('/api/commissions', commissionRoutes);
 
 // PocketBase-compatible collections API
 app.use('/api/collections', collectionsRoutes);
+
+// AI Chat Assistant API
+app.use('/api/ai', aiRoutes);
 
 // Endpoint Health Check
 app.get('/health', (req, res) => {

@@ -25,7 +25,7 @@ router.post('/register', (req, res) => {
   // Helper untuk melakukan pendaftaran
   const createJamaahRecord = (agentId) => {
     db.run(
-      `INSERT INTO jamaah (id, full_name, phone_number, email, identity_number, referred_by_agent_id, status) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO nwh_jamaah (id, nama, telepon, email, nik, agen_id, status) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [jamaahId, full_name, phone_number, email || null, encryptedIdNum, agentId || null, 'new'],
       function(err) {
         if (err) {
@@ -53,7 +53,7 @@ router.post('/register', (req, res) => {
 
   // Jika ada referral_code, cari agennya dahulu untuk mengunci referral (Referral Locking)
   if (referral_code) {
-    db.get('SELECT id, kyc_status FROM agents WHERE referral_code = ?', [referral_code], (err, agent) => {
+    db.get('SELECT id, kyc_status FROM nwh_agents WHERE referral_code = ?', [referral_code], (err, agent) => {
       if (err) {
         return res.status(500).json({ message: 'Database error', error: err.message });
       }
@@ -75,9 +75,10 @@ router.post('/register', (req, res) => {
  */
 router.get('/list', authenticateToken, authorizeRoles(['super_admin', 'operasional', 'finance']), (req, res) => {
   const query = `
-    SELECT j.*, a.referral_code, u.full_name as agent_name 
-    FROM jamaah j
-    LEFT JOIN agents a ON j.referred_by_agent_id = a.id
+    SELECT j.*, j.nama as full_name, j.telepon as phone_number, j.nik as identity_number,
+           a.referral_code, u.full_name as agent_name 
+    FROM nwh_jamaah j
+    LEFT JOIN nwh_agents a ON j.agen_id = a.id
     LEFT JOIN users u ON a.user_id = u.id
     ORDER BY j.created_at DESC
   `;
@@ -128,7 +129,7 @@ router.put('/:id/status', authenticateToken, authorizeRoles(['super_admin', 'ope
   }
 
   // Cari data jamaah saat ini untuk mengetahui agen perujuk
-  db.get('SELECT * FROM jamaah WHERE id = ?', [jamaahId], (err, jamaah) => {
+  db.get('SELECT * FROM nwh_jamaah WHERE id = ?', [jamaahId], (err, jamaah) => {
     if (err) return res.status(500).json({ message: 'Database error', error: err.message });
     if (!jamaah) return res.status(404).json({ message: 'Jamaah tidak ditemukan' });
 
@@ -140,7 +141,7 @@ router.put('/:id/status', authenticateToken, authorizeRoles(['super_admin', 'ope
     db.serialize(() => {
       // 1. Update status jamaah
       db.run(
-        `UPDATE jamaah SET status = ? WHERE id = ?`,
+        `UPDATE nwh_jamaah SET status = ? WHERE id = ?`,
         [status, jamaahId],
         function(err) {
           if (err) {
@@ -150,37 +151,30 @@ router.put('/:id/status', authenticateToken, authorizeRoles(['super_admin', 'ope
           logAudit(
             req.user.id, 
             'JAMAAH_STATUS_UPDATE', 
-            `Mengubah status jamaah ${jamaah.full_name} dari '${oldStatus}' menjadi '${status}'`, 
+            `Mengubah status jamaah ${jamaah.nama} dari '${oldStatus}' menjadi '${status}'`, 
             ip
           );
 
           // 2. Jika status berubah menjadi 'closed' (closing penjualan paket) dan ada agen perujuk
-          if (status === 'closed' && jamaah.referred_by_agent_id) {
-            const agentId = jamaah.referred_by_agent_id;
+          if (status === 'closed' && jamaah.agen_id) {
+            const agentId = jamaah.agen_id;
 
             // Cari konfigurasi komisi agen
-            db.get('SELECT * FROM agents WHERE id = ?', [agentId], (err, agent) => {
+            db.get('SELECT * FROM nwh_agents WHERE id = ?', [agentId], (err, agent) => {
               if (err || !agent) {
                 console.error('Gagal mengambil data agen untuk komisi:', err ? err.message : 'Not Found');
                 return;
               }
 
               // Kalkulasi nominal komisi
-              let commissionAmount = 0;
-              if (agent.commission_type === 'flat') {
-                commissionAmount = agent.commission_flat; // default Rp 1.500.000
-              } else {
-                // Asumsi harga paket default untuk kalkulasi persentase adalah Rp 35.000.000 (jika memakai rate)
-                const ASSUMED_PACKAGE_PRICE = 35000000;
-                commissionAmount = ASSUMED_PACKAGE_PRICE * agent.commission_rate;
-              }
+              let commissionAmount = 1500000; // default flat Rp 1.500.000
 
               // Cek apakah komisi untuk jamaah ini sudah pernah dicatat (mencegah duplikasi komisi)
-              db.get('SELECT id FROM commissions WHERE agent_id = ? AND jamaah_id = ?', [agentId, jamaahId], (err, comm) => {
+              db.get('SELECT id FROM nwh_komisi WHERE agen_id = ? AND jamaah_id = ?', [agentId, jamaahId], (err, comm) => {
                 if (!comm) {
                   const commissionId = crypto.randomUUID();
                   db.run(
-                    `INSERT INTO commissions (id, agent_id, jamaah_id, amount, payout_status) VALUES (?, ?, ?, ?, ?)`,
+                    `INSERT INTO nwh_komisi (id, agen_id, jamaah_id, nominal_komisi, status) VALUES (?, ?, ?, ?, ?)`,
                     [commissionId, agentId, jamaahId, commissionAmount, 'unpaid'],
                     function(err) {
                       if (err) {
@@ -189,7 +183,7 @@ router.put('/:id/status', authenticateToken, authorizeRoles(['super_admin', 'ope
                         logAudit(
                           'SYSTEM', 
                           'COMMISSION_GENERATED', 
-                          `Komisi otomatis dihasilkan untuk Agen ID: ${agentId} sebesar Rp ${commissionAmount.toLocaleString('id-ID')} atas closing jamaah ${jamaah.full_name}`, 
+                          `Komisi otomatis dihasilkan untuk Agen ID: ${agentId} sebesar Rp ${commissionAmount.toLocaleString('id-ID')} atas closing jamaah ${jamaah.nama}`, 
                           '127.0.0.1'
                         );
                       }
@@ -225,12 +219,12 @@ router.put('/agents/:id/kyc-verify', authenticateToken, authorizeRoles(['super_a
   }
 
   // Dapatkan info user agen dahulu
-  db.get('SELECT a.*, u.full_name, u.email FROM agents a JOIN users u ON a.user_id = u.id WHERE a.id = ?', [agentId], (err, agent) => {
+  db.get('SELECT a.*, u.full_name, u.email FROM nwh_agents a JOIN users u ON a.user_id = u.id WHERE a.id = ?', [agentId], (err, agent) => {
     if (err) return res.status(500).json({ message: 'Database error', error: err.message });
     if (!agent) return res.status(404).json({ message: 'Agen tidak ditemukan' });
 
     db.run(
-      `UPDATE agents SET kyc_status = ? WHERE id = ?`,
+      `UPDATE nwh_agents SET kyc_status = ? WHERE id = ?`,
       [kyc_status, agentId],
       function(err) {
         if (err) return res.status(500).json({ message: 'Gagal memverifikasi KYC agen', error: err.message });
@@ -259,9 +253,9 @@ router.put('/agents/:id/kyc-verify', authenticateToken, authorizeRoles(['super_a
 router.get('/agents/list', authenticateToken, authorizeRoles(['super_admin', 'operasional', 'finance']), (req, res) => {
   const query = `
     SELECT a.*, u.full_name, u.email, 
-      (SELECT COUNT(*) FROM jamaah WHERE referred_by_agent_id = a.id) as total_leads,
-      (SELECT COUNT(*) FROM jamaah WHERE referred_by_agent_id = a.id AND status = 'closed') as closing_leads
-    FROM agents a
+      (SELECT COUNT(*) FROM nwh_jamaah WHERE agen_id = a.id) as total_leads,
+      (SELECT COUNT(*) FROM nwh_jamaah WHERE agen_id = a.id AND status = 'closed') as closing_leads
+    FROM nwh_agents a
     JOIN users u ON a.user_id = u.id
     ORDER BY a.created_at DESC
   `;
@@ -270,7 +264,7 @@ router.get('/agents/list', authenticateToken, authorizeRoles(['super_admin', 'op
     if (err) return res.status(500).json({ message: 'Database error', error: err.message });
     const processedRows = rows.map(row => ({
       ...row,
-      identity_number: decrypt(row.identity_number)
+      identity_number: decrypt(row.ktp)
     }));
     return res.json(processedRows);
   });

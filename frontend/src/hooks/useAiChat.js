@@ -72,6 +72,7 @@ export const useAiChat = (userRole = 'user') => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': pb.authStore?.token ? `Bearer ${pb.authStore.token}` : '',
           'x-user-id': currentUser.id
         },
         body: JSON.stringify({ message: text })

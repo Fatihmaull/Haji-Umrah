@@ -52,9 +52,9 @@ const KunjunganSitePage = () => {
     },
     { header: 'Paket', accessor: 'paket' },
     { header: 'Lokasi', accessor: 'lokasi' },
-    { 
-      header: 'Durasi', 
-      render: (row) => row.durasi ? `${row.durasi} Jam` : '-'
+    {
+      header: 'Durasi',
+      render: (row) => (Number(row.durasi) ? `${Number(row.durasi)} menit` : '-')
     },
     { 
       header: 'Aksi', 
@@ -67,7 +67,7 @@ const KunjunganSitePage = () => {
     { name: 'Apr', kunjungan: 22 }, { name: 'Mei', kunjungan: 28 }, { name: 'Jun', kunjungan: 10 }
   ];
 
-  const avgDuration = data.length ? Math.round(data.reduce((a,c)=>a+(c.durasi||0),0)/data.length) : 0;
+  const avgDuration = data.length ? Math.round(data.reduce((a, c) => a + (Number(c.durasi) || 0), 0) / data.length) : 0;
 
   return (
     <Layout>
@@ -89,7 +89,7 @@ const KunjunganSitePage = () => {
           />
           <DashboardCardComponent
             title="Rata-rata Durasi"
-            value={`${avgDuration} Jam`}
+            value={`${avgDuration} menit`}
             icon={Clock}
             variant="orange"
             description="Per pertemuan"

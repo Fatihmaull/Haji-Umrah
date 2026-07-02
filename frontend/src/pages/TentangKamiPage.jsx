@@ -13,7 +13,7 @@ const TentangKamiPage = () => {
       </Helmet>
 
       {/* Hero Section */}
-      <section className="relative py-24 lg:py-32 bg-[hsl(var(--primary))] text-white overflow-hidden">
+      <section className="relative pt-40 pb-24 lg:pt-48 lg:pb-32 bg-[hsl(var(--primary))] text-white overflow-hidden">
         <div className="absolute inset-0 z-0 opacity-20 bg-[url('https://images.unsplash.com/photo-1565552645632-d725f8bfc19a')] bg-cover bg-center mix-blend-overlay"></div>
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <span className="inline-block py-1 px-3 rounded-full bg-[hsl(var(--secondary))]/10 text-[hsl(var(--secondary))] text-sm font-semibold tracking-wider uppercase mb-6 border border-[hsl(var(--secondary))]/20">

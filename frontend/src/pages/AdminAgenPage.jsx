@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
 import AdminLayout from '@/components/AdminLayout.jsx';
-import { Search, UserCheck, XCircle, Eye } from 'lucide-react';
+import { Search, UserCheck, XCircle, Eye, PauseCircle, PlayCircle } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient.js';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -66,16 +66,40 @@ const AdminAgenPage = () => {
     }
   };
 
+  const handleToggleSuspend = async (agent, newStatus) => {
+    try {
+      await pb.collection('nwh_agents').update(agent.id, {
+        status: newStatus
+      }, { $autoCancel: false });
+      
+      const msg = newStatus === 'Active' ? 'Akses agen berhasil diaktifkan kembali' : 'Akses agen berhasil ditangguhkan (suspend)';
+      toast.success(msg);
+      fetchAgents();
+    } catch (error) {
+      toast.error('Gagal mengubah status penangguhan agen');
+    }
+  };
+
   const filteredAgents = agents.filter(a => {
-    const matchFilter = filter ? a.approval_status === filter : true;
+    const matchFilter = filter ? (a.approval_status || '').toLowerCase() === filter.toLowerCase() : true;
     const matchSearch = (a.nama||'').toLowerCase().includes(search.toLowerCase()) || (a.email||'').toLowerCase().includes(search.toLowerCase());
     return matchFilter && matchSearch;
   });
 
-  const renderBadge = (status) => {
-    const s = (status || '').toLowerCase();
-    if (s === 'approved') return <span className="admin-badge-green">Approved</span>;
-    if (s === 'rejected') return <span className="admin-badge-red">Rejected</span>;
+  const renderBadge = (agen) => {
+    const appStatus = (agen.approval_status || '').toLowerCase();
+    if (appStatus === 'approved') {
+      if (agen.status === 'Inactive') {
+        return (
+          <span className="flex flex-col gap-1 w-fit">
+            <span className="admin-badge-green text-center">Approved</span>
+            <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-yellow-100 text-yellow-800 border border-yellow-200 text-center">Suspended</span>
+          </span>
+        );
+      }
+      return <span className="admin-badge-green">Approved</span>;
+    }
+    if (appStatus === 'rejected') return <span className="admin-badge-red">Rejected</span>;
     return <span className="admin-badge-orange">Pending</span>;
   };
 
@@ -129,14 +153,26 @@ const AdminAgenPage = () => {
                       <div className="text-xs text-gray-500">{agen.phone}</div>
                     </td>
                     <td>{new Date(agen.created).toLocaleDateString('id-ID')}</td>
-                    <td>{renderBadge(agen.approval_status)}</td>
+                     <td>{renderBadge(agen)}</td>
                     <td className="text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button onClick={() => { setSelectedAgent(agen); setIsDetailOpen(true); }} className="p-1.5 text-gray-500 hover:bg-gray-100 rounded" title="Detail"><Eye className="w-4 h-4"/></button>
-                        {agen.approval_status === 'Pending' && (
+                        
+                        {((agen.approval_status || '').toLowerCase() !== 'approved') ? (
                           <>
                             <button onClick={() => { setSelectedAgent(agen); setIsApproveOpen(true); }} className="p-1.5 text-green-600 hover:bg-green-50 rounded" title="Approve"><UserCheck className="w-4 h-4"/></button>
-                            <button onClick={() => { setSelectedAgent(agen); setIsRejectOpen(true); }} className="p-1.5 text-red-600 hover:bg-red-50 rounded" title="Reject"><XCircle className="w-4 h-4"/></button>
+                            {((agen.approval_status || '').toLowerCase() !== 'rejected') && (
+                              <button onClick={() => { setSelectedAgent(agen); setIsRejectOpen(true); }} className="p-1.5 text-red-600 hover:bg-red-50 rounded" title="Reject"><XCircle className="w-4 h-4"/></button>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            {agen.status === 'Active' ? (
+                              <button onClick={() => handleToggleSuspend(agen, 'Inactive')} className="p-1.5 text-yellow-600 hover:bg-yellow-50 rounded" title="Suspend"><PauseCircle className="w-4 h-4"/></button>
+                            ) : (
+                              <button onClick={() => handleToggleSuspend(agen, 'Active')} className="p-1.5 text-green-600 hover:bg-green-50 rounded" title="Re-activate"><PlayCircle className="w-4 h-4"/></button>
+                            )}
+                            <button onClick={() => { setSelectedAgent(agen); setIsRejectOpen(true); }} className="p-1.5 text-red-600 hover:bg-red-50 rounded" title="Revoke"><XCircle className="w-4 h-4"/></button>
                           </>
                         )}
                       </div>

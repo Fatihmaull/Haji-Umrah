@@ -122,7 +122,6 @@ function ensureDefaultUsersExist() {
     db.get('SELECT id FROM users WHERE email = ?', ['jane@email.com'], (err, row) => {
       if (!row) {
         const userId = crypto.randomUUID();
-        const agentId = crypto.randomUUID();
         const hash = bcrypt.hashSync('password123', salt);
         const { encrypt } = require('./utils/crypto');
         const encryptedNik = encrypt('1234567890123456');
@@ -133,22 +132,18 @@ function ensureDefaultUsersExist() {
           (err) => {
             if (!err) {
               db.run(
-                `INSERT INTO agents (id, user_id, referral_code, kyc_status, identity_number, commission_type) VALUES (?, ?, ?, ?, ?, ?)`,
-                [agentId, userId, 'REF-DAC38D', 'verified', encryptedNik, 'flat'],
+                `INSERT INTO nwh_agents (id, user_id, nama, email, referral_code, kyc_status, ktp, fee_percentage, status, approval_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [userId, userId, 'Jane Doe', 'jane@email.com', 'REF-DAC38D', 'verified', encryptedNik, 0.05, 'Active', 'Approved'],
                 () => {
                   console.log('Agent Jane Doe seeded.');
-                  checkAndSeedJamaah(agentId);
+                  checkAndSeedJamaah(userId);
                 }
               );
             }
           }
         );
       } else {
-        db.get('SELECT id FROM agents WHERE user_id = ?', [row.id], (err, agentRow) => {
-          if (agentRow) {
-            checkAndSeedJamaah(agentRow.id);
-          }
-        });
+        checkAndSeedJamaah(row.id);
       }
     });
 
@@ -156,7 +151,6 @@ function ensureDefaultUsersExist() {
     db.get('SELECT id FROM users WHERE email = ?', ['john@email.com'], (err, row) => {
       if (!row) {
         const userId = crypto.randomUUID();
-        const agentId = crypto.randomUUID();
         const hash = bcrypt.hashSync('password123', salt);
         const { encrypt } = require('./utils/crypto');
         const encryptedNik = encrypt('1122334455667788');
@@ -167,8 +161,8 @@ function ensureDefaultUsersExist() {
           (err) => {
             if (!err) {
               db.run(
-                `INSERT INTO agents (id, user_id, referral_code, kyc_status, identity_number, commission_type) VALUES (?, ?, ?, ?, ?, ?)`,
-                [agentId, userId, 'REF-JOHN99', 'verified', encryptedNik, 'flat'],
+                `INSERT INTO nwh_agents (id, user_id, nama, email, referral_code, kyc_status, ktp, fee_percentage, status, approval_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [userId, userId, 'John Smith', 'john@email.com', 'REF-JOHN99', 'verified', encryptedNik, 0.05, 'Active', 'Approved'],
                 () => {
                   console.log('Agent John Smith seeded.');
                 }
@@ -182,11 +176,11 @@ function ensureDefaultUsersExist() {
 }
 
 function checkAndSeedJamaah(janeAgentId) {
-  db.get('SELECT COUNT(*) as count FROM jamaah', (err, row) => {
+  db.get('SELECT COUNT(*) as count FROM nwh_jamaah', (err, row) => {
     if (err) return;
     if (!row || row.count < 10) {
       console.log('Populating database with 120+ jamaah records...');
-      db.get('SELECT id FROM agents WHERE referral_code = ?', ['REF-JOHN99'], (err, johnRow) => {
+      db.get('SELECT id FROM nwh_agents WHERE referral_code = ?', ['REF-JOHN99'], (err, johnRow) => {
         const johnId = johnRow ? johnRow.id : null;
         seedDemoData(janeAgentId, johnId);
       });
@@ -244,7 +238,7 @@ function seedDemoData(janeAgentId, johnAgentId) {
       const jamaahId = crypto.randomUUID();
 
       db.run(
-        `INSERT INTO jamaah (id, full_name, phone_number, email, identity_number, referred_by_agent_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO nwh_jamaah (id, nama, telepon, email, nik, agen_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [jamaahId, fullName, phone, email, encryptedNik, referredAgentId, status, createdStr]
       );
 
@@ -255,7 +249,7 @@ function seedDemoData(janeAgentId, johnAgentId) {
         const commAmount = 1500000;
         
         db.run(
-          `INSERT INTO commissions (id, agent_id, jamaah_id, amount, payout_status, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO nwh_komisi (id, agen_id, jamaah_id, nominal_komisi, status, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
           [commId, referredAgentId, jamaahId, commAmount, payoutStatus, createdStr]
         );
       }

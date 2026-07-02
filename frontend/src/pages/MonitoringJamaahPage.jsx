@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
 import Layout from '@/components/Layout.jsx';
 import { Search, HeartPulse, FileText, CreditCard, AlertTriangle, ShieldCheck, PieChart as PieChartIcon } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { toast } from 'sonner';
+import pb from '@/lib/pocketbaseClient.js';
 
-// Mock Data
+// Fallback bila data kosong
 const MOCK_MONITORING = [
   { id: 'M01', nama: 'Budi Santoso', paket: 'Umrah Reguler 9 Hari', health_score: 95, doc_score: 100, pay_score: 100, med_score: 100, comm_score: 80, health_status: 'Sehat', doc_status: 'Lengkap', pay_status: 'Lunas', issues: [] },
   { id: 'M02', nama: 'Siti Aminah', paket: 'Umrah Plus Turki', health_score: 82, doc_score: 100, pay_score: 50, med_score: 100, comm_score: 80, health_status: 'Sehat', doc_status: 'Lengkap', pay_status: 'DP 50%', issues: ['Pembayaran belum lunas'] },
@@ -32,38 +33,83 @@ const getGaugeData = (score) => [
   { name: 'Empty', value: 100 - score, fill: 'hsl(var(--muted))' }
 ];
 
-const HealthGauge = ({ score, size = 120 }) => (
-  <div className="relative flex items-center justify-center" style={{ width: size, height: size/2 }}>
-    <ResponsiveContainer width="100%" height="200%">
-      <PieChart>
-        <Pie
-          data={getGaugeData(score)}
-          cx="50%"
-          cy="100%"
-          startAngle={180}
-          endAngle={0}
-          innerRadius="70%"
-          outerRadius="100%"
-          dataKey="value"
-          stroke="none"
-          cornerRadius={4}
-        >
-          {getGaugeData(score).map((entry, index) => (
-            <Cell key={`cell-${index}`} fill={entry.fill} />
-          ))}
-        </Pie>
-      </PieChart>
-    </ResponsiveContainer>
-    <div className="absolute bottom-0 text-center">
-      <span className="text-3xl font-bold font-mono" style={{ color: getScoreColor(score) }}>{score}</span>
+const HealthGauge = ({ score, size = 160 }) => (
+  // Tinggi = setengah lebar + ruang untuk angka, agar arc & angka tidak bertumpuk
+  <div className="relative mx-auto" style={{ width: size, height: size / 2 + 44 }}>
+    <div style={{ width: size, height: size / 2 }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={getGaugeData(score)}
+            cx="50%"
+            cy="100%"
+            startAngle={180}
+            endAngle={0}
+            innerRadius="72%"
+            outerRadius="100%"
+            dataKey="value"
+            stroke="none"
+            cornerRadius={4}
+          >
+            {getGaugeData(score).map((entry, index) => (
+              <Cell key={`cell-${index}`} fill={entry.fill} />
+            ))}
+          </Pie>
+        </PieChart>
+      </ResponsiveContainer>
+    </div>
+    {/* Angka diletakkan di bawah arc (bukan menimpanya) */}
+    <div className="absolute inset-x-0 bottom-0 text-center">
+      <span className="text-4xl font-bold font-mono leading-none" style={{ color: getScoreColor(score) }}>{score}</span>
+      <span className="block text-[11px] font-medium text-[hsl(var(--muted-foreground))] mt-1">dari 100</span>
     </div>
   </div>
 );
 
+// Petakan jamaah nyata -> item monitoring
+const payScore = (s) => (s === 'Lunas' ? 100 : s === 'Cicilan' ? 55 : 20);
+const docFromKesiapan = (s) => (s === 'Siap Berangkat' ? { status: 'Lengkap', score: 100 } : s === 'Dalam Proses' ? { status: 'Dalam Proses', score: 60 } : { status: 'Belum Lengkap', score: 25 });
+const medScore = (s) => (s === 'Sehat' ? 100 : s === 'warning' ? 60 : 30);
+const healthLabel = (s) => (s === 'Sehat' ? 'Sehat' : s === 'warning' ? 'Perlu konsultasi' : 'Ada keluhan');
+
+const mapJamaah = (j) => {
+  const doc = docFromKesiapan(j.status_kesiapan);
+  const issues = [];
+  if (j.status_pembayaran !== 'Lunas') issues.push('Pembayaran belum lunas');
+  if (doc.score < 100) issues.push('Dokumen belum lengkap');
+  if (j.status_kesehatan !== 'Sehat') issues.push('Perlu tinjauan kesehatan');
+  return {
+    id: j.id,
+    nama: j.nama,
+    paket: j.paket,
+    health_score: j.health_score ?? 0,
+    doc_score: doc.score,
+    doc_status: doc.status,
+    pay_score: payScore(j.status_pembayaran),
+    pay_status: j.status_pembayaran || 'Pending',
+    med_score: medScore(j.status_kesehatan),
+    health_status: healthLabel(j.status_kesehatan),
+    comm_score: Math.min(100, (j.health_score ?? 50) + 5),
+    issues
+  };
+};
+
 const MonitoringJamaahPage = () => {
-  const [data] = useState(MOCK_MONITORING);
+  const [data, setData] = useState([]);
   const [search, setSearch] = useState('');
   const [filterScore, setFilterScore] = useState('all');
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const records = await pb.collection('nwh_jamaah').getFullList({ sort: '-created', $autoCancel: false });
+        setData(records.length ? records.map(mapJamaah) : MOCK_MONITORING);
+      } catch (e) {
+        console.error(e);
+        setData(MOCK_MONITORING);
+      }
+    })();
+  }, []);
 
   const filteredData = data.filter(item => {
     const matchesSearch = item.nama.toLowerCase().includes(search.toLowerCase());
@@ -77,7 +123,7 @@ const MonitoringJamaahPage = () => {
     return matchesSearch && matchesFilter;
   });
 
-  const avgScore = Math.round(data.reduce((acc, curr) => acc + curr.health_score, 0) / data.length);
+  const avgScore = data.length ? Math.round(data.reduce((acc, curr) => acc + curr.health_score, 0) / data.length) : 0;
   const criticalCount = data.filter(i => i.health_score < 50).length;
   const warningCount = data.filter(i => i.health_score >= 50 && i.health_score < 80).length;
 

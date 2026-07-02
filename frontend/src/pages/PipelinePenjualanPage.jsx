@@ -182,62 +182,64 @@ const PipelinePenjualanPage = () => {
       </div>
 
       {/* Kanban Board */}
-      <div className="flex gap-6 overflow-x-auto pb-8 hide-scrollbar min-h-[600px] h-[calc(100vh-400px)] items-start">
-        {STAGES.map(stage => {
-          const stageItems = filteredItems.filter(i => i.stage === stage.id);
-          const isOver = dragOverStage === stage.id;
-          
-          return (
-            <div 
-              key={stage.id}
-              className={`flex-shrink-0 w-80 flex flex-col h-full max-h-full bg-[hsl(var(--muted))]/30 rounded-3xl border ${isOver ? `border-[hsl(var(--primary))] bg-[hsl(var(--primary))]/5 shadow-inner` : 'border-[hsl(var(--border))]'} transition-all duration-200`}
-              onDragOver={(e) => handleDragOver(e, stage.id)}
-              onDragLeave={handleDragLeave}
-              onDrop={(e) => handleDrop(e, stage.id)}
-            >
-              {/* Column Header */}
-              <div className="p-4 flex items-center justify-between border-b border-[hsl(var(--border))] bg-white/50 rounded-t-3xl">
-                <div className="flex items-center gap-2">
-                  <span className={`w-3 h-3 rounded-full ${stage.color}`}></span>
-                  <h3 className="font-bold text-[hsl(var(--secondary))]">{stage.title}</h3>
+      <div className="overflow-x-auto custom-scrollbar pb-8">
+        <div className="flex gap-6 min-w-max min-h-[600px] h-[calc(100vh-320px)] items-start">
+          {STAGES.map(stage => {
+            const stageItems = filteredItems.filter(i => i.stage === stage.id);
+            const isOver = dragOverStage === stage.id;
+            
+            return (
+              <div 
+                key={stage.id}
+                className={`flex-shrink-0 w-80 flex flex-col h-full max-h-full bg-[hsl(var(--muted))]/30 rounded-3xl border ${isOver ? `border-[hsl(var(--primary))] bg-[hsl(var(--primary))]/5 shadow-inner` : 'border-[hsl(var(--border))]'} transition-all duration-200`}
+                onDragOver={(e) => handleDragOver(e, stage.id)}
+                onDragLeave={handleDragLeave}
+                onDrop={(e) => handleDrop(e, stage.id)}
+              >
+                {/* Column Header */}
+                <div className="p-4 flex items-center justify-between border-b border-[hsl(var(--border))] bg-white/50 rounded-t-3xl">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-3 h-3 rounded-full ${stage.color}`}></span>
+                    <h3 className="font-bold text-[hsl(var(--secondary))]">{stage.title}</h3>
+                  </div>
+                  <span className="bg-white px-2.5 py-0.5 rounded-full text-xs font-bold shadow-sm border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]">
+                    {stageItems.length}
+                  </span>
                 </div>
-                <span className="bg-white px-2.5 py-0.5 rounded-full text-xs font-bold shadow-sm border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]">
-                  {stageItems.length}
-                </span>
-              </div>
-              
-              {/* Column Content */}
-              <div className="flex-1 p-3 overflow-y-auto custom-scrollbar flex flex-col gap-3">
-                {stageItems.map(item => (
-                  <div 
-                    key={item.id}
-                    draggable
-                    onDragStart={(e) => handleDragStart(e, item.id)}
-                    onDragEnd={handleDragEnd}
-                    onClick={() => openModal(item)}
-                    className="bg-white p-4 rounded-2xl border border-[hsl(var(--border))] shadow-sm hover:shadow-md hover:-translate-y-1 transition-all cursor-grab active:cursor-grabbing group relative"
-                  >
-                    <div className={`absolute top-0 left-0 w-1 h-full rounded-l-2xl ${stage.color}`}></div>
-                    <div className="mb-2">
-                      <h4 className="font-bold text-[hsl(var(--secondary))] text-sm mb-1">{item.nama}</h4>
-                      <p className="text-xs text-[hsl(var(--muted-foreground))] line-clamp-1">{item.paket}</p>
-                    </div>
-                    <div className="flex items-center justify-between mt-4 text-xs font-medium text-[hsl(var(--muted-foreground))]">
-                      <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> {item.lokasi.split(' ')[0]}</span>
-                      <span>{new Date(item.tanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</span>
-                    </div>
-                  </div>
-                ))}
                 
-                {stageItems.length === 0 && (
-                  <div className="h-24 border-2 border-dashed border-[hsl(var(--border))] rounded-2xl flex items-center justify-center text-[hsl(var(--muted-foreground))] text-sm">
-                    Drop ke sini
-                  </div>
-                )}
+                {/* Column Content */}
+                <div className="flex-1 p-3 overflow-y-auto custom-scrollbar flex flex-col gap-3">
+                  {stageItems.map(item => (
+                    <div 
+                      key={item.id}
+                      draggable
+                      onDragStart={(e) => handleDragStart(e, item.id)}
+                      onDragEnd={handleDragEnd}
+                      onClick={() => openModal(item)}
+                      className="bg-white p-4 rounded-2xl border border-[hsl(var(--border))] shadow-sm hover:shadow-md hover:-translate-y-1 transition-all cursor-grab active:cursor-grabbing group relative"
+                    >
+                      <div className={`absolute top-0 left-0 w-1 h-full rounded-l-2xl ${stage.color}`}></div>
+                      <div className="mb-2">
+                        <h4 className="font-bold text-[hsl(var(--secondary))] text-sm mb-1">{item.nama}</h4>
+                        <p className="text-xs text-[hsl(var(--muted-foreground))] line-clamp-1">{item.paket}</p>
+                      </div>
+                      <div className="flex items-center justify-between mt-4 text-xs font-medium text-[hsl(var(--muted-foreground))]">
+                        <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> {item.lokasi.split(' ')[0]}</span>
+                        <span>{new Date(item.tanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</span>
+                      </div>
+                    </div>
+                  ))}
+                  
+                  {stageItems.length === 0 && (
+                    <div className="h-24 border-2 border-dashed border-[hsl(var(--border))] rounded-2xl flex items-center justify-center text-[hsl(var(--muted-foreground))] text-sm">
+                      Drop ke sini
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
       {/* Detail Modal */}

@@ -13,7 +13,7 @@ router.get('/dashboard', authenticateToken, authorizeRoles(['agent']), (req, res
   const userId = req.user.id;
 
   // Temukan agent record terlebih dahulu
-  db.get('SELECT * FROM agents WHERE user_id = ?', [userId], (err, agent) => {
+  db.get('SELECT * FROM nwh_agents WHERE user_id = ?', [userId], (err, agent) => {
     if (err) {
       return res.status(500).json({ message: 'Database error', error: err.message });
     }
@@ -25,22 +25,22 @@ router.get('/dashboard', authenticateToken, authorizeRoles(['agent']), (req, res
 
     // Kumpulan query untuk metrik dashboard
     // 1. Total Leads (Semua jamaah yang terdaftar lewat referral agen ini)
-    const qTotalLeads = `SELECT COUNT(*) as count FROM jamaah WHERE referred_by_agent_id = ?`;
+    const qTotalLeads = `SELECT COUNT(*) as count FROM nwh_jamaah WHERE agen_id = ?`;
     
     // 2. Total Closing (Jamaah yang statusnya 'closed')
-    const qClosedLeads = `SELECT COUNT(*) as count FROM jamaah WHERE referred_by_agent_id = ? AND status = 'closed'`;
+    const qClosedLeads = `SELECT COUNT(*) as count FROM nwh_jamaah WHERE agen_id = ? AND status = 'closed'`;
     
     // 3. Estimasi Komisi & Komisi Dibayar
     const qCommissions = `
       SELECT 
-        SUM(CASE WHEN payout_status = 'unpaid' THEN amount ELSE 0 END) as pending_commission,
-        SUM(CASE WHEN payout_status = 'paid' THEN amount ELSE 0 END) as paid_commission
-      FROM commissions 
-      WHERE agent_id = ?
+        SUM(CASE WHEN status = 'unpaid' OR status = 'pending' THEN nominal_komisi ELSE 0 END) as pending_commission,
+        SUM(CASE WHEN status = 'paid' THEN nominal_komisi ELSE 0 END) as paid_commission
+      FROM nwh_komisi 
+      WHERE agen_id = ?
     `;
 
     // 4. Daftar Leads Terbaru
-    const qLeadsList = `SELECT id, full_name, phone_number, email, status, created_at FROM jamaah WHERE referred_by_agent_id = ? ORDER BY created_at DESC LIMIT 10`;
+    const qLeadsList = `SELECT id, nama as full_name, telepon as phone_number, email, status, created_at FROM nwh_jamaah WHERE agen_id = ? ORDER BY created_at DESC LIMIT 10`;
 
     db.get(qTotalLeads, [agentId], (err, rowLeads) => {
       if (err) return res.status(500).json({ message: 'Error query leads count' });
@@ -59,10 +59,10 @@ router.get('/dashboard', authenticateToken, authorizeRoles(['agent']), (req, res
                 id: agent.id,
                 referral_code: agent.referral_code,
                 kyc_status: agent.kyc_status,
-                identity_number: decrypt(agent.identity_number),
-                commission_type: agent.commission_type,
-                commission_flat: agent.commission_flat,
-                commission_rate: agent.commission_rate
+                identity_number: decrypt(agent.ktp),
+                commission_type: 'flat',
+                commission_flat: 1500000,
+                commission_rate: agent.fee_percentage || 0.05
               },
               metrics: {
                 total_leads: rowLeads.count || 0,
@@ -95,7 +95,7 @@ router.post('/kyc', authenticateToken, authorizeRoles(['agent']), (req, res) => 
 
   const encryptedIdNum = encrypt(identity_number);
   db.run(
-    `UPDATE agents SET identity_number = ?, kyc_status = 'pending' WHERE user_id = ?`,
+    `UPDATE nwh_agents SET ktp = ?, kyc_status = 'pending' WHERE user_id = ?`,
     [encryptedIdNum, userId],
     function(err) {
       if (err) {

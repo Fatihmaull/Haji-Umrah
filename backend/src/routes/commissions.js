@@ -12,17 +12,18 @@ router.get('/', authenticateToken, authorizeRoles(['super_admin', 'finance', 'op
   const { payout_status } = req.query;
   
   let query = `
-    SELECT c.*, a.referral_code, u.full_name as agent_name, u.email as agent_email, 
-           j.full_name as jamaah_name, j.phone_number as jamaah_phone, j.status as jamaah_status
-    FROM commissions c
-    JOIN agents a ON c.agent_id = a.id
+    SELECT c.id, c.agen_id, c.jamaah_id, c.nominal_komisi as amount, c.status as payout_status, c.created_at,
+           a.referral_code, u.full_name as agent_name, u.email as agent_email, 
+           j.nama as jamaah_name, j.telepon as jamaah_phone, j.status as jamaah_status
+    FROM nwh_komisi c
+    JOIN nwh_agents a ON c.agen_id = a.id
     JOIN users u ON a.user_id = u.id
-    JOIN jamaah j ON c.jamaah_id = j.id
+    JOIN nwh_jamaah j ON c.jamaah_id = j.id
   `;
   
   const params = [];
   if (payout_status && ['unpaid', 'paid'].includes(payout_status)) {
-    query += ` WHERE c.payout_status = ?`;
+    query += ` WHERE c.status = ?`;
     params.push(payout_status);
   }
   
@@ -44,7 +45,7 @@ router.get('/my', authenticateToken, authorizeRoles(['agent']), (req, res) => {
   const userId = req.user.id;
 
   // Temukan agent record terlebih dahulu demi keamanan & konsistensi
-  db.get('SELECT id FROM agents WHERE user_id = ?', [userId], (err, agent) => {
+  db.get('SELECT id FROM nwh_agents WHERE user_id = ?', [userId], (err, agent) => {
     if (err) {
       return res.status(500).json({ message: 'Database error', error: err.message });
     }
@@ -54,10 +55,11 @@ router.get('/my', authenticateToken, authorizeRoles(['agent']), (req, res) => {
 
     const agentId = agent.id;
     const query = `
-      SELECT c.*, j.full_name as jamaah_name, j.status as jamaah_status, j.created_at as jamaah_created_at
-      FROM commissions c
-      JOIN jamaah j ON c.jamaah_id = j.id
-      WHERE c.agent_id = ?
+      SELECT c.id, c.agen_id, c.jamaah_id, c.nominal_komisi as amount, c.status as payout_status, c.created_at,
+             j.nama as jamaah_name, j.status as jamaah_status, j.created_at as jamaah_created_at
+      FROM nwh_komisi c
+      JOIN nwh_jamaah j ON c.jamaah_id = j.id
+      WHERE c.agen_id = ?
       ORDER BY c.created_at DESC
     `;
 
@@ -80,11 +82,12 @@ router.put('/:id/pay', authenticateToken, authorizeRoles(['super_admin', 'financ
 
   // Ambil detail komisi dahulu untuk logging audit
   const queryFind = `
-    SELECT c.*, u.full_name as agent_name, u.email as agent_email, j.full_name as jamaah_name
-    FROM commissions c
-    JOIN agents a ON c.agent_id = a.id
+    SELECT c.id, c.agen_id, c.jamaah_id, c.nominal_komisi as amount, c.status as payout_status,
+           u.full_name as agent_name, u.email as agent_email, j.nama as jamaah_name
+    FROM nwh_komisi c
+    JOIN nwh_agents a ON c.agen_id = a.id
     JOIN users u ON a.user_id = u.id
-    JOIN jamaah j ON c.jamaah_id = j.id
+    JOIN nwh_jamaah j ON c.jamaah_id = j.id
     WHERE c.id = ?
   `;
 
@@ -102,7 +105,7 @@ router.put('/:id/pay', authenticateToken, authorizeRoles(['super_admin', 'financ
 
     // Update status pembayaran komisi
     db.run(
-      `UPDATE commissions SET payout_status = 'paid' WHERE id = ?`,
+      `UPDATE nwh_komisi SET status = 'paid' WHERE id = ?`,
       [commissionId],
       function(err) {
         if (err) {

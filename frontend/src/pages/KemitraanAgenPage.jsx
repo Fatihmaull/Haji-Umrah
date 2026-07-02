@@ -57,7 +57,7 @@ const KemitraanAgenPage = () => {
       </Helmet>
 
       {/* Hero Section */}
-      <section className="bg-[hsl(var(--secondary))] text-white pt-28 pb-20 px-4 relative overflow-hidden">
+      <section className="bg-[hsl(var(--secondary))] text-white pt-40 pb-24 px-4 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-[hsl(var(--primary))]/20 rounded-full blur-3xl -mr-20 -mt-20"></div>
         <div className="max-w-4xl mx-auto text-center relative z-10">
           <h1 className="text-4xl md:text-6xl font-serif font-bold text-[hsl(var(--primary))] mb-6 leading-tight">Bergabunglah Menjadi Agen Resmi Kami</h1>

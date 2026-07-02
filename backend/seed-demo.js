@@ -141,7 +141,7 @@ async function main() {
   // jane & john dulu (terhubung ke user login), lalu agen standalone.
   const agents = [];
   const addAgent = async ({ userId, nama, email, approval }) => {
-    const id = uid();
+    const id = userId || uid();
     const kota = pick(kotas);
     const namaBank = pick(banks);
     await run(
@@ -322,7 +322,7 @@ async function main() {
         (id, jamaah_id, agen_id, paket, lokasi, durasi, tgl_kunjungan, catatan, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [uid(), j.id, j.agen.userId, j.paket.nama, pick(['Kantor Pusat', 'Cabang Bandung', 'Cabang Surabaya', 'Rumah Jamaah']),
-       pick(['30 menit', '1 jam', '45 menit']), daysAgo(45), 'Presentasi paket & tanya jawab', daysAgo(45), daysAgo(2)]
+       pick([30, 45, 60, 90]), daysAgo(45), 'Presentasi paket & tanya jawab', daysAgo(45), daysAgo(2)]
     );
   }
   console.log('✓ Kunjungan site: 40');

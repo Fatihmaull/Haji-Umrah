@@ -75,10 +75,10 @@ const BahanaAssistant = ({ isHidden, forceAdmin }) => {
             }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className={`bg-[hsl(var(--chat-bg))] border border-[hsl(var(--chat-border))] rounded-2xl shadow-2xl flex flex-col overflow-hidden w-[calc(100vw-2rem)] sm:w-[400px] max-w-[400px] origin-bottom-right`}
+            className={`glass-panel rounded-2xl flex flex-col overflow-hidden w-[calc(100vw-2rem)] sm:w-[400px] max-w-[400px] origin-bottom-right`}
           >
             {/* Header */}
-            <div className="p-4 border-b border-[hsl(var(--chat-border))] flex justify-between items-center bg-gray-50/80 dark:bg-white/5">
+            <div className="glass-header p-4 border-b border-white/40 flex justify-between items-center">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
                   <Sparkles className="w-5 h-5" />
@@ -106,7 +106,7 @@ const BahanaAssistant = ({ isHidden, forceAdmin }) => {
             {!isMinimized && (
               <>
                 {/* Chat Body */}
-                <div className="flex-1 p-4 overflow-y-auto space-y-5 bg-white dark:bg-[#0a0a0a]">
+                <div className="flex-1 p-4 overflow-y-auto space-y-5 bg-white/30">
                   {messages.map((msg, index) => (
                     <motion.div 
                       initial={{ opacity: 0, y: 10 }}
@@ -175,13 +175,13 @@ const BahanaAssistant = ({ isHidden, forceAdmin }) => {
                 </div>
 
                 {/* Suggestions Scroll Area */}
-                <div className="px-3 py-2.5 border-t border-[hsl(var(--chat-border))] bg-gray-50/50 dark:bg-white/5 overflow-x-auto hide-scrollbar flex gap-2">
+                <div className="px-3 py-2.5 border-t border-white/40 overflow-x-auto custom-scrollbar flex gap-2">
                   {suggestions.map(s => (
-                    <button 
-                      key={s.id} 
+                    <button
+                      key={s.id}
                       onClick={() => handleSuggestionClick(s)}
                       disabled={isLoading}
-                      className="chat-suggestion-pill disabled:opacity-50 disabled:cursor-not-allowed border border-blue-600 hover:bg-blue-600 transition-colors"
+                      className="chat-suggestion-pill disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {s.label}
                     </button>
@@ -189,13 +189,13 @@ const BahanaAssistant = ({ isHidden, forceAdmin }) => {
                 </div>
 
                 {/* Input Area */}
-                <form onSubmit={onSend} className="chat-input-container flex items-center gap-2 p-3 bg-white dark:bg-[#0a0a0a]">
+                <form onSubmit={onSend} className="chat-input-container flex items-center gap-2 p-3">
                   <input
                     type="text"
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
                     placeholder="Ketik pertanyaan Anda..."
-                    className="flex-1 bg-gray-100 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-3 text-[13px] focus:ring-2 focus:ring-[hsl(var(--primary))] outline-none text-gray-900 dark:text-white placeholder:text-gray-500"
+                    className="flex-1 bg-white/70 border border-white/60 rounded-xl px-4 py-3 text-[13px] focus:ring-2 focus:ring-[hsl(var(--primary))] outline-none text-gray-900 placeholder:text-gray-500"
                     disabled={isLoading}
                   />
                   <button 

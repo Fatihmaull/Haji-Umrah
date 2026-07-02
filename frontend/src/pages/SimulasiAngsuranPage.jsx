@@ -28,7 +28,7 @@ const SimulasiAngsuranPage = () => {
         const records = await pb.collection('nwh_paket').getFullList({ $autoCancel: false });
         setPaketList(records);
         if (records.length > 0) {
-          setForm(f => ({ ...f, paketId: records[0].id, harga: records[0].harga }));
+          setForm(f => ({ ...f, paketId: records[0].id, harga: records[0].harga_base }));
         }
       } catch (error) {
         console.error(error);
@@ -41,7 +41,7 @@ const SimulasiAngsuranPage = () => {
 
   const handlePaketChange = (e) => {
     const selected = paketList.find(p => p.id === e.target.value);
-    setForm({ ...form, paketId: selected.id, harga: selected.harga });
+    setForm({ ...form, paketId: selected.id, harga: selected.harga_base });
   };
 
   const hitungSimulasi = (e) => {
@@ -105,7 +105,7 @@ const SimulasiAngsuranPage = () => {
                   className="bom-input"
                   disabled={loading}
                 >
-                  {paketList.map(p => <option key={p.id} value={p.id}>{p.nama_paket} - {formatRp(p.harga)}</option>)}
+                  {paketList.map(p => <option key={p.id} value={p.id}>{p.nama} - {formatRp(p.harga_base)}</option>)}
                 </select>
               </div>
               

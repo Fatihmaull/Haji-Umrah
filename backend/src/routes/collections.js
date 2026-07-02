@@ -44,16 +44,145 @@ function getColumns(col, cb) {
   });
 }
 
+// Peta field relasi -> tabel target (untuk ?expand=)
+const RELATION_MAP = {
+  jamaah_id: 'nwh_jamaah',
+  paket_id: 'nwh_paket',
+  agen_id: 'nwh_agents',
+  agent_id: 'nwh_agents',
+  perjalanan_id: 'perjalanan',
+  komisi_id: 'nwh_komisi',
+  campaign_id: 'nwh_campaigns'
+};
+
+// Resolusi ?expand=field1,field2 -> menempelkan record terkait ke row.expand[field]
+function expandRows(rows, expandParam, done) {
+  if (!expandParam || !rows.length) return done(rows);
+  const fields = String(expandParam).split(',').map(s => s.trim()).filter(f => RELATION_MAP[f]);
+  if (!fields.length) return done(rows);
+  let pending = fields.length;
+  const finish = () => { if (--pending === 0) done(rows); };
+  fields.forEach((field) => {
+    const table = RELATION_MAP[field];
+    // Map relation column in DB
+    const dbCol = field === 'agent_id' ? 'agen_id' : field;
+    const ids = [...new Set(rows.map(r => r[dbCol]).filter(Boolean))];
+    if (!ids.length) return finish();
+    const placeholders = ids.map(() => '?').join(',');
+    db.all(`SELECT * FROM ${table} WHERE id IN (${placeholders})`, ids, (err, related) => {
+      if (!err && related) {
+        const map = {};
+        related.forEach(rec => { map[rec.id] = toRecord(rec, table); });
+        rows.forEach(r => {
+          if (r[dbCol] && map[r[dbCol]]) {
+            r.expand = r.expand || {};
+            r.expand[field] = map[r[dbCol]];
+          }
+        });
+      }
+      finish();
+    });
+  });
+}
+
+// Simple filter parser for PocketBase collections query
+function parseFilter(filterStr, cols) {
+  if (!filterStr) return { sql: '', params: [] };
+
+  const params = [];
+  const parts = [];
+
+  // Split by && (AND) operator
+  const terms = filterStr.split(/\s+&&\s+/);
+  
+  for (const term of terms) {
+    const match = term.match(/^\s*([a-zA-Z0-9_]+)\s*(=|!=|~|>|<|>=|<=)\s*(["'])(.*)\3\s*$/) ||
+                  term.match(/^\s*([a-zA-Z0-9_]+)\s*(=|!=|~|>|<|>=|<=)\s*([a-zA-Z0-9_]+)\s*$/);
+    if (match) {
+      let field = match[1];
+      const op = match[2];
+      const val = match[4] !== undefined ? match[4] : match[3];
+
+      // Map incoming fields to database columns
+      if (field === 'setting_key') field = 'key';
+      if (field === 'setting_value') field = 'value';
+      if (field === 'updated_date') field = 'updated_at';
+      if (field === 'agent_id') field = 'agen_id';
+
+      if (cols.includes(field)) {
+        if (op === '=') {
+          parts.push(`${field} = ?`);
+          params.push(val);
+        } else if (op === '!=') {
+          parts.push(`${field} != ?`);
+          params.push(val);
+        } else if (op === '~') {
+          parts.push(`${field} LIKE ?`);
+          params.push(`%${val}%`);
+        } else if (op === '>') {
+          parts.push(`${field} > ?`);
+          params.push(val);
+        } else if (op === '<') {
+          parts.push(`${field} < ?`);
+          params.push(val);
+        } else if (op === '>=') {
+          parts.push(`${field} >= ?`);
+          params.push(val);
+        } else if (op === '<=') {
+          parts.push(`${field} <= ?`);
+          params.push(val);
+        }
+      }
+    }
+  }
+
+  if (parts.length > 0) {
+    return {
+      sql: ' WHERE ' + parts.join(' AND '),
+      params
+    };
+  }
+
+  return { sql: '', params: [] };
+}
+
 // Bentuk record ala PocketBase
 function toRecord(row, col) {
   if (!row) return row;
-  return {
+  const record = {
     ...row,
     collectionId: col,
     collectionName: col,
     created: row.created_at || row.created || new Date().toISOString(),
     updated: row.updated_at || row.updated || new Date().toISOString()
   };
+
+  // Map setting_key & setting_value for nwh_settings
+  if (col === 'nwh_settings') {
+    record.setting_key = row.key;
+    record.setting_value = row.value;
+  }
+
+  // Map agen_id back to agent_id for relation consistency
+  if (row.agen_id !== undefined) {
+    record.agent_id = row.agen_id;
+  }
+
+  if (col === 'nwh_jamaah') {
+    record.tagihan = row.nominal || row.harga_paket || 0;
+  }
+
+  if (col === 'nwh_paket') {
+    record.nama_paket = row.nama;
+    record.brand = row.kategori || 'Umrah';
+    record.harga = row.harga_base || 0;
+    const durasiMatch = row.nama ? row.nama.match(/(\d+)\s*Hari/i) : null;
+    record.durasi_hari = durasiMatch ? parseInt(durasiMatch[1]) : 9;
+    record.fasilitas = 'Hotel Bintang, Tiket Pesawat, Visa, Pemandu';
+    record.foto = '';
+  }
+
+  return record;
 }
 
 // ------------------------------------------------------------------
@@ -79,26 +208,57 @@ router.post('/users/auth-with-password', (req, res) => {
         return res.status(401).json({ message: 'Email atau password salah' });
       }
 
-      const jwt = require('jsonwebtoken');
-      const token = jwt.sign(
-        { userId: user.id, email: user.email, role: user.role },
-        process.env.JWT_SECRET || 'your-secret-key',
-        { expiresIn: '7d' }
-      );
+      // Gatekeep unapproved agents from logging in
+      if (user.role === 'agent' || user.role === 'user') {
+        db.get('SELECT approval_status, status FROM nwh_agents WHERE user_id = ? OR email = ?', [user.id, user.email], (aErr, agent) => {
+          if (aErr) return res.status(500).json({ message: aErr.message });
+          if (!agent || agent.approval_status !== 'Approved' || agent.status !== 'Active') {
+            return res.status(403).json({ message: 'Akun kemitraan agen Anda belum disetujui atau dinonaktifkan oleh Admin' });
+          }
 
-      res.json({
-        record: {
-          id: user.id,
-          email: user.email,
-          created: new Date().toISOString(),
-          updated: new Date().toISOString(),
-          collectionId: 'users',
-          collectionName: 'users',
-          nama: user.full_name,
-          role: user.role
-        },
-        token
-      });
+          const jwt = require('jsonwebtoken');
+          const token = jwt.sign(
+            { userId: user.id, email: user.email, role: user.role },
+            process.env.JWT_SECRET || 'haji-umrah-jwt-secret-98765',
+            { expiresIn: '7d' }
+          );
+
+          res.json({
+            record: {
+              id: user.id,
+              email: user.email,
+              created: new Date().toISOString(),
+              updated: new Date().toISOString(),
+              collectionId: 'users',
+              collectionName: 'users',
+              nama: user.full_name,
+              role: user.role
+            },
+            token
+          });
+        });
+      } else {
+        const jwt = require('jsonwebtoken');
+        const token = jwt.sign(
+          { userId: user.id, email: user.email, role: user.role },
+          process.env.JWT_SECRET || 'haji-umrah-jwt-secret-98765',
+          { expiresIn: '7d' }
+        );
+
+        res.json({
+          record: {
+            id: user.id,
+            email: user.email,
+            created: new Date().toISOString(),
+            updated: new Date().toISOString(),
+            collectionId: 'users',
+            collectionName: 'users',
+            nama: user.full_name,
+            role: user.role
+          },
+          token
+        });
+      }
     }
   );
 });
@@ -116,7 +276,7 @@ router.post('/users/auth-refresh', authenticateToken, (req, res) => {
 
       const newToken = jwt.sign(
         { userId: user.id, email: user.email, role: user.role },
-        process.env.JWT_SECRET || 'your-secret-key',
+        process.env.JWT_SECRET || 'haji-umrah-jwt-secret-98765',
         { expiresIn: '7d' }
       );
 
@@ -141,101 +301,180 @@ router.post('/users/auth-refresh', authenticateToken, (req, res) => {
 // CRUD generik (PocketBase-compatible)
 // ------------------------------------------------------------------
 
+const PUBLIC_READ_COLLECTIONS = new Set(['nwh_paket', 'nwh_settings']);
+
 // GET list
-router.get('/:col/records', authenticateToken, (req, res) => {
+router.get('/:col/records', (req, res) => {
   const { col } = req.params;
-  const { page = 1, perPage = 50, sort } = req.query;
+  const { page = 1, perPage = 50, sort, expand, filter } = req.query;
 
-  isAllowed(col, (ok) => {
-    if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
+  const handleRequest = () => {
+    isAllowed(col, (ok) => {
+      if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
 
-    getColumns(col, (cols) => {
-      // Sort: dukung "-field"/"field", map created/updated, abaikan kolom yang tak ada
-      let orderClause = '';
-      if (sort) {
-        const raw = sort.split(',')[0].trim(); // ambil field pertama saja
-        let field = raw.startsWith('-') ? raw.slice(1) : raw;
-        const dir = raw.startsWith('-') ? 'DESC' : 'ASC';
-        const map = { created: 'created_at', updated: 'updated_at' };
-        field = map[field] || field;
-        if (cols.includes(field)) {
-          orderClause = ` ORDER BY ${field} ${dir}`;
+      getColumns(col, (cols) => {
+        // Parse filter parameter
+        const { sql: filterClause, params: filterParams } = parseFilter(filter, cols);
+
+        // Sort: dukung "-field"/"field", map created/updated, abaikan kolom yang tak ada
+        let orderClause = '';
+        if (sort) {
+          const raw = sort.split(',')[0].trim(); // ambil field pertama saja
+          let field = raw.startsWith('-') ? raw.slice(1) : raw;
+          const dir = raw.startsWith('-') ? 'DESC' : 'ASC';
+          const map = { created: 'created_at', updated: 'updated_at' };
+          field = map[field] || field;
+          if (cols.includes(field)) {
+            orderClause = ` ORDER BY ${field} ${dir}`;
+          } else if (cols.includes('created_at')) {
+            orderClause = ` ORDER BY created_at DESC`;
+          }
         } else if (cols.includes('created_at')) {
           orderClause = ` ORDER BY created_at DESC`;
         }
-      } else if (cols.includes('created_at')) {
-        orderClause = ` ORDER BY created_at DESC`;
-      }
 
-      const per = Math.max(1, parseInt(perPage) || 50);
-      const pageNum = Math.max(1, parseInt(page) || 1);
-      const offset = (pageNum - 1) * per;
+        const per = Math.max(1, parseInt(perPage) || 50);
+        const pageNum = Math.max(1, parseInt(page) || 1);
+        const offset = (pageNum - 1) * per;
 
-      const query = `SELECT * FROM ${col}${orderClause} LIMIT ${per} OFFSET ${offset}`;
-      db.all(query, [], (err, rows) => {
-        if (err) return res.status(500).json({ message: err.message });
+        const query = `SELECT * FROM ${col}${filterClause}${orderClause} LIMIT ${per} OFFSET ${offset}`;
+        db.all(query, filterParams, (err, rows) => {
+          if (err) return res.status(500).json({ message: err.message });
 
-        db.get(`SELECT COUNT(*) as total FROM ${col}`, (cErr, cRow) => {
-          const total = cRow ? cRow.total : rows.length;
-          res.json({
-            page: pageNum,
-            perPage: per,
-            totalItems: total,
-            totalPages: Math.ceil(total / per),
-            items: rows.map(r => toRecord(r, col))
+          expandRows(rows, expand, (expandedRows) => {
+            db.get(`SELECT COUNT(*) as total FROM ${col}${filterClause}`, filterParams, (cErr, cRow) => {
+              const total = cRow ? cRow.total : expandedRows.length;
+              res.json({
+                page: pageNum,
+                perPage: per,
+                totalItems: total,
+                totalPages: Math.ceil(total / per),
+                items: expandedRows.map(r => toRecord(r, col))
+              });
+            });
           });
         });
       });
     });
-  });
+  };
+
+  if (PUBLIC_READ_COLLECTIONS.has(col)) {
+    handleRequest();
+  } else {
+    authenticateToken(req, res, handleRequest);
+  }
 });
 
 // GET single
-router.get('/:col/records/:id', authenticateToken, (req, res) => {
+router.get('/:col/records/:id', (req, res) => {
   const { col, id } = req.params;
-  isAllowed(col, (ok) => {
-    if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
-    db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (err, row) => {
-      if (err) return res.status(500).json({ message: err.message });
-      if (!row) return res.status(404).json({ message: 'Record tidak ditemukan' });
-      res.json(toRecord(row, col));
+
+  const handleRequest = () => {
+    isAllowed(col, (ok) => {
+      if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
+      db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (err, row) => {
+        if (err) return res.status(500).json({ message: err.message });
+        if (!row) return res.status(404).json({ message: 'Record tidak ditemukan' });
+        res.json(toRecord(row, col));
+      });
     });
-  });
+  };
+
+  if (PUBLIC_READ_COLLECTIONS.has(col)) {
+    handleRequest();
+  } else {
+    authenticateToken(req, res, handleRequest);
+  }
 });
 
 // POST create
-router.post('/:col/records', authenticateToken, (req, res) => {
+router.post('/:col/records', (req, res) => {
   const { col } = req.params;
   const data = req.body || {};
 
-  isAllowed(col, (ok) => {
-    if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
+  const handleRequest = () => {
+    isAllowed(col, (ok) => {
+      if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
 
-    getColumns(col, (cols) => {
-      const crypto = require('crypto');
-      const id = data.id || crypto.randomUUID();
-      const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+      getColumns(col, (cols) => {
+        const crypto = require('crypto');
+        const id = data.id || crypto.randomUUID();
+        const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
 
-      // Hanya ambil field yang benar-benar ada kolomnya (buang field asing spt expand)
-      const fields = Object.keys(data).filter(k => k !== 'id' && cols.includes(k));
-      const insertCols = ['id', ...fields];
-      const values = [id, ...fields.map(f => data[f])];
-      if (cols.includes('created_at')) { insertCols.push('created_at'); values.push(now); }
-      if (cols.includes('updated_at')) { insertCols.push('updated_at'); values.push(now); }
+        // Map incoming fields to database columns
+        if (col === 'nwh_settings') {
+          if (data.setting_key !== undefined) data.key = data.setting_key;
+          if (data.setting_value !== undefined) data.value = data.setting_value;
+        }
+        if (data.agent_id !== undefined && cols.includes('agen_id')) {
+          data.agen_id = data.agent_id;
+        }
 
-      const placeholders = insertCols.map(() => '?').join(', ');
-      const query = `INSERT INTO ${col} (${insertCols.join(', ')}) VALUES (${placeholders})`;
+        // Hanya ambil field yang benar-benar ada kolomnya (buang field asing spt expand)
+        const fields = Object.keys(data).filter(k => k !== 'id' && cols.includes(k));
+        const insertCols = ['id', ...fields];
+        const values = [id, ...fields.map(f => data[f])];
+        if (cols.includes('created_at')) { insertCols.push('created_at'); values.push(now); }
+        if (cols.includes('updated_at')) { insertCols.push('updated_at'); values.push(now); }
 
-      db.run(query, values, function (err) {
-        if (err) return res.status(400).json({ message: err.message });
-        db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (gErr, row) => {
-          if (gErr || !row) return res.status(201).json(toRecord({ id, ...data }, col));
-          res.status(201).json(toRecord(row, col));
+        const placeholders = insertCols.map(() => '?').join(', ');
+        const query = `INSERT INTO ${col} (${insertCols.join(', ')}) VALUES (${placeholders})`;
+
+        db.run(query, values, function (err) {
+          if (err) return res.status(400).json({ message: err.message });
+          db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (gErr, row) => {
+            if (gErr || !row) return res.status(201).json(toRecord({ id, ...data }, col));
+            res.status(201).json(toRecord(row, col));
+          });
         });
       });
     });
-  });
+  };
+
+  // Agent registration (creation in nwh_agents) is public
+  if (col === 'nwh_agents') {
+    handleRequest();
+  } else {
+    authenticateToken(req, res, handleRequest);
+  }
 });
+
+// Helper to handle auto-creation of user credentials upon agent approval
+function afterAgentApproved(agentId) {
+  db.get('SELECT email, nama, user_id FROM nwh_agents WHERE id = ?', [agentId], (err, agent) => {
+    if (err || !agent) return;
+    
+    // Check if user already exists
+    db.get('SELECT id FROM users WHERE email = ?', [agent.email], (uErr, user) => {
+      if (uErr) return;
+      if (!user) {
+        // Create user account
+        const crypto = require('crypto');
+        const bcrypt = require('bcryptjs');
+        const newUserId = crypto.randomUUID();
+        const passwordHash = bcrypt.hashSync('password123', 10);
+        const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+
+        db.run(
+          `INSERT INTO users (id, email, password_hash, full_name, role, created_at, updated_at) 
+           VALUES (?, ?, ?, ?, 'agent', ?, ?)`,
+          [newUserId, agent.email, passwordHash, agent.nama, now, now],
+          (insErr) => {
+            if (!insErr) {
+              // Update agent record's user_id to link them
+              db.run('UPDATE nwh_agents SET user_id = ? WHERE id = ?', [newUserId, agentId]);
+            }
+          }
+        );
+      } else {
+        // User already exists, link them if user_id is empty
+        if (!agent.user_id) {
+          db.run('UPDATE nwh_agents SET user_id = ? WHERE id = ?', [user.id, agentId]);
+        }
+      }
+    });
+  });
+}
 
 // PATCH update
 router.patch('/:col/records/:id', authenticateToken, (req, res) => {
@@ -246,6 +485,15 @@ router.patch('/:col/records/:id', authenticateToken, (req, res) => {
     if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
 
     getColumns(col, (cols) => {
+      // Map incoming fields to database columns
+      if (col === 'nwh_settings') {
+        if (updates.setting_key !== undefined) updates.key = updates.setting_key;
+        if (updates.setting_value !== undefined) updates.value = updates.setting_value;
+      }
+      if (updates.agent_id !== undefined && cols.includes('agen_id')) {
+        updates.agen_id = updates.agent_id;
+      }
+
       const fields = Object.keys(updates).filter(k => k !== 'id' && cols.includes(k));
       if (fields.length === 0) {
         return db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (e, row) =>
@@ -263,6 +511,12 @@ router.patch('/:col/records/:id', authenticateToken, (req, res) => {
       db.run(query, values, function (err) {
         if (err) return res.status(400).json({ message: err.message });
         if (this.changes === 0) return res.status(404).json({ message: 'Record tidak ditemukan' });
+        
+        // Trigger auto account generation if approved
+        if (col === 'nwh_agents' && updates.approval_status === 'Approved') {
+          afterAgentApproved(id);
+        }
+
         db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (gErr, row) => {
           res.json(toRecord(row, col));
         });

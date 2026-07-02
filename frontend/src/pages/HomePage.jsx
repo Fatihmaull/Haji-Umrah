@@ -28,7 +28,7 @@ const HomePage = () => {
             initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6 }}
             src="https://horizons-cdn.hostinger.com/a8baaf03-3808-4912-83f4-5cdb9f3cace8/ce980975cd1b879b5f1ba6e09a5dfd47.png" 
             alt="Nur Wisata Haramain" 
-            className="h-[80px] md:h-[120px] w-auto object-contain mb-8 drop-shadow-2xl brightness-110"
+            className="h-[120px] md:h-[180px] w-auto object-contain mb-8 drop-shadow-2xl brightness-110"
           />
           <motion.div 
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}

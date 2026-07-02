@@ -38,7 +38,7 @@ const Header = () => {
           <img 
             src="https://horizons-cdn.hostinger.com/a8baaf03-3808-4912-83f4-5cdb9f3cace8/ce980975cd1b879b5f1ba6e09a5dfd47.png" 
             alt="Nur Wisata" 
-            className="h-[35px] md:h-[45px] w-auto object-contain transition-transform duration-300 group-hover:scale-105"
+            className="h-[50px] md:h-[65px] w-auto object-contain transition-transform duration-300 group-hover:scale-105"
           />
         </Link>
 

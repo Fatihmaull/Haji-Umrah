@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -97,9 +97,8 @@
   }
   h1, h2, h3, h4, h5, h6 {
     text-wrap: balance;
-    font-family: "Poppins", sans-serif;
-    color: hsl(var(--foreground));
-    letter-spacing: -0.02em;
+    font-family: "Playfair Display", Georgia, Cambria, "Times New Roman", Times, serif;
+    letter-spacing: -0.01em;
   }
 }
 
@@ -121,4 +120,212 @@
   /* Buttons */
   .bom-btn-primary { @apply inline-flex items-center justify-center px-6 py-3 rounded-xl bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] font-semibold hover:brightness-110 active:scale-[0.98] transition-all duration-200; }
   .bom-btn-secondary { @apply inline-flex items-center justify-center px-6 py-3 rounded-xl bg-[hsl(var(--secondary))] text-[hsl(var(--secondary-foreground))] font-semibold hover:brightness-110 active:scale-[0.98] transition-all duration-200 border border-[hsl(var(--border))]; }
+}
+
+/* ================================================================
+   DESIGN TOKENS TAMBAHAN (sebelumnya belum terdefinisi)
+   ================================================================ */
+@layer base {
+  :root {
+    /* Brand */
+    --gold: 46 65% 52%;
+    --gold-start: 43 74% 58%;
+    --gold-end: 38 60% 45%;
+    --gold-soft: 46 65% 90%;
+    --light-gold: 46 80% 96%;
+    --accent-gold: 46 65% 52%;
+    --cream: 40 33% 96%;
+    --dark-brown: 25 30% 22%;
+    --navy: 222 47% 20%;
+    --navy-primary: 222 47% 20%;
+    --navy-secondary: 222 30% 32%;
+    --emerald-dark: 160 60% 25%;
+    --blue: 217 91% 60%;
+    --green: 142 71% 40%;
+
+    /* Teks & permukaan */
+    --text-primary: 0 0% 15%;
+    --text-secondary: 0 0% 40%;
+    --text-light: 0 0% 60%;
+    --bg-light: 0 0% 97%;
+    --border-light: 0 0% 90%;
+    --card-bg: 0 0% 100%;
+    --header-bg-light: 0 0% 100%;
+    --header-bg-white: 0 0% 100%;
+    --header-border-color: 0 0% 90%;
+    --radius-md: 0.75rem;
+    --radius-lg: 1rem;
+
+    /* Semantic */
+    --success: 142 71% 40%;
+    --success-color: 142 71% 40%;
+    --form-success: 142 71% 40%;
+    --warning: 32 95% 48%;
+    --warning-color: 32 95% 48%;
+    --danger: 0 84% 55%;
+    --danger-color: 0 84% 55%;
+    --ui-success: 142 71% 40%;
+    --ui-warning: 32 95% 48%;
+    --ui-danger: 0 84% 55%;
+    --ui-info: 217 91% 55%;
+
+    /* Kartu dashboard (bg tint + ikon pekat) */
+    --card-blue-bg: 214 95% 93%;    --card-blue-icon: 217 91% 55%;    --card-blue-border: 214 90% 85%;
+    --card-green-bg: 142 60% 92%;   --card-green-icon: 142 65% 36%;   --card-green-border: 142 50% 82%;
+    --card-purple-bg: 262 83% 94%;  --card-purple-icon: 262 70% 58%;  --card-purple-border: 262 70% 86%;
+    --card-orange-bg: 32 100% 92%;  --card-orange-icon: 27 95% 48%;   --card-orange-border: 32 90% 82%;
+    --card-red-bg: 0 86% 95%;       --card-red-icon: 0 74% 52%;       --card-red-border: 0 80% 88%;
+    --card-cyan-bg: 187 85% 91%;    --card-cyan-icon: 190 90% 36%;    --card-cyan-border: 187 75% 80%;
+    --card-pink-bg: 330 82% 95%;    --card-pink-icon: 330 75% 55%;    --card-pink-border: 330 75% 87%;
+
+    /* Komisi & pipeline */
+    --komisi-dicairkan: 158 64% 30%;
+    --komisi-belum: 27 92% 46%;
+    --pipeline-prospek: 217 91% 60%;
+    --pipeline-dp: 32 95% 53%;
+    --pipeline-negosiasi: 262 70% 60%;
+    --pipeline-akad: 142 65% 40%;
+    --pipeline-lunas: 158 64% 32%;
+
+    /* Profil agen */
+    --profile-bg: 0 0% 100%;
+    --profile-border: 0 0% 90%;
+    --profile-heading: 0 0% 13%;
+    --profile-subtitle: 0 0% 45%;
+    --profile-icon: 46 65% 45%;
+
+    /* Chat / Bahana */
+    --chat-bg: 0 0% 100%;
+    --chat-border: 0 0% 90%;
+
+    /* Admin & sidebar */
+    --admin-primary: 222 47% 18%;
+    --admin-accent: 46 65% 52%;
+    --sidebar-accent: 46 65% 52%;
+    --sidebar-border: 222 25% 26%;
+    --sidebar-width: 16rem;
+    --sidebar-width-icon: 3rem;
+  }
+}
+
+/* ================================================================
+   KOMPONEN TAMBAHAN
+   ================================================================ */
+@layer components {
+  /* --- Kartu menu / statistik dashboard --- */
+  .dashboard-card {
+    @apply bg-white rounded-2xl border border-[hsl(var(--border))] p-6 cursor-pointer transition-all duration-200;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .dashboard-card:hover {
+    @apply -translate-y-0.5 border-[hsl(var(--primary))]/40;
+    box-shadow: 0 10px 24px -8px rgba(0,0,0,0.15);
+    background-color: hsl(var(--light-gold));
+  }
+  .dashboard-card:focus-visible { @apply outline-none ring-2 ring-[hsl(var(--primary))]/50; }
+  .dashboard-card-title { @apply text-sm font-semibold text-gray-500; }
+  .dashboard-card-value { @apply text-xs text-gray-500; }
+  .dashboard-icon { @apply text-[hsl(var(--primary))] transition-transform duration-200; }
+  .dashboard-card:hover .dashboard-icon { @apply scale-110; }
+
+  .dashboard-card-icon { @apply w-12 h-12 rounded-xl flex items-center justify-center shrink-0; }
+  .dashboard-card-icon-blue   { @apply bg-[hsl(var(--card-blue-bg))]   text-[hsl(var(--card-blue-icon))]; }
+  .dashboard-card-icon-green  { @apply bg-[hsl(var(--card-green-bg))]  text-[hsl(var(--card-green-icon))]; }
+  .dashboard-card-icon-purple { @apply bg-[hsl(var(--card-purple-bg))] text-[hsl(var(--card-purple-icon))]; }
+  .dashboard-card-icon-orange { @apply bg-[hsl(var(--card-orange-bg))] text-[hsl(var(--card-orange-icon))]; }
+  .dashboard-card-icon-red    { @apply bg-[hsl(var(--card-red-bg))]    text-[hsl(var(--card-red-icon))]; }
+  .dashboard-card-icon-cyan   { @apply bg-[hsl(var(--card-cyan-bg))]   text-[hsl(var(--card-cyan-icon))]; }
+  .dashboard-card-icon-pink   { @apply bg-[hsl(var(--card-pink-bg))]   text-[hsl(var(--card-pink-icon))]; }
+
+  /* Aksen ikon menu utama per-variant (dashboard agen) */
+  .dashboard-card-blue   .dashboard-icon { @apply text-[hsl(var(--card-blue-icon))]; }
+  .dashboard-card-green  .dashboard-icon { @apply text-[hsl(var(--card-green-icon))]; }
+  .dashboard-card-purple .dashboard-icon { @apply text-[hsl(var(--card-purple-icon))]; }
+  .dashboard-card-orange .dashboard-icon { @apply text-[hsl(var(--card-orange-icon))]; }
+  .dashboard-card-red    .dashboard-icon { @apply text-[hsl(var(--card-red-icon))]; }
+  .dashboard-card-cyan   .dashboard-icon { @apply text-[hsl(var(--card-cyan-icon))]; }
+  .dashboard-card-pink   .dashboard-icon { @apply text-[hsl(var(--card-pink-icon))]; }
+
+  /* --- Kartu generik --- */
+  .bom-card { @apply bg-white rounded-2xl border border-[hsl(var(--border))] p-6 shadow-sm; }
+
+  /* --- Form --- */
+  .bom-label { @apply block text-sm font-medium text-[hsl(var(--secondary))] mb-1.5; }
+  .bom-input { @apply w-full px-4 py-3 rounded-xl border border-[hsl(var(--border))] bg-white text-[hsl(var(--foreground))] outline-none transition-all focus:ring-2 focus:ring-[hsl(var(--primary))]/40 focus:border-[hsl(var(--primary))]; }
+  .bom-btn-outline { @apply inline-flex items-center justify-center rounded-xl border border-[hsl(var(--border))] bg-white text-[hsl(var(--secondary))] font-semibold hover:bg-[hsl(var(--muted))] transition-colors; }
+
+  /* --- Badge status --- */
+  .badge-success { @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[hsl(var(--success))]/15 text-[hsl(var(--success))]; }
+  .badge-warning { @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[hsl(var(--warning))]/15 text-[hsl(var(--warning))]; }
+  .badge-danger  { @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[hsl(var(--danger))]/15 text-[hsl(var(--danger))]; }
+  .badge-info    { @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[hsl(var(--ui-info))]/15 text-[hsl(var(--ui-info))]; }
+
+  /* --- Bahana Assistant: Liquid Glass --- */
+  .glass-panel {
+    background: linear-gradient(160deg, rgba(255,255,255,0.82), rgba(255,255,255,0.62));
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid rgba(255,255,255,0.55);
+    box-shadow: 0 8px 32px rgba(31,38,135,0.18), inset 0 1px 0 rgba(255,255,255,0.6);
+  }
+  .glass-header {
+    background: linear-gradient(120deg, rgba(255,255,255,0.55), rgba(255,255,255,0.25));
+    backdrop-filter: blur(10px);
+  }
+  .chat-bubble-user {
+    @apply px-4 py-2.5 rounded-2xl rounded-br-md text-sm text-[hsl(var(--primary-foreground))] shadow-sm;
+    background: linear-gradient(135deg, hsl(var(--gold-start)), hsl(var(--gold-end)));
+  }
+  .chat-bubble-ai {
+    @apply px-4 py-2.5 rounded-2xl rounded-bl-md text-sm text-gray-800;
+    background: rgba(255,255,255,0.75);
+    border: 1px solid rgba(0,0,0,0.06);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .chat-suggestion-pill {
+    @apply whitespace-nowrap shrink-0 px-3.5 py-2 rounded-full text-xs font-medium text-[hsl(var(--secondary))] transition-all duration-150;
+    background: rgba(255,255,255,0.7);
+    border: 1px solid rgba(0,0,0,0.08);
+  }
+  .chat-suggestion-pill:hover {
+    @apply text-white -translate-y-0.5;
+    background: linear-gradient(135deg, hsl(var(--gold-start)), hsl(var(--gold-end)));
+    border-color: transparent;
+  }
+  .chat-input-container { border-top: 1px solid rgba(0,0,0,0.06); }
+  .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  .hide-scrollbar::-webkit-scrollbar { display: none; }
+}
+
+/* Animasi ringan */
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.animate-fade-in { animation: fadeIn 0.4s ease-out both; }
+.animate-slide-up { animation: slideUp 0.4s ease-out both; }
+
+/* Custom Premium Gold Scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.03);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(197, 160, 89, 0.45);
+  border-radius: 9999px;
+  transition: background-color 0.2s;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(197, 160, 89, 0.75);
+}
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(197, 160, 89, 0.45) rgba(0, 0, 0, 0.03);
+}
+
+/* Custom font overrides to enforce brand-aligned serif */
+.font-serif {
+  font-family: "Playfair Display", Georgia, Cambria, "Times New Roman", Times, serif !important;
 }

@@ -75,7 +75,7 @@ const DashboardAgenPage = () => {
 
       <div className="mb-10 animate-fade-in">
         <h1 className="text-3xl font-serif font-bold text-[hsl(var(--secondary))] mb-2">
-          Selamat datang, {currentUser?.name || 'Agen'}!
+          Selamat datang, {currentUser?.nama || currentUser?.name || 'Agen'}!
         </h1>
         <p className="text-[hsl(var(--muted-foreground))] text-lg">
           Pilih menu di bawah ini untuk mengelola aktivitas keagenan Anda.

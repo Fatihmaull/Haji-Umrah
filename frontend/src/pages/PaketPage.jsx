@@ -45,7 +45,7 @@ const PaketPage = () => {
       </Helmet>
 
       {/* Hero Section */}
-      <section className="bg-[hsl(var(--primary))] text-white pt-24 pb-16 px-4">
+      <section className="bg-[hsl(var(--primary))] text-white pt-40 pb-20 px-4">
         <div className="max-w-7xl mx-auto text-center">
           <h1 className="text-4xl md:text-5xl font-serif font-bold text-[hsl(var(--secondary))] mb-6">Pilihan Paket Ibadah</h1>
           <p className="text-lg text-white/90 max-w-2xl mx-auto">

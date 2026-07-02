@@ -55,7 +55,7 @@ const FAQPage = () => {
       </Helmet>
 
       {/* Hero */}
-      <section className="bg-[hsl(var(--primary))] text-white pt-24 pb-16 px-4">
+      <section className="bg-[hsl(var(--primary))] text-white pt-40 pb-20 px-4">
         <div className="max-w-4xl mx-auto text-center">
           <h1 className="text-4xl md:text-5xl font-serif font-bold text-[hsl(var(--secondary))] mb-6">Pertanyaan Umum (FAQ)</h1>
           <p className="text-lg text-white/90">Temukan jawaban untuk pertanyaan yang sering diajukan mengenai layanan ibadah dan kemitraan kami.</p>

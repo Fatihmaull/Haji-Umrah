@@ -16,6 +16,7 @@ const ManajemenJamaahPage = () => {
   const [search, setSearch] = useState('');
   const [filterPaket, setFilterPaket] = useState('Semua');
   const [filterStatus, setFilterStatus] = useState('Semua');
+  const [paketOptions, setPaketOptions] = useState([]);
   
   // Modals state
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -34,6 +35,12 @@ const ManajemenJamaahPage = () => {
 
   useEffect(() => {
     fetchJamaah();
+    (async () => {
+      try {
+        const paket = await pb.collection('nwh_paket').getFullList({ $autoCancel: false });
+        setPaketOptions(paket.map(p => p.nama).filter(Boolean));
+      } catch (e) { /* opsi paket opsional */ }
+    })();
   }, []);
 
   const fetchJamaah = async () => {
@@ -57,7 +64,7 @@ const ManajemenJamaahPage = () => {
     return jamaahs.filter(j => {
       const matchSearch = j.nama?.toLowerCase().includes(search.toLowerCase());
       const matchPaket = filterPaket === 'Semua' || j.paket === filterPaket;
-      const matchStatus = filterStatus === 'Semua' || j.status === filterStatus;
+      const matchStatus = filterStatus === 'Semua' || (j.status_pembayaran || 'Pending') === filterStatus;
       return matchSearch && matchPaket && matchStatus;
     });
   }, [jamaahs, search, filterPaket, filterStatus]);
@@ -77,10 +84,10 @@ const ManajemenJamaahPage = () => {
     } else {
       setEditingId(null);
       setFormData({
-        nama: '', 
-        email: '', 
-        telepon: '', 
-        paket: 'Umrah Standar', 
+        nama: '',
+        email: '',
+        telepon: '',
+        paket: paketOptions[0] || 'Umrah Reguler 9 Hari',
         tanggal_pendaftaran: new Date().toISOString().split('T')[0]
       });
     }
@@ -121,7 +128,8 @@ const ManajemenJamaahPage = () => {
           paket: formData.paket,
           tanggal_pendaftaran: `${formData.tanggal_pendaftaran} 00:00:00.000Z`,
           nup: `NUP-${Date.now()}`,
-          status: 'Pending',
+          status: 'proses',
+          status_pembayaran: 'Pending',
           agen_id: currentUser?.id || ''
         }, { $autoCancel: false });
         toast.success('Jamaah baru berhasil ditambahkan');
@@ -180,9 +188,7 @@ const ManajemenJamaahPage = () => {
             className="bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 header-transition header-focus-state cursor-pointer"
           >
             <option value="Semua">Semua Paket</option>
-            <option value="Umrah Standar">Umrah Standar</option>
-            <option value="Umrah Plus">Umrah Plus</option>
-            <option value="Umrah Eksklusif">Umrah Eksklusif</option>
+            {paketOptions.map(nama => <option key={nama} value={nama}>{nama}</option>)}
           </select>
 
           <select
@@ -260,13 +266,13 @@ const ManajemenJamaahPage = () => {
                           : '-'}
                       </td>
                       <td className="px-6 py-4">
-                        <span className={`
-                          ${item.status === 'Lunas' ? 'badge-success' : 
-                            item.status === 'Cicilan' ? 'badge-info' : 
-                            item.status === 'Pending' ? 'badge-warning' : 'badge-danger'}
-                        `}>
-                          {item.status || 'Pending'}
-                        </span>
+                        {(() => {
+                          const st = item.status_pembayaran || 'Pending';
+                          const cls = st === 'Lunas' ? 'badge-success'
+                            : st === 'Cicilan' ? 'badge-info'
+                            : st === 'Pending' ? 'badge-warning' : 'badge-danger';
+                          return <span className={cls}>{st}</span>;
+                        })()}
                       </td>
                       <td className="px-6 py-4 text-center">
                         <div className="flex justify-center gap-2">
@@ -358,9 +364,9 @@ const ManajemenJamaahPage = () => {
                 value={formData.paket}
                 onChange={e => setFormData({...formData, paket: e.target.value})}
               >
-                <option value="Umrah Standar">Umrah Standar</option>
-                <option value="Umrah Plus">Umrah Plus</option>
-                <option value="Umrah Eksklusif">Umrah Eksklusif</option>
+                {(paketOptions.length ? paketOptions : [formData.paket]).map(nama => (
+                  <option key={nama} value={nama}>{nama}</option>
+                ))}
               </select>
             </div>
 

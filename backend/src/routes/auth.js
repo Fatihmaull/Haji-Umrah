@@ -52,11 +52,11 @@ router.post('/register-agent', (req, res) => {
             return res.status(500).json({ message: 'Gagal membuat user', error: err.message });
           }
 
-          // 2. Insert ke tabel agents
+          // 2. Insert ke tabel nwh_agents
           const encryptedIdentityNumber = identity_number ? encrypt(identity_number) : null;
           db.run(
-            `INSERT INTO agents (id, user_id, referral_code, kyc_status, identity_number, commission_type) VALUES (?, ?, ?, ?, ?, ?)`,
-            [agentId, userId, referralCode, 'pending', encryptedIdentityNumber, 'flat'],
+            `INSERT INTO nwh_agents (id, user_id, nama, email, referral_code, kyc_status, ktp, fee_percentage, status, approval_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [userId, userId, full_name, email, referralCode, 'pending', encryptedIdentityNumber, 0.05, 'Pending', 'pending'],
             function(err) {
               if (err) {
                 // Rollback manual (hapus user yang baru dibuat jika agen gagal)
@@ -112,7 +112,7 @@ router.post('/login', (req, res) => {
 
     // Ambil referral_code & kyc_status jika user adalah agen
     if (user.role === 'agent') {
-      db.get('SELECT referral_code, kyc_status FROM agents WHERE user_id = ?', [user.id], (err, agent) => {
+      db.get('SELECT id, referral_code, kyc_status FROM nwh_agents WHERE user_id = ?', [user.id], (err, agent) => {
         if (err) {
           return res.status(500).json({ message: 'Database error', error: err.message });
         }
@@ -174,10 +174,13 @@ router.get('/me', authenticateToken, (req, res) => {
     }
 
     if (user.role === 'agent') {
-      db.get('SELECT id as agent_id, referral_code, kyc_status, identity_number, commission_type, commission_rate, commission_flat FROM agents WHERE user_id = ?', [user.id], (err, agent) => {
+      db.get('SELECT id as agent_id, referral_code, kyc_status, ktp as identity_number, fee_percentage FROM nwh_agents WHERE user_id = ?', [user.id], (err, agent) => {
         if (err) return res.status(500).json({ message: 'Database error' });
         if (agent) {
           agent.identity_number = decrypt(agent.identity_number);
+          agent.commission_type = 'flat';
+          agent.commission_rate = agent.fee_percentage || 0.05;
+          agent.commission_flat = 1500000;
         }
         return res.json({
           ...user,
