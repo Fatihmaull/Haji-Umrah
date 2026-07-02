@@ -23,14 +23,17 @@ const allowedOrigins = [
 
 app.use(cors({
   origin: function (origin, callback) {
+    // Allow requests with no origin (same-origin, mobile apps, curl, etc.)
     if (!origin) return callback(null, true);
 
-    // Periksa apakah origin diizinkan
+    // Allow any request from the same deployed domain, localhost, vercel, railway
     const isAllowed = allowedOrigins.includes('*') ||
       allowedOrigins.includes(origin) ||
       origin.startsWith('http://localhost:') ||
       origin.endsWith('.vercel.app') ||
-      origin.includes('vercel.app');
+      origin.includes('vercel.app') ||
+      origin.endsWith('.railway.app') ||
+      origin.includes('railway.app');
 
     if (isAllowed) {
       callback(null, true);
