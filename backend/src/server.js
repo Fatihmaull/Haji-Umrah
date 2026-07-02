@@ -90,6 +90,13 @@ app.get('/api/diag-files', (req, res) => {
 });
 
 // Serve static files from React build folder in production
+// Explicitly set CORS headers for static assets so crossorigin script tags work
+app.use((req, res, next) => {
+  // Allow all origins for static asset requests
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  next();
+});
 app.use(express.static(path.join(__dirname, '../../frontend/dist')));
 
 // Route fallback to React app (Single Page Application routing)

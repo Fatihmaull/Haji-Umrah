@@ -20,4 +20,16 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    // Prevents Vite from adding crossorigin attribute to script/link tags
+    // which would cause CORS issues when serving from same-origin backend
+    modulePreload: {
+      polyfill: false,
+    },
+  },
+  experimental: {
+    renderBuiltUrl(filename) {
+      return filename;
+    }
+  }
 });
