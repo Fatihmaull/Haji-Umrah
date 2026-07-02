@@ -27,6 +27,8 @@ const db = new sqlite3.Database(dbPath, (err) => {
     if (!dbExists) {
       console.log('Menginisialisasi skema database...');
       initializeSchema();
+    } else {
+      ensureDefaultUsersExist();
     }
   }
 });
@@ -40,8 +42,8 @@ function initializeSchema() {
         console.error('Gagal menginisialisasi skema database:', err.message);
       } else {
         console.log('Skema database berhasil diinisialisasi.');
-        // Buat user default (Super Admin) untuk demonstrasi
-        createDefaultSuperAdmin();
+        // Buat user default (Super Admin, Ops, Finance)
+        ensureDefaultUsersExist();
       }
     });
   } catch (err) {
@@ -49,37 +51,57 @@ function initializeSchema() {
   }
 }
 
-function createDefaultSuperAdmin() {
+function ensureDefaultUsersExist() {
   const bcrypt = require('bcryptjs');
   const crypto = require('crypto');
-  
-  const adminId = crypto.randomUUID();
-  const email = 'admin@haji-umrah.com';
-  // Password default: admin123
   const salt = bcrypt.genSaltSync(10);
-  const passwordHash = bcrypt.hashSync('admin123', salt);
-  const fullName = 'Super Admin Haji & Umrah';
-  const role = 'super_admin';
 
-  db.run(
-    `INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, ?)`,
-    [adminId, email, passwordHash, fullName, role],
-    (err) => {
-      if (err) {
-        console.error('Gagal membuat user super admin default:', err.message);
-      } else {
-        console.log('User Super Admin default berhasil dibuat!');
-        console.log('Email: admin@haji-umrah.com | Password: admin123');
-        
-        // Log audit trail awal
-        const auditId = crypto.randomUUID();
+  db.serialize(() => {
+    // 1. Super Admin
+    db.get('SELECT id FROM users WHERE email = ?', ['admin@haji-umrah.com'], (err, row) => {
+      if (!row) {
+        const adminId = crypto.randomUUID();
+        const hash = bcrypt.hashSync('admin123', salt);
         db.run(
-          `INSERT INTO audit_trails (id, user_id, action, details, ip_address) VALUES (?, ?, ?, ?, ?)`,
-          [auditId, adminId, 'INITIALIZE_SYSTEM', 'Sistem berhasil diinisialisasi dengan Super Admin default', '127.0.0.1']
+          `INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, ?)`,
+          [adminId, 'admin@haji-umrah.com', hash, 'Super Admin Haji & Umrah', 'super_admin'],
+          (err) => {
+            if (!err) {
+              const auditId = crypto.randomUUID();
+              db.run(
+                `INSERT INTO audit_trails (id, user_id, action, details, ip_address) VALUES (?, ?, ?, ?, ?)`,
+                [auditId, adminId, 'INITIALIZE_SYSTEM', 'Sistem berhasil diinisialisasi dengan Super Admin default', '127.0.0.1']
+              );
+            }
+          }
         );
       }
-    }
-  );
+    });
+
+    // 2. Operasional
+    db.get('SELECT id FROM users WHERE email = ?', ['ops@haji-umrah.com'], (err, row) => {
+      if (!row) {
+        const opsId = crypto.randomUUID();
+        const hash = bcrypt.hashSync('ops123', salt);
+        db.run(
+          `INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, ?)`,
+          [opsId, 'ops@haji-umrah.com', hash, 'Tim Operasional Haji', 'operasional']
+        );
+      }
+    });
+
+    // 3. Finance
+    db.get('SELECT id FROM users WHERE email = ?', ['finance@haji-umrah.com'], (err, row) => {
+      if (!row) {
+        const finId = crypto.randomUUID();
+        const hash = bcrypt.hashSync('finance123', salt);
+        db.run(
+          `INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, ?)`,
+          [finId, 'finance@haji-umrah.com', hash, 'Tim Finance Haji', 'finance']
+        );
+      }
+    });
+  });
 }
 
 module.exports = db;
