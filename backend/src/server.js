@@ -60,6 +60,15 @@ app.use('/api/collections', collectionsRoutes);
 // AI Chat Assistant API
 app.use('/api/ai', aiRoutes);
 
+// Diagnostic route
+app.get('/api/diag-db', (req, res) => {
+  const db = require('../db');
+  db.all("PRAGMA table_info(nwh_jamaah)", (err, rows) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ columns: rows });
+  });
+});
+
 // Temporary Diagnostic API
 app.get('/api/diag-files', (req, res) => {
   const fs = require('fs');
