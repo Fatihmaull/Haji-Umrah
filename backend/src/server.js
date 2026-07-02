@@ -60,17 +60,6 @@ app.use('/api/collections', collectionsRoutes);
 // AI Chat Assistant API
 app.use('/api/ai', aiRoutes);
 
-// Seed Database Route
-app.get('/api/seed', (req, res) => {
-  const { exec } = require('child_process');
-  exec('node seed-demo.js', { cwd: path.join(__dirname, '../../backend') }, (error, stdout, stderr) => {
-    if (error) {
-      return res.status(500).json({ error: error.message, stderr });
-    }
-    res.json({ message: 'Seed successful', stdout });
-  });
-});
-
 // Temporary Diagnostic API
 app.get('/api/diag-files', (req, res) => {
   const fs = require('fs');
