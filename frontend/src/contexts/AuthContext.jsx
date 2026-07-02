@@ -6,8 +6,19 @@ const AuthContext = createContext();
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
-  const [currentUser, setCurrentUser] = useState(pb.authStore.model);
-  const [isAuthenticated, setIsAuthenticated] = useState(pb.authStore.isValid);
+  // Safe initialization: check if authStore exists, fallback to localStorage
+  const getInitialUser = () => {
+    try {
+      if (pb.authStore?.model) return pb.authStore.model;
+    } catch (e) {
+      console.warn('authStore access failed:', e.message);
+    }
+    const stored = localStorage.getItem('pb_auth');
+    return stored ? JSON.parse(stored).model : null;
+  };
+
+  const [currentUser, setCurrentUser] = useState(getInitialUser());
+  const [isAuthenticated, setIsAuthenticated] = useState(!!getInitialUser());
   const [loading, setLoading] = useState(true);
 
   // Admin specific state
@@ -15,18 +26,29 @@ export const AuthProvider = ({ children }) => {
   const adminUser = currentUser?.role === 'admin' ? currentUser : null;
 
   useEffect(() => {
-    const unsubscribe = pb.authStore.onChange((token, model) => {
-      setCurrentUser(model);
-      setIsAuthenticated(!!model);
-    });
-
-    setLoading(false);
-    return () => unsubscribe();
+    try {
+      const unsubscribe = pb.authStore?.onChange((token, model) => {
+        setCurrentUser(model);
+        setIsAuthenticated(!!model);
+      });
+      setLoading(false);
+      return () => unsubscribe?.();
+    } catch (e) {
+      console.warn('authStore onChange failed:', e.message);
+      setLoading(false);
+    }
   }, []);
 
   const login = async (email, password) => {
     try {
       const authData = await pb.collection('users').authWithPassword(email, password, { $autoCancel: false });
+      // Store in localStorage for persistence
+      localStorage.setItem('pb_auth', JSON.stringify({
+        token: authData.token,
+        model: authData.record
+      }));
+      setCurrentUser(authData.record);
+      setIsAuthenticated(true);
       return authData;
     } catch (error) {
       throw error;
@@ -36,12 +58,20 @@ export const AuthProvider = ({ children }) => {
   const adminLogin = async (email, password) => {
     try {
       const authData = await pb.collection('users').authWithPassword(email, password, { $autoCancel: false });
-      
+
       if (authData.record.role !== 'admin') {
-        pb.authStore.clear();
+        localStorage.removeItem('pb_auth');
+        pb.authStore?.clear?.();
         throw new Error('Anda bukan admin');
       }
-      
+
+      // Store in localStorage
+      localStorage.setItem('pb_auth', JSON.stringify({
+        token: authData.token,
+        model: authData.record
+      }));
+      setCurrentUser(authData.record);
+      setIsAuthenticated(true);
       return authData;
     } catch (error) {
       throw error;
@@ -49,11 +79,17 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    pb.authStore.clear();
+    localStorage.removeItem('pb_auth');
+    pb.authStore?.clear?.();
+    setCurrentUser(null);
+    setIsAuthenticated(false);
   };
 
   const adminLogout = () => {
-    pb.authStore.clear();
+    localStorage.removeItem('pb_auth');
+    pb.authStore?.clear?.();
+    setCurrentUser(null);
+    setIsAuthenticated(false);
   };
 
   const signup = async (data) => {

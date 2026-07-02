@@ -28,7 +28,7 @@ const db = new sqlite3.Database(dbPath, (err) => {
       console.log('Menginisialisasi skema database...');
       initializeSchema();
     } else {
-      ensureDefaultUsersExist();
+      ensureMissingTablesExist();
     }
   }
 });
@@ -46,6 +46,24 @@ function initializeSchema() {
     });
   } catch (err) {
     console.error('Gagal membaca file schema.sql:', err.message);
+  }
+}
+
+function ensureMissingTablesExist() {
+  try {
+    const schemaSql = fs.readFileSync(schemaPath, 'utf8');
+    // Use db.exec() which can handle multiple statements with FK constraints
+    db.exec(schemaSql, (err) => {
+      if (err) {
+        console.warn('Warning saat ensure tables:', err.message);
+      } else {
+        console.log('Skema database di-ensure (missing tables created).');
+      }
+      ensureDefaultUsersExist();
+    });
+  } catch (err) {
+    console.error('Gagal ensure schema:', err.message);
+    ensureDefaultUsersExist();
   }
 }
 

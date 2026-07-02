@@ -7,7 +7,13 @@ const JWT_SECRET = process.env.JWT_SECRET || 'haji-umrah-jwt-secret-98765';
  */
 function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+  // Dukung dua format: "Bearer <token>" (REST kustom) dan "<token>" mentah (PocketBase SDK)
+  let token = null;
+  if (authHeader) {
+    token = authHeader.startsWith('Bearer ')
+      ? authHeader.slice(7).trim()
+      : authHeader.trim();
+  }
 
   if (!token) {
     return res.status(401).json({ message: 'Akses ditolak: Token tidak ditemukan' });

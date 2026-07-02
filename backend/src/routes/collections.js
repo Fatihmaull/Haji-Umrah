@@ -117,8 +117,14 @@ router.get('/:col/records', authenticateToken, (req, res) => {
   // Parse sort (e.g., "-created" = DESC, "created" = ASC)
   let orderClause = '';
   if (sort) {
-    const sortField = sort.startsWith('-') ? sort.slice(1) : sort;
+    let sortField = sort.startsWith('-') ? sort.slice(1) : sort;
     const sortDir = sort.startsWith('-') ? 'DESC' : 'ASC';
+    // Map PocketBase field names to SQLite column names
+    const fieldMap = {
+      'created': 'created_at',
+      'updated': 'updated_at'
+    };
+    sortField = fieldMap[sortField] || sortField;
     orderClause = ` ORDER BY ${sortField} ${sortDir}`;
   }
 
