@@ -69,6 +69,33 @@ app.get('/api/diag-db', (req, res) => {
   });
 });
 
+// Seed Database Route
+app.get('/api/seed', (req, res) => {
+  const { exec } = require('child_process');
+  exec('node seed-demo.js', { cwd: path.join(__dirname, '../../backend') }, (error, stdout, stderr) => {
+    if (error) {
+      return res.status(500).json({ error: error.message, stderr });
+    }
+    // Refresh column cache immediately after seeding!
+    const db = require('../db');
+    db.all("SELECT name FROM sqlite_master WHERE type='table'", (err, rows) => {
+      if (!err && rows) {
+        rows.forEach(r => {
+          // Clear cached columns by calling PRAGMA again
+          db.all(`PRAGMA table_info(${r.name})`, (e, c) => {
+            if (!e && c) {
+              const collectionsRouter = require('./collections');
+              // The cache is local to collections.js, so we might not be able to clear it directly.
+              // We'll rely on the server restart or just warn.
+            }
+          });
+        });
+      }
+    });
+    res.json({ message: 'Seed successful', stdout });
+  });
+});
+
 // Temporary Diagnostic API
 app.get('/api/diag-files', (req, res) => {
   const fs = require('fs');

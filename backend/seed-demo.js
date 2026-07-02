@@ -101,6 +101,15 @@ async function main() {
   await ensureColumn('nwh_jamaah', 'health_score', 'INTEGER');
   await ensureColumn('nwh_jamaah', 'nominal', 'REAL');
   await ensureColumn('nwh_jamaah', 'nup', 'TEXT');
+  await ensureColumn('nwh_jamaah', 'paket', 'TEXT');
+  await ensureColumn('nwh_jamaah', 'harga_paket', 'REAL');
+  await ensureColumn('nwh_jamaah', 'tanggal_pendaftaran', 'DATETIME');
+  await ensureColumn('nwh_jamaah', 'tanggal_closing', 'DATETIME');
+  await ensureColumn('nwh_jamaah', 'asuransi', 'TEXT');
+  await ensureColumn('nwh_jamaah', 'vaksinasi', 'TEXT');
+  await ensureColumn('nwh_jamaah', 'keluhan', 'TEXT');
+  await ensureColumn('nwh_jamaah', 'catatan', 'TEXT');
+  await ensureColumn('nwh_jamaah', 'status_jamaah', 'TEXT');
   await ensureColumn('nwh_komisi', 'nama_agent', 'TEXT');
   await ensureColumn('nwh_komisi', 'status_pencairan', 'TEXT');
   await ensureColumn('nwh_komisi', 'current_tier', 'TEXT');
