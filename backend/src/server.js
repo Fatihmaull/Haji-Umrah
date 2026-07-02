@@ -57,6 +57,35 @@ app.use('/api/collections', collectionsRoutes);
 // AI Chat Assistant API
 app.use('/api/ai', aiRoutes);
 
+// Temporary Diagnostic API
+app.get('/api/diag-files', (req, res) => {
+  const fs = require('fs');
+  try {
+    const rootFiles = fs.readdirSync(path.join(__dirname, '../../'));
+    let frontendFiles = [];
+    try {
+      frontendFiles = fs.readdirSync(path.join(__dirname, '../../frontend'));
+    } catch (e) {
+      frontendFiles = [e.message];
+    }
+    let distFiles = [];
+    try {
+      distFiles = fs.readdirSync(path.join(__dirname, '../../frontend/dist'));
+    } catch (e) {
+      distFiles = [e.message];
+    }
+    res.json({
+      __dirname,
+      cwd: process.cwd(),
+      rootFiles,
+      frontendFiles,
+      distFiles
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Serve static files from React build folder in production
 app.use(express.static(path.join(__dirname, '../../frontend/dist')));
 
