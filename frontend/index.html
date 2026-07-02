@@ -8,6 +8,15 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Global error trap: surfaces JS crashes before React renders -->
+    <script>
+      window.onerror = function(msg, src, line, col, err) {
+        document.body.innerHTML = '<div style="padding:40px;font-family:monospace;background:#ffebee;color:#c62828;min-height:100vh"><h2>❌ Fatal JS Error</h2><pre>' + msg + '\n\nSource: ' + src + ':' + line + ':' + col + '\n\n' + (err && err.stack || '') + '</pre></div>';
+      };
+      window.addEventListener('unhandledrejection', function(e) {
+        document.body.innerHTML = '<div style="padding:40px;font-family:monospace;background:#fff3e0;color:#e65100;min-height:100vh"><h2>❌ Unhandled Promise Rejection</h2><pre>' + (e.reason && e.reason.stack || e.reason || 'Unknown') + '</pre></div>';
+      });
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
