@@ -21,9 +21,10 @@ export const AuthProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(!!getInitialUser());
   const [loading, setLoading] = useState(true);
 
-  // Admin specific state
-  const isAdminAuthenticated = isAuthenticated && currentUser?.role === 'admin';
-  const adminUser = currentUser?.role === 'admin' ? currentUser : null;
+  // Admin specific state (admin & super_admin dapat mengakses portal admin)
+  const isAdminRole = ['admin', 'super_admin'].includes(currentUser?.role);
+  const isAdminAuthenticated = isAuthenticated && isAdminRole;
+  const adminUser = isAdminRole ? currentUser : null;
 
   useEffect(() => {
     try {
@@ -59,7 +60,8 @@ export const AuthProvider = ({ children }) => {
     try {
       const authData = await pb.collection('users').authWithPassword(email, password, { $autoCancel: false });
 
-      if (authData.record.role !== 'admin') {
+      const adminRoles = ['admin', 'super_admin'];
+      if (!adminRoles.includes(authData.record.role)) {
         localStorage.removeItem('pb_auth');
         pb.authStore?.clear?.();
         throw new Error('Anda bukan admin');

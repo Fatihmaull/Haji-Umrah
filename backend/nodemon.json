@@ -1,0 +1,4 @@
+{
+  "delay": "1500",
+  "ignore": ["haji_umrah.db", "*.db", "*.db-journal"]
+}

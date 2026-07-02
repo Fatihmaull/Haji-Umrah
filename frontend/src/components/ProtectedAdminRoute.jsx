@@ -17,7 +17,9 @@ const ProtectedAdminRoute = ({ children }) => {
     return <Navigate to="/admin-login" replace />;
   }
 
-  if (currentUser?.role !== 'admin') {
+  // Portal admin dapat diakses oleh admin & super_admin (super_admin ⊇ admin)
+  const adminRoles = ['admin', 'super_admin'];
+  if (!adminRoles.includes(currentUser?.role)) {
     return <Navigate to="/login" replace />;
   }
 
