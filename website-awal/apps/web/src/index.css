@@ -1,0 +1,124 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* PT Bahana Optimal Mandiri Premium Branding */
+    --primary: 46 65% 52%;
+    --primary-foreground: 0 0% 10%;
+    
+    --secondary: 0 0% 10%;
+    --secondary-foreground: 46 65% 52%;
+    
+    --background: 0 0% 96%;
+    --foreground: 0 0% 15%;
+    
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 15%;
+    
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 15%;
+    
+    --muted: 0 0% 92%;
+    --muted-foreground: 0 0% 40%;
+    
+    --accent: 46 65% 95%; 
+    --accent-foreground: 46 65% 30%;
+    
+    --border: 0 0% 85%;
+    --input: 0 0% 85%;
+    --ring: 46 65% 52%;
+    
+    /* Semantic Status Colors */
+    --status-gray-bg: 220 14% 96%;
+    --status-gray-text: 220 10% 40%;
+    --status-orange-bg: 32 100% 95%;
+    --status-orange-text: 32 100% 35%; 
+    --status-green-bg: 142 79% 95%;
+    --status-green-text: 142 72% 29%; 
+    --status-red-bg: 0 100% 95%;
+    --status-red-text: 0 74% 42%; 
+
+    /* Admin Dashboard Specific Tokens */
+    --sidebar-bg: 222 47% 11%;
+    --sidebar-text: 0 0% 100%;
+    --admin-main-bg: 210 20% 98%;
+
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    /* Required Admin Monitoring Dashboard Tokens */
+    --primary: 45 93% 47%;
+    --primary-foreground: 15 23% 8%;
+    
+    --accent: 45 93% 47%;
+    --accent-foreground: 15 23% 8%;
+    
+    --background: 15 23% 8%;
+    --foreground: 45 93% 47%;
+    
+    --card: 20 25% 12%;
+    --card-foreground: 45 93% 47%;
+    
+    --muted: 30 15% 25%;
+    --muted-foreground: 45 93% 60%;
+    
+    --border: 30 20% 20%;
+    --input: 30 20% 20%;
+    --ring: 45 93% 47%;
+    
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    
+    --popover: 20 25% 12%;
+    --popover-foreground: 45 93% 47%;
+    
+    --secondary: 20 25% 15%;
+    --secondary-foreground: 45 93% 47%;
+    
+    --sidebar-bg: 15 23% 8%;
+    --sidebar-text: 45 93% 47%;
+    --admin-main-bg: 15 23% 8%;
+  }
+}
+
+@layer base {
+  * { border-color: hsl(var(--border)); }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: "Plus Jakarta Sans", sans-serif;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    @apply antialiased;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    text-wrap: balance;
+    font-family: "Poppins", sans-serif;
+    color: hsl(var(--foreground));
+    letter-spacing: -0.02em;
+  }
+}
+
+@layer components {
+  /* Admin Badges */
+  .admin-badge-gray { @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide border bg-[hsl(var(--muted))] text-[hsl(var(--foreground))] border-[hsl(var(--border))]; }
+  .admin-badge-orange { @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide border bg-orange-500/20 text-orange-500 border-orange-500/30; }
+  .admin-badge-green { @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide border bg-green-500/20 text-green-500 border-green-500/30; }
+  .admin-badge-red { @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide border bg-[hsl(var(--destructive))]/20 text-[hsl(var(--destructive))] border-[hsl(var(--destructive))]/30; }
+
+  /* Admin Table */
+  .admin-table-container { @apply bg-[hsl(var(--card))] rounded-[var(--radius)] shadow-lg border border-[hsl(var(--border))] overflow-hidden; }
+  .admin-table { @apply w-full text-sm text-left; }
+  .admin-table thead { @apply bg-[hsl(var(--muted))]/50 border-b border-[hsl(var(--border))] text-xs uppercase tracking-wider text-[hsl(var(--foreground))] font-semibold; }
+  .admin-table th { @apply px-6 py-4; }
+  .admin-table td { @apply px-6 py-4 border-b border-[hsl(var(--border))] align-middle text-[hsl(var(--foreground))]; }
+  .admin-table tbody tr { @apply hover:bg-[hsl(var(--muted))]/30 transition-colors; }
+
+  /* Buttons */
+  .bom-btn-primary { @apply inline-flex items-center justify-center px-6 py-3 rounded-xl bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] font-semibold hover:brightness-110 active:scale-[0.98] transition-all duration-200; }
+  .bom-btn-secondary { @apply inline-flex items-center justify-center px-6 py-3 rounded-xl bg-[hsl(var(--secondary))] text-[hsl(var(--secondary-foreground))] font-semibold hover:brightness-110 active:scale-[0.98] transition-all duration-200 border border-[hsl(var(--border))]; }
+}

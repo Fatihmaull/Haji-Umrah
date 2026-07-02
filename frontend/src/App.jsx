@@ -1,69 +1,157 @@
+
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import LandingPage from './pages/LandingPage';
-import Login from './pages/Login';
-import RegisterAgent from './pages/RegisterAgent';
-import AgentDashboard from './pages/AgentDashboard';
-import AdminDashboard from './pages/AdminDashboard';
-import RegistrationForm from './pages/RegistrationForm';
-import { useAuth } from './context/AuthContext';
+import { Route, Routes, BrowserRouter as Router, useLocation } from 'react-router-dom';
+import { AuthProvider } from '@/contexts/AuthContext.jsx';
+import { CartProvider } from '@/hooks/useCart.jsx';
+import ProtectedRoute from '@/components/ProtectedRoute.jsx';
+import ProtectedAdminRoute from '@/components/ProtectedAdminRoute.jsx';
+import { Toaster } from 'sonner';
 
-// Komponen Pembatas Akses Rute Otentikasi (Route Guard)
-const ProtectedRoute = ({ children, allowedRoles }) => {
-  const { user, loading } = useAuth();
+// Global Components
+import BahanaAssistant from '@/components/BahanaAssistant.jsx';
 
-  if (loading) {
-    return <div style={{ padding: '3rem', textAlign: 'center' }}>Memuat Halaman...</div>;
-  }
+// Public Pages
+import HomePage from '@/pages/HomePage.jsx';
+import PaketPage from '@/pages/PaketPage.jsx';
+import PaketKatalogPage from '@/pages/PaketKatalogPage.jsx';
+import TentangKamiPage from '@/pages/TentangKamiPage.jsx';
+import HubungiKamiPage from '@/pages/HubungiKamiPage.jsx';
+import FAQPage from '@/pages/FAQPage.jsx';
+import KemitraanAgenPage from '@/pages/KemitraanAgenPage.jsx';
+import LoginPage from '@/pages/LoginPage.jsx';
+import AdminLoginPage from '@/pages/AdminLoginPage.jsx';
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
+// Core Dashboard Pages (Agent)
+import DashboardAgenPage from '@/pages/DashboardAgenPage.jsx';
+import ManajemenJamaahPage from '@/pages/ManajemenJamaahPage.jsx';
+import ProspekAkadPage from '@/pages/ProspekAkadPage.jsx';
+import ManajemenPembayaranPage from '@/pages/ManajemenPembayaranPage.jsx';
+import KomisiPage from '@/pages/KomisiPage.jsx';
+import DocumentUploadPage from '@/pages/DocumentUploadPage.jsx';
+import ProfilePage from '@/pages/ProfilePage.jsx';
+import MonitoringKesiapanJamaahPage from '@/pages/MonitoringKesiapanJamaahPage.jsx';
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to={user.role === 'agent' ? '/agent-dashboard' : '/admin-dashboard'} replace />;
-  }
+// Admin Pages
+import AdminDashboard from '@/pages/AdminDashboard.jsx';
+import AdminAgenPage from '@/pages/AdminAgenPage.jsx';
+import AdminJamaahPage from '@/pages/AdminJamaahPage.jsx';
+import AdminProspekPage from '@/pages/AdminProspekPage.jsx';
+import AdminKomisiLaporanPage from '@/pages/AdminKomisiLaporanPage.jsx';
+import AdminReviewPage from '@/pages/AdminReviewPage.jsx';
+import AdminSettingsPage from '@/pages/AdminSettingsPage.jsx';
 
-  return children;
+// New Admin Monitoring Pages
+import AdminAgentMonitoringPage from '@/pages/AdminAgentMonitoringPage.jsx';
+import AdminAgentDetailPage from '@/pages/AdminAgentDetailPage.jsx';
+import AdminFinancialReportPage from '@/pages/AdminFinancialReportPage.jsx';
+import AdminFeeManagementPage from '@/pages/AdminFeeManagementPage.jsx';
+import AdminJamaahCompletenessPage from '@/pages/AdminJamaahCompletenessPage.jsx';
+import AdminAgentPerformanceMetricsPage from '@/pages/AdminAgentPerformanceMetricsPage.jsx';
+
+// Phase 1 Growth Pages
+import PipelinePenjualanPage from '@/pages/PipelinePenjualanPage.jsx';
+import PapanPeringkatPage from '@/pages/PapanPeringkatPage.jsx';
+import TrackerPerjalananPage from '@/pages/TrackerPerjalananPage.jsx';
+import MonitoringJamaahPage from '@/pages/MonitoringJamaahPage.jsx';
+
+// Additional Sub-Pages
+import CapaianSalesPage from '@/pages/CapaianSalesPage.jsx';
+import KunjunganSitePage from '@/pages/KunjunganSitePage.jsx';
+import SimulasiAngsuranPage from '@/pages/SimulasiAngsuranPage.jsx';
+import StokUnitPage from '@/pages/StokUnitPage.jsx';
+import RequestRefundPage from '@/pages/RequestRefundPage.jsx';
+
+const NotFound = () => (
+  <div className="min-h-screen flex items-center justify-center bg-[hsl(var(--background))] flex-col text-center p-4">
+    <h1 className="text-7xl font-serif font-bold text-[hsl(var(--primary))] mb-4">404</h1>
+    <h2 className="text-2xl font-bold text-[hsl(var(--secondary))] mb-6">Halaman Tidak Ditemukan</h2>
+    <a href="/" className="bom-btn-primary px-8">Kembali ke Beranda</a>
+  </div>
+);
+
+const AppContent = () => {
+  const location = useLocation();
+  // Hide global Bahana Assistant on admin dashboard because it is explicitly rendered inside AdminDashboard with admin layout requirements
+  const isHidden = location.pathname.startsWith('/admin');
+
+  return (
+    <>
+      <Routes>
+        {/* Public Routes */}
+        <Route path="/" element={<HomePage />} />
+        <Route path="/paket" element={<PaketPage />} />
+        <Route path="/paket-katalog" element={<PaketKatalogPage />} />
+        <Route path="/tentang-kami" element={<TentangKamiPage />} />
+        <Route path="/hubungi-kami" element={<HubungiKamiPage />} />
+        <Route path="/faq" element={<FAQPage />} />
+        <Route path="/kemitraan-agen" element={<KemitraanAgenPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/admin-login" element={<AdminLoginPage />} />
+        
+        {/* Admin Protected Routes */}
+        <Route path="/admin-dashboard" element={<ProtectedAdminRoute><AdminDashboard /></ProtectedAdminRoute>} />
+        <Route path="/admin/agen" element={<ProtectedAdminRoute><AdminAgenPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/jamaah" element={<ProtectedAdminRoute><AdminJamaahPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/prospek" element={<ProtectedAdminRoute><AdminProspekPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/komisi-laporan" element={<ProtectedAdminRoute><AdminKomisiLaporanPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/review" element={<ProtectedAdminRoute><AdminReviewPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/settings" element={<ProtectedAdminRoute><AdminSettingsPage /></ProtectedAdminRoute>} />
+        
+        {/* New Admin Monitoring Routes */}
+        <Route path="/admin/agents" element={<ProtectedAdminRoute><AdminAgentMonitoringPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/agents/:agentId" element={<ProtectedAdminRoute><AdminAgentDetailPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/financial" element={<ProtectedAdminRoute><AdminFinancialReportPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/fee-management" element={<ProtectedAdminRoute><AdminFeeManagementPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/jamaah-completeness" element={<ProtectedAdminRoute><AdminJamaahCompletenessPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/agent-performance" element={<ProtectedAdminRoute><AdminAgentPerformanceMetricsPage /></ProtectedAdminRoute>} />
+        
+        {/* Shared Route */}
+        <Route path="/monitoring-kesiapan-jamaah" element={<ProtectedRoute><MonitoringKesiapanJamaahPage /></ProtectedRoute>} />
+
+        {/* Core Dashboard Protected Routes (Agent) */}
+        <Route path="/dashboard" element={<ProtectedRoute><DashboardAgenPage /></ProtectedRoute>} />
+        <Route path="/manajemen-jamaah" element={<ProtectedRoute><ManajemenJamaahPage /></ProtectedRoute>} />
+        <Route path="/manajemen-penjualan" element={<ProtectedRoute><ProspekAkadPage /></ProtectedRoute>} />
+        <Route path="/manajemen-pembayaran" element={<ProtectedRoute><ManajemenPembayaranPage /></ProtectedRoute>} />
+        <Route path="/komisi-finance" element={<ProtectedRoute><KomisiPage /></ProtectedRoute>} />
+        <Route path="/dokumen" element={<ProtectedRoute><DocumentUploadPage /></ProtectedRoute>} />
+        <Route path="/profil-agen" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+        
+        {/* Phase 1 Growth Routes */}
+        <Route path="/pipeline-penjualan" element={<ProtectedRoute><PipelinePenjualanPage /></ProtectedRoute>} />
+        <Route path="/papan-peringkat" element={<ProtectedRoute><PapanPeringkatPage /></ProtectedRoute>} />
+        <Route path="/tracker-perjalanan" element={<ProtectedRoute><TrackerPerjalananPage /></ProtectedRoute>} />
+        <Route path="/monitoring-jamaah" element={<ProtectedRoute><MonitoringJamaahPage /></ProtectedRoute>} />
+
+        {/* Additional Sub-pages */}
+        <Route path="/capaian-sales" element={<ProtectedRoute><CapaianSalesPage /></ProtectedRoute>} />
+        <Route path="/prospek-akad" element={<ProtectedRoute><ProspekAkadPage /></ProtectedRoute>} />
+        <Route path="/kunjungan-site" element={<ProtectedRoute><KunjunganSitePage /></ProtectedRoute>} />
+        <Route path="/simulasi-angsuran" element={<ProtectedRoute><SimulasiAngsuranPage /></ProtectedRoute>} />
+        <Route path="/stok-unit" element={<ProtectedRoute><StokUnitPage /></ProtectedRoute>} />
+        <Route path="/request-refund" element={<ProtectedRoute><RequestRefundPage /></ProtectedRoute>} />
+        
+        {/* Catch All */}
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+      
+      {/* Global AI Assistant */}
+      <BahanaAssistant isHidden={isHidden} />
+    </>
+  );
 };
 
-function App() {
+const App = () => {
   return (
-    <Router>
-      <Routes>
-        {/* Rute Publik */}
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register-agent" element={<RegisterAgent />} />
-        
-        {/* Rute Pendaftaran Jamaah Mandiri (Akses Publik, bisa pakai param ?ref=KODE_AGEN) */}
-        <Route path="/register-jamaah" element={<RegistrationForm />} />
-
-        {/* Rute Terproteksi Agen */}
-        <Route 
-          path="/agent-dashboard" 
-          element={
-            <ProtectedRoute allowedRoles={['agent']}>
-              <AgentDashboard />
-            </ProtectedRoute>
-          } 
-        />
-
-        {/* Rute Terproteksi Admin (Super Admin, Operasional, Finance) */}
-        <Route 
-          path="/admin-dashboard" 
-          element={
-            <ProtectedRoute allowedRoles={['super_admin', 'operasional', 'finance']}>
-              <AdminDashboard />
-            </ProtectedRoute>
-          } 
-        />
-
-        {/* Rute Fallback */}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Router>
+    <AuthProvider>
+      <CartProvider>
+        <Router>
+          <AppContent />
+          <Toaster position="top-right" richColors />
+        </Router>
+      </CartProvider>
+    </AuthProvider>
   );
-}
+};
 
 export default App;

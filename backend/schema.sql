@@ -1,67 +1,677 @@
--- Schema Database SQLite untuk Sistem Manajemen Haji & Umrah (Phase 1)
+-- Schema Database SQLite untuk Sistem Manajemen Haji & Umrah
+-- Berdasarkan koleksi PocketBase dari website-awal, versi terbaru
 
--- Tabel Pengguna (Users)
+-- ========== MASTER DATA ==========
+
+-- Tabel Users (Autentikasi & Peran)
 CREATE TABLE IF NOT EXISTS users (
-    id TEXT PRIMARY KEY, -- UUID
+    id TEXT PRIMARY KEY,
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     full_name TEXT NOT NULL,
-    role TEXT CHECK(role IN ('super_admin', 'finance', 'operasional', 'agent')) NOT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    role TEXT CHECK(role IN ('admin', 'agent', 'operasional', 'finance', 'super_admin')) DEFAULT 'agent',
+    nama TEXT,
+    profil TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
--- Tabel Detail Agen (Agents) - Relasi 1-to-1 dengan Users (role='agent')
-CREATE TABLE IF NOT EXISTS agents (
-    id TEXT PRIMARY KEY, -- UUID
-    user_id TEXT UNIQUE NOT NULL,
-    referral_code TEXT UNIQUE NOT NULL,
-    kyc_status TEXT CHECK(kyc_status IN ('pending', 'verified', 'rejected')) DEFAULT 'pending',
-    identity_number TEXT, -- No KTP/Passport (bisa dienkripsi jika sensitif)
-    commission_rate REAL DEFAULT 0.05, -- Persentase komisi default (misal 5%)
-    commission_flat INTEGER DEFAULT 1500000, -- Nominal komisi flat default (misal Rp 1.500.000)
-    commission_type TEXT CHECK(commission_type IN ('percentage', 'flat')) DEFAULT 'flat',
+-- Tabel Agen (Mitra)
+CREATE TABLE IF NOT EXISTS nwh_agents (
+    id TEXT PRIMARY KEY,
+    user_id TEXT,
+    nama TEXT NOT NULL,
+    email TEXT,
+    telepon TEXT,
+    alamat TEXT,
+    kota TEXT,
+    referral_code TEXT UNIQUE,
+    kyc_status TEXT DEFAULT 'pending',
+    ktp TEXT,
+    rekening TEXT,
+    nama_bank TEXT,
+    atas_nama TEXT,
+    pengalaman TEXT,
+    approval_status TEXT DEFAULT 'pending',
+    alasan_rejection TEXT,
+    tanggal_approval DATETIME,
+    tanggal_rejection DATETIME,
+    fee_percentage REAL DEFAULT 0.05,
+    profile_completion INTEGER DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- Tabel Jamaah (Customer)
-CREATE TABLE IF NOT EXISTS jamaah (
-    id TEXT PRIMARY KEY, -- UUID
-    full_name TEXT NOT NULL,
-    phone_number TEXT NOT NULL,
+-- Tabel Paket (Produk Umrah/Hajj)
+CREATE TABLE IF NOT EXISTS nwh_paket (
+    id TEXT PRIMARY KEY,
+    nama TEXT NOT NULL,
+    deskripsi TEXT,
+    harga_base REAL,
+    kategori TEXT,
+    status TEXT DEFAULT 'active',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Unit Types (Tipe Unit Akomodasi)
+CREATE TABLE IF NOT EXISTS unit_types (
+    id TEXT PRIMARY KEY,
+    nama TEXT,
+    deskripsi TEXT,
+    harga REAL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Clusters (Pengelompokan lokasi/group)
+CREATE TABLE IF NOT EXISTS clusters (
+    id TEXT PRIMARY KEY,
+    nama TEXT,
+    deskripsi TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ========== JAMAAH DATA ==========
+
+-- Tabel Jamaah (Calon Jamaah / Customer)
+CREATE TABLE IF NOT EXISTS nwh_jamaah (
+    id TEXT PRIMARY KEY,
+    nama TEXT NOT NULL,
     email TEXT,
-    identity_number TEXT, -- Encrypted KTP/Passport PII
-    referred_by_agent_id TEXT, -- FK ke Agents (Null jika daftar langsung)
-    status TEXT CHECK(status IN ('new', 'contacted', 'doc_review', 'payment', 'closed', 'canceled')) DEFAULT 'new',
+    telepon TEXT,
+    alamat TEXT,
+    kota TEXT,
+    nik TEXT,
+    paket TEXT,
+    harga_paket REAL,
+    status TEXT DEFAULT 'new',
+    status_pembayaran TEXT,
+    status_kesiapan TEXT,
+    status_kesehatan TEXT,
+    status_jamaah TEXT,
+    health_score INTEGER DEFAULT 0,
+    keluhan TEXT,
+    vaksinasi TEXT,
+    asuransi TEXT,
+    catatan TEXT,
+    agen_id TEXT,
+    tanggal_pendaftaran DATETIME,
+    tanggal_closing DATETIME,
+    nominal REAL,
+    nup TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY(referred_by_agent_id) REFERENCES agents(id) ON DELETE SET NULL
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE SET NULL
 );
 
--- Tabel Komisi Agen (Commissions)
-CREATE TABLE IF NOT EXISTS commissions (
-    id TEXT PRIMARY KEY, -- UUID
-    agent_id TEXT NOT NULL,
-    jamaah_id TEXT NOT NULL,
-    amount REAL NOT NULL,
-    payout_status TEXT CHECK(payout_status IN ('unpaid', 'paid')) DEFAULT 'unpaid',
+-- Tabel Jamaah Kesehatan
+CREATE TABLE IF NOT EXISTS nwh_jamaah_kesehatan (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    status_review TEXT,
+    catatan_review TEXT,
+    tanggal_review DATETIME,
+    reviewed_by TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY(agent_id) REFERENCES agents(id) ON DELETE CASCADE,
-    FOREIGN KEY(jamaah_id) REFERENCES jamaah(id) ON DELETE CASCADE
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE
 );
 
--- Tabel Jejak Audit (Audit Trails) - Immutability dipaksakan di level aplikasi
+-- Tabel Jamaah Dokumen
+CREATE TABLE IF NOT EXISTS nwh_jamaah_dokumen (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    nama_dokumen TEXT,
+    tipe_dokumen TEXT,
+    file_path TEXT,
+    status_verifikasi TEXT DEFAULT 'pending',
+    alasan_reject TEXT,
+    tanggal_verifikasi DATETIME,
+    verified_by TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE
+);
+
+-- Tabel Perjalanan (Tracking Perjalanan)
+CREATE TABLE IF NOT EXISTS perjalanan (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    status TEXT,
+    lokasi TEXT,
+    tanggal_berangkat DATETIME,
+    tanggal_pulang DATETIME,
+    catatan TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE
+);
+
+-- Tabel Milestone Perjalanan
+CREATE TABLE IF NOT EXISTS milestone_perjalanan (
+    id TEXT PRIMARY KEY,
+    perjalanan_id TEXT,
+    nama_milestone TEXT,
+    tanggal DATETIME,
+    status TEXT,
+    catatan TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(perjalanan_id) REFERENCES perjalanan(id) ON DELETE CASCADE
+);
+
+-- Tabel Foto Jamaah
+CREATE TABLE IF NOT EXISTS foto_jamaah (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    foto_path TEXT,
+    deskripsi TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE
+);
+
+-- Tabel Komunikasi Jamaah
+CREATE TABLE IF NOT EXISTS komunikasi (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    tipe TEXT,
+    pesan TEXT,
+    tanggal_komunikasi DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE
+);
+
+-- Tabel Kesehatan (Health Check)
+CREATE TABLE IF NOT EXISTS kesehatan (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    tekanan_darah TEXT,
+    detak_jantung INTEGER,
+    temperatur REAL,
+    catatan TEXT,
+    tanggal_check DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE
+);
+
+-- ========== PENJUALAN & PIPELINE ==========
+
+-- Tabel Penjualan
+CREATE TABLE IF NOT EXISTS nwh_penjualan (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    paket_id TEXT,
+    agen_id TEXT,
+    nilai_penjualan REAL,
+    status TEXT DEFAULT 'pending',
+    tanggal_penjualan DATETIME,
+    catatan TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE,
+    FOREIGN KEY(paket_id) REFERENCES nwh_paket(id),
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE SET NULL
+);
+
+-- Tabel Prospek Akademik (Sales Pipeline)
+CREATE TABLE IF NOT EXISTS prospek_akad (
+    id TEXT PRIMARY KEY,
+    nama TEXT,
+    email TEXT,
+    telepon TEXT,
+    paket TEXT,
+    status TEXT DEFAULT 'prospek',
+    status_pipeline TEXT,
+    tgl_follow_up DATETIME,
+    catatan TEXT,
+    agen_id TEXT,
+    jamaah_id TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE SET NULL,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE SET NULL
+);
+
+-- Tabel Kunjungan Site (Site Visit Tracking)
+CREATE TABLE IF NOT EXISTS kunjungan_site (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    agen_id TEXT,
+    paket TEXT,
+    lokasi TEXT,
+    durasi TEXT,
+    tgl_kunjungan DATETIME,
+    catatan TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE SET NULL
+);
+
+-- Tabel Simulasi Angsuran (Installment Simulation)
+CREATE TABLE IF NOT EXISTS simulasi_angsuran (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    jumlah_cicilan INTEGER,
+    total_cicilan REAL,
+    cicilan_bulanan REAL,
+    bunga REAL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE
+);
+
+-- Tabel Referrals (Rujukan Agen)
+CREATE TABLE IF NOT EXISTS nwh_referrals (
+    id TEXT PRIMARY KEY,
+    referrer_id TEXT,
+    referree_id TEXT,
+    status TEXT,
+    tanggal_referral DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(referrer_id) REFERENCES nwh_agents(id) ON DELETE SET NULL,
+    FOREIGN KEY(referree_id) REFERENCES nwh_agents(id) ON DELETE SET NULL
+);
+
+-- ========== KEUANGAN ==========
+
+-- Tabel Pembayaran (Payment)
+CREATE TABLE IF NOT EXISTS nwh_pembayaran (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    agen_id TEXT,
+    jumlah REAL NOT NULL,
+    metode TEXT,
+    status TEXT DEFAULT 'pending',
+    catatan TEXT,
+    tanggal_pembayaran DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE SET NULL
+);
+
+-- Tabel Invoice
+CREATE TABLE IF NOT EXISTS nwh_invoice (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    no_invoice TEXT UNIQUE,
+    total_tagihan REAL NOT NULL,
+    jatuh_tempo DATETIME,
+    deskripsi TEXT,
+    status TEXT DEFAULT 'pending',
+    catatan TEXT,
+    dibayar REAL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE
+);
+
+-- Tabel Komisi (Commission)
+CREATE TABLE IF NOT EXISTS nwh_komisi (
+    id TEXT PRIMARY KEY,
+    agen_id TEXT NOT NULL,
+    jamaah_id TEXT,
+    nominal_komisi REAL,
+    persentase_komisi REAL,
+    nilai_paket REAL,
+    nama_agent TEXT,
+    no_rekening TEXT,
+    nama_bank TEXT,
+    atas_nama TEXT,
+    status TEXT DEFAULT 'pending',
+    status_pencairan TEXT,
+    tanggal_pencairan DATETIME,
+    catatan TEXT,
+    current_month_omzet REAL,
+    current_tier TEXT,
+    estimated_komisi REAL,
+    last_withdrawal_date DATETIME,
+    next_withdrawal_date DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE CASCADE,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE SET NULL
+);
+
+-- Tabel Komisi History
+CREATE TABLE IF NOT EXISTS nwh_komisi_history (
+    id TEXT PRIMARY KEY,
+    komisi_id TEXT,
+    agen_id TEXT,
+    nominal REAL,
+    tanggal DATETIME,
+    status TEXT,
+    catatan TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(komisi_id) REFERENCES nwh_komisi(id) ON DELETE CASCADE,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE SET NULL
+);
+
+-- Tabel Komisi Alerts (Commission Alerts)
+CREATE TABLE IF NOT EXISTS nwh_komisi_alerts (
+    id TEXT PRIMARY KEY,
+    agen_id TEXT,
+    tipe_alert TEXT,
+    pesan TEXT,
+    dibaca INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE CASCADE
+);
+
+-- Tabel Komisi Pencairan History (Withdrawal History)
+CREATE TABLE IF NOT EXISTS nwh_komisi_pencairan_history (
+    id TEXT PRIMARY KEY,
+    agen_id TEXT,
+    nama_agent TEXT,
+    nama_bank TEXT,
+    atas_nama TEXT,
+    nominal_komisi REAL,
+    tanggal_pencairan DATETIME,
+    status TEXT,
+    catatan TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE SET NULL
+);
+
+-- Tabel Pengeluaran (Expense)
+CREATE TABLE IF NOT EXISTS nwh_pengeluaran (
+    id TEXT PRIMARY KEY,
+    kategori TEXT,
+    jumlah REAL NOT NULL,
+    deskripsi TEXT,
+    bukti_pengeluaran TEXT,
+    status TEXT DEFAULT 'pending',
+    catatan TEXT,
+    tanggal_pengeluaran DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Refund Requests
+CREATE TABLE IF NOT EXISTS refund_requests (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    agen_id TEXT,
+    jumlah REAL,
+    alasan TEXT,
+    status TEXT DEFAULT 'pending',
+    catatan TEXT,
+    tanggal_request DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE SET NULL
+);
+
+-- Tabel Fee Transactions
+CREATE TABLE IF NOT EXISTS fee_transactions (
+    id TEXT PRIMARY KEY,
+    agen_id TEXT,
+    fee_amount REAL,
+    fee_type TEXT,
+    status TEXT DEFAULT 'pending',
+    tanggal_transaksi DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE CASCADE
+);
+
+-- ========== DOKUMEN & KOMUNIKASI ==========
+
+-- Tabel Dokumen Umum
+CREATE TABLE IF NOT EXISTS nwh_dokumen (
+    id TEXT PRIMARY KEY,
+    nama_dokumen TEXT,
+    tipe_dokumen TEXT,
+    file_path TEXT,
+    agen_id TEXT,
+    status TEXT DEFAULT 'active',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE SET NULL
+);
+
+-- Tabel Dokumen (alternative)
+CREATE TABLE IF NOT EXISTS nwh_documents (
+    id TEXT PRIMARY KEY,
+    nama TEXT,
+    tipe TEXT,
+    file_path TEXT,
+    jamaah_id TEXT,
+    status TEXT DEFAULT 'active',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE
+);
+
+-- Tabel Jamaah Documents (alternate structure)
+CREATE TABLE IF NOT EXISTS jamaah_documents (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    nama_dokumen TEXT,
+    file_path TEXT,
+    status TEXT DEFAULT 'active',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE
+);
+
+-- Tabel Pesan/Komunikasi
+CREATE TABLE IF NOT EXISTS nwh_messages (
+    id TEXT PRIMARY KEY,
+    dari TEXT,
+    kepada TEXT,
+    pesan TEXT,
+    message_type TEXT,
+    status TEXT DEFAULT 'unread',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Audit Log
+CREATE TABLE IF NOT EXISTS nwh_audit_log (
+    id TEXT PRIMARY KEY,
+    user_id TEXT,
+    action TEXT,
+    resource_type TEXT,
+    resource_id TEXT,
+    changes TEXT,
+    status TEXT DEFAULT 'success',
+    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- ========== APPROVALS & SETTINGS ==========
+
+-- Tabel Approvals
+CREATE TABLE IF NOT EXISTS nwh_approvals (
+    id TEXT PRIMARY KEY,
+    resource_type TEXT,
+    resource_id TEXT,
+    status TEXT DEFAULT 'pending',
+    disetujui_oleh TEXT,
+    catatan TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Settings
+CREATE TABLE IF NOT EXISTS nwh_settings (
+    id TEXT PRIMARY KEY,
+    key TEXT UNIQUE,
+    value TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Admin Settings
+CREATE TABLE IF NOT EXISTS nwh_admin_settings (
+    id TEXT PRIMARY KEY,
+    key TEXT UNIQUE,
+    value TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel WhatsApp Config
+CREATE TABLE IF NOT EXISTS nwh_whatsapp_config (
+    id TEXT PRIMARY KEY,
+    api_key TEXT,
+    webhook_url TEXT,
+    enabled INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ========== AI & ANALYTICS ==========
+
+-- Tabel AI Chat History
+CREATE TABLE IF NOT EXISTS nwh_ai_chat_history (
+    id TEXT PRIMARY KEY,
+    user_id TEXT,
+    query TEXT,
+    response TEXT,
+    model TEXT,
+    tokens_used INTEGER,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- Tabel Predictions (Predictive Analytics)
+CREATE TABLE IF NOT EXISTS nwh_predictions (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    prediction_type TEXT,
+    prediction_value TEXT,
+    confidence REAL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE
+);
+
+-- Tabel Feedback
+CREATE TABLE IF NOT EXISTS nwh_feedback (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT,
+    rating INTEGER,
+    pesan TEXT,
+    kategori TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE
+);
+
+-- Tabel Campaigns (Marketing)
+CREATE TABLE IF NOT EXISTS nwh_campaigns (
+    id TEXT PRIMARY KEY,
+    nama TEXT,
+    deskripsi TEXT,
+    target_audience TEXT,
+    status TEXT DEFAULT 'draft',
+    tanggal_mulai DATETIME,
+    tanggal_selesai DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Campaign Analytics
+CREATE TABLE IF NOT EXISTS nwh_campaign_analytics (
+    id TEXT PRIMARY KEY,
+    campaign_id TEXT,
+    views INTEGER,
+    clicks INTEGER,
+    conversions INTEGER,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(campaign_id) REFERENCES nwh_campaigns(id) ON DELETE CASCADE
+);
+
+-- Tabel Help Articles
+CREATE TABLE IF NOT EXISTS nwh_help_articles (
+    id TEXT PRIMARY KEY,
+    judul TEXT,
+    konten TEXT,
+    kategori TEXT,
+    views INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Journey Stages (Status Perjalanan)
+CREATE TABLE IF NOT EXISTS nwh_journey_stages (
+    id TEXT PRIMARY KEY,
+    nama_stage TEXT,
+    deskripsi TEXT,
+    urutan INTEGER,
+    warna TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Agent Monthly Report
+CREATE TABLE IF NOT EXISTS agent_monthly_report (
+    id TEXT PRIMARY KEY,
+    agen_id TEXT,
+    tahun INTEGER,
+    bulan INTEGER,
+    total_jamaah INTEGER,
+    total_penjualan REAL,
+    total_komisi REAL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE CASCADE
+);
+
+-- Tabel Audit Trails (Legacy)
 CREATE TABLE IF NOT EXISTS audit_trails (
-    id TEXT PRIMARY KEY, -- UUID
-    user_id TEXT, -- FK ke Users (Null jika aksi dilakukan oleh guest/non-login)
-    action TEXT NOT NULL,
-    details TEXT NOT NULL,
+    id TEXT PRIMARY KEY,
+    user_id TEXT,
+    action TEXT,
+    details TEXT,
     ip_address TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
--- Indeks untuk optimasi query
+-- ========== INDEKS UNTUK PERFORMA ==========
+
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
-CREATE INDEX IF NOT EXISTS idx_agents_referral ON agents(referral_code);
-CREATE INDEX IF NOT EXISTS idx_jamaah_referred_by ON jamaah(referred_by_agent_id);
-CREATE INDEX IF NOT EXISTS idx_commissions_agent ON commissions(agent_id);
+CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
+
+CREATE INDEX IF NOT EXISTS idx_agents_user_id ON nwh_agents(user_id);
+CREATE INDEX IF NOT EXISTS idx_agents_referral ON nwh_agents(referral_code);
+
+CREATE INDEX IF NOT EXISTS idx_jamaah_agen_id ON nwh_jamaah(agen_id);
+CREATE INDEX IF NOT EXISTS idx_jamaah_email ON nwh_jamaah(email);
+CREATE INDEX IF NOT EXISTS idx_jamaah_status ON nwh_jamaah(status);
+
+CREATE INDEX IF NOT EXISTS idx_pembayaran_jamaah ON nwh_pembayaran(jamaah_id);
+CREATE INDEX IF NOT EXISTS idx_pembayaran_agen ON nwh_pembayaran(agen_id);
+
+CREATE INDEX IF NOT EXISTS idx_komisi_agen ON nwh_komisi(agen_id);
+CREATE INDEX IF NOT EXISTS idx_komisi_jamaah ON nwh_komisi(jamaah_id);
+
+CREATE INDEX IF NOT EXISTS idx_invoice_jamaah ON nwh_invoice(jamaah_id);
+
+CREATE INDEX IF NOT EXISTS idx_prospek_agen ON prospek_akad(agen_id);
+CREATE INDEX IF NOT EXISTS idx_prospek_status ON prospek_akad(status);
+
+CREATE INDEX IF NOT EXISTS idx_penjualan_agen ON nwh_penjualan(agen_id);
+CREATE INDEX IF NOT EXISTS idx_penjualan_jamaah ON nwh_penjualan(jamaah_id);
+
+CREATE INDEX IF NOT EXISTS idx_audit_user ON nwh_audit_log(user_id);
+CREATE INDEX IF NOT EXISTS idx_audit_action ON nwh_audit_log(action);

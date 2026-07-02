@@ -1,0 +1,260 @@
+import React, { useState, useEffect } from 'react';
+import { Helmet } from 'react-helmet';
+import { motion } from 'framer-motion';
+import { Banknote, Wallet, ArrowUpCircle, History, Filter, Download, Search, X, BarChart } from 'lucide-react';
+import { toast } from 'sonner';
+import Layout from '@/components/Layout.jsx';
+import WithdrawalProspekModal from '@/components/WithdrawalProspekModal.jsx';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import pb from '@/lib/pocketbaseClient.js';
+import { useAuth } from '@/contexts/AuthContext.jsx';
+
+const formatRp = (value) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(value).replace('Rp', 'Rp ');
+const formatDate = (dateStr) => !dateStr ? '-' : new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+const StatusBadge = ({ status }) => {
+  if (status === 'Dicairkan') return <span className="badge-success">Dicairkan</span>;
+  return <span className="badge-warning">Belum Dicairkan</span>;
+};
+
+const KomisiPage = () => {
+  const { currentUser } = useAuth();
+  const [komisiData, setKomisiData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedMonth, setSelectedMonth] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  
+  const [isWithdrawalModalOpen, setIsWithdrawalModalOpen] = useState(false);
+  const [isSimulasiModalOpen, setIsSimulasiModalOpen] = useState(false);
+  const [isRiwayatModalOpen, setIsRiwayatModalOpen] = useState(false);
+  
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [selectedKomisi, setSelectedKomisi] = useState(null);
+  const [selectedSimulasi, setSelectedSimulasi] = useState(null);
+
+  const fetchKomisiData = async () => {
+    setLoading(true);
+    try {
+      const filter = currentUser?.role === 'admin' ? '' : `agen_id = "${currentUser?.id}"`;
+      const records = await pb.collection('nwh_komisi').getFullList({ filter, sort: '-tanggal_uang_masuk', expand: 'jamaah_id', $autoCancel: false });
+      setKomisiData(records);
+    } catch (error) {
+      toast.error('Gagal memuat data komisi');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchKomisiData(); }, [currentUser]);
+
+  const filteredData = komisiData.filter(item => {
+    if (selectedMonth) {
+      const date = new Date(item.tanggal_uang_masuk);
+      if (date.toLocaleString('id-ID', { month: 'long' }).toLowerCase() !== selectedMonth.toLowerCase()) return false;
+    }
+    if (statusFilter && (item.status_pencairan || 'Pending') !== statusFilter) {
+      if (statusFilter === 'Belum Dicairkan' && item.status_pencairan === 'Dicairkan') return false;
+      if (statusFilter === 'Dicairkan' && item.status_pencairan !== 'Dicairkan') return false;
+    }
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      if (!(item.nama_agent || '').toLowerCase().includes(query) && !(item.expand?.jamaah_id?.nama || '').toLowerCase().includes(query)) return false;
+    }
+    return true;
+  });
+
+  const totalKomisi = filteredData.reduce((sum, item) => sum + (item.nominal_komisi || 0), 0);
+  const totalDicairkan = filteredData.filter(item => item.status_pencairan === 'Dicairkan').reduce((sum, item) => sum + (item.nominal_komisi || 0), 0);
+  const totalBelumDicairkan = filteredData.filter(item => item.status_pencairan !== 'Dicairkan').reduce((sum, item) => sum + (item.nominal_komisi || 0), 0);
+
+  const handleCairkanClick = (komisi) => {
+    setSelectedKomisi(komisi);
+    setIsWithdrawalModalOpen(true);
+  };
+
+  const handleSimulasiClick = (komisi) => {
+    setSelectedSimulasi(komisi);
+    setIsSimulasiModalOpen(true);
+  };
+
+  const handleWithdrawalSubmit = async (formData) => {
+    setIsProcessing(true);
+    try {
+      await pb.collection('nwh_komisi').update(selectedKomisi.id, {
+        nama_agent: formData.nama_agent, no_rekening: formData.no_rekening,
+        nama_bank: formData.nama_bank, atas_nama: formData.atas_nama,
+        status_pencairan: 'Dicairkan', tanggal_pencairan: formData.tanggal_pencairan,
+        catatan: formData.catatan, updated: new Date().toISOString()
+      }, { $autoCancel: false });
+
+      await pb.collection('nwh_komisi_pencairan_history').create({
+        agen_id: selectedKomisi.agen_id || currentUser?.id,
+        tanggal_pencairan: formData.tanggal_pencairan,
+        jumlah: selectedKomisi.nominal_komisi,
+        status: 'Berhasil',
+        metode: formData.nama_bank,
+        no_rekening: formData.no_rekening,
+        catatan: formData.catatan
+      }, { $autoCancel: false });
+
+      toast.success('Pencairan berhasil diproses');
+      setIsWithdrawalModalOpen(false);
+      setSelectedKomisi(null);
+      fetchKomisiData();
+    } catch (error) {
+      toast.error('Gagal memproses pencairan. Silakan coba lagi.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const riwayatPencairan = komisiData.filter(item => item.status_pencairan === 'Dicairkan');
+
+  return (
+    <Layout>
+      <Helmet><title>Komisi & Pencairan - NWH</title></Helmet>
+      
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-8">
+        <div>
+          <h1 className="text-3xl font-serif font-bold text-[hsl(var(--secondary))] mb-2">Komisi & Pencairan</h1>
+          <p className="text-[hsl(var(--muted-foreground))]">Kelola, simulasikan, dan cairkan komisi penjualan Anda dengan mudah.</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 }} className="bg-slate-900 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
+          <div className="relative z-10 flex justify-between items-start mb-6">
+            <div><h3 className="font-semibold text-lg opacity-100 text-yellow-300">Total Komisi</h3><p className="text-xs font-medium text-blue-900 bg-white/35 inline-block px-2.5 py-1 rounded-full mt-1">Semua Transaksi</p></div>
+            <div className="p-2.5 bg-white/35 rounded-xl"><Banknote className="w-6 h-6 text-white" /></div>
+          </div>
+          <div className="relative z-10">
+            <p className="text-3xl font-bold mb-1 tracking-tight text-yellow-300">{formatRp(totalKomisi)}</p>
+            <p className="text-sm font-medium opacity-100 text-yellow-200">{filteredData.length} Transaksi</p>
+          </div>
+        </motion.div>
+
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.2 }} className="bg-[hsl(var(--komisi-dicairkan))] rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
+          <div className="relative z-10 flex justify-between items-start mb-6">
+            <div><h3 className="font-semibold text-lg opacity-90 text-white">Sudah Dicairkan</h3><p className="text-xs font-medium text-white bg-white/20 inline-block px-2.5 py-1 rounded-full mt-1">Terbayar</p></div>
+            <div className="p-2.5 bg-white/20 rounded-xl"><Wallet className="w-6 h-6 text-white" /></div>
+          </div>
+          <div className="relative z-10 mt-auto"><p className="text-3xl font-bold tracking-tight text-white">{formatRp(totalDicairkan)}</p></div>
+        </motion.div>
+
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.3 }} className="bg-[hsl(var(--komisi-belum))] rounded-2xl p-6 text-white shadow-lg relative overflow-hidden flex flex-col justify-between">
+          <div className="relative z-10 flex justify-between items-start mb-6">
+            <div><h3 className="font-semibold text-lg opacity-90 text-white">Belum Dicairkan</h3><p className="text-xs font-medium text-white bg-white/20 inline-block px-2.5 py-1 rounded-full mt-1">Siap Cairkan</p></div>
+            <div className="p-2.5 bg-white/20 rounded-xl"><ArrowUpCircle className="w-6 h-6 text-white" /></div>
+          </div>
+          <div className="relative z-10">
+            <p className="text-3xl font-bold tracking-tight mb-4 text-white">{formatRp(totalBelumDicairkan)}</p>
+            <Button onClick={() => setIsRiwayatModalOpen(true)} className="w-full bg-white text-[#B45309] hover:bg-white/90 font-bold"><History className="w-4 h-4 mr-2" /> Riwayat Pencairan</Button>
+          </div>
+        </motion.div>
+      </div>
+
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.4 }} className="bg-white rounded-2xl border shadow-sm p-6 mb-6">
+        <div className="flex flex-col md:flex-row gap-4">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <Input type="text" placeholder="Cari nama prospek..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-10" />
+            {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"><X className="w-4 h-4" /></button>}
+          </div>
+          <div className="flex gap-2">
+            <Button onClick={() => setStatusFilter('')} variant={statusFilter === '' ? 'default' : 'outline'}>Semua</Button>
+            <Button onClick={() => setStatusFilter('Belum Dicairkan')} variant={statusFilter === 'Belum Dicairkan' ? 'default' : 'outline'}>Belum Dicairkan</Button>
+            <Button onClick={() => setStatusFilter('Dicairkan')} variant={statusFilter === 'Dicairkan' ? 'default' : 'outline'}>Sudah Dicairkan</Button>
+          </div>
+        </div>
+      </motion.div>
+
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.5 }} className="bg-white rounded-3xl border shadow-sm overflow-hidden">
+        <div className="p-6 border-b bg-gray-50/50"><h2 className="text-xl font-bold text-gray-800">Daftar Prospek & Pencairan</h2></div>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader className="bg-gray-50/50">
+              <TableRow>
+                <TableHead>Nama Prospek</TableHead>
+                <TableHead>Nama Agent</TableHead>
+                <TableHead className="text-right">Nominal Komisi</TableHead>
+                <TableHead className="text-center">Status Pencairan</TableHead>
+                <TableHead>Tanggal Pencairan</TableHead>
+                <TableHead>Info Rekening</TableHead>
+                <TableHead className="text-center">Aksi</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? <TableRow><TableCell colSpan={7} className="text-center py-8">Memuat...</TableCell></TableRow>
+              : filteredData.length > 0 ? filteredData.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell className="font-medium">{item.expand?.jamaah_id?.nama || '-'}</TableCell>
+                  <TableCell>{item.nama_agent || '-'}</TableCell>
+                  <TableCell className="text-right font-bold text-gray-800">{formatRp(item.nominal_komisi || 0)}</TableCell>
+                  <TableCell className="text-center"><StatusBadge status={item.status_pencairan} /></TableCell>
+                  <TableCell>{formatDate(item.tanggal_pencairan)}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-col"><span className="font-mono text-sm">{item.no_rekening || '-'}</span><span className="text-xs text-gray-500">{item.nama_bank || '-'}</span></div>
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <div className="flex items-center justify-center gap-2">
+                      <Button onClick={() => handleSimulasiClick(item)} className="bg-blue-500 hover:bg-blue-600 text-white text-xs h-8 px-3 rounded-lg"><BarChart className="w-3.5 h-3.5 mr-1.5" /> Simulasi</Button>
+                      {item.status_pencairan === 'Dicairkan' ? (
+                        <Button disabled className="bom-btn-secondary opacity-50 text-xs h-8 px-3 rounded-lg">Sudah Dicairkan</Button>
+                      ) : (
+                        <Button onClick={() => handleCairkanClick(item)} className="bom-btn-success text-xs h-8 px-3 rounded-lg">💰 Cairkan</Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )) : <TableRow><TableCell colSpan={7} className="text-center py-8">Tidak ada data.</TableCell></TableRow>}
+            </TableBody>
+          </Table>
+        </div>
+      </motion.div>
+
+      <WithdrawalProspekModal isOpen={isWithdrawalModalOpen} onClose={() => { setIsWithdrawalModalOpen(false); setSelectedKomisi(null); }} prospek={selectedKomisi} onSubmit={handleWithdrawalSubmit} isProcessing={isProcessing} />
+
+      <Dialog open={isSimulasiModalOpen} onOpenChange={setIsSimulasiModalOpen}>
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader><DialogTitle className="flex items-center gap-2 text-xl font-serif text-[hsl(var(--secondary))]"><BarChart className="w-5 h-5 text-blue-500"/> Simulasi Pencairan</DialogTitle></DialogHeader>
+          {selectedSimulasi && (
+            <div className="space-y-5 mt-4 bg-gray-50/50 p-5 rounded-xl border border-gray-100">
+              <div><Label className="text-gray-500 text-xs block mb-1">Nama Prospek</Label><p className="font-semibold text-gray-900">{selectedSimulasi.expand?.jamaah_id?.nama || '-'}</p></div>
+              <div><Label className="text-gray-500 text-xs block mb-1">Nominal Komisi</Label><p className="font-bold text-2xl text-blue-600">{formatRp(selectedSimulasi.nominal_komisi || 0)}</p></div>
+              <div><Label className="text-gray-500 text-xs block mb-1">Estimasi Tanggal</Label><p className="font-medium text-gray-900">{new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
+              <div><Label className="text-gray-500 text-xs block mb-1">Detail Fasilitas</Label><p className="font-medium text-gray-900 bg-white p-3 rounded-lg text-sm border shadow-sm">Transfer via Bank. Proses 1-3 hari kerja.</p></div>
+            </div>
+          )}
+          <DialogFooter><Button onClick={() => setIsSimulasiModalOpen(false)} className="w-full" variant="outline">Tutup</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isRiwayatModalOpen} onOpenChange={setIsRiwayatModalOpen}>
+        <DialogContent className="sm:max-w-4xl rounded-2xl">
+          <DialogHeader><DialogTitle>Riwayat Pencairan</DialogTitle></DialogHeader>
+          <div className="max-h-[60vh] overflow-y-auto mt-4 rounded-xl border">
+            <Table>
+              <TableHeader className="bg-gray-50 sticky top-0">
+                <TableRow><TableHead>Tanggal</TableHead><TableHead>Agent</TableHead><TableHead>Jumlah</TableHead><TableHead>Bank</TableHead><TableHead>Rekening</TableHead></TableRow>
+              </TableHeader>
+              <TableBody>
+                {riwayatPencairan.map(item => (
+                  <TableRow key={item.id}><TableCell>{formatDate(item.tanggal_pencairan)}</TableCell><TableCell>{item.nama_agent}</TableCell><TableCell className="font-bold">{formatRp(item.nominal_komisi)}</TableCell><TableCell>{item.nama_bank}</TableCell><TableCell className="font-mono text-sm">{item.no_rekening}</TableCell></TableRow>
+                ))}
+                {riwayatPencairan.length === 0 && <TableRow><TableCell colSpan={5} className="text-center py-8">Belum ada riwayat.</TableCell></TableRow>}
+              </TableBody>
+            </Table>
+          </div>
+          <DialogFooter><Button onClick={() => setIsRiwayatModalOpen(false)}>Tutup</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Layout>
+  );
+};
+
+export default KomisiPage;

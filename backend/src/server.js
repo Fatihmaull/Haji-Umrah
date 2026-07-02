@@ -8,6 +8,7 @@ const authRoutes = require('./routes/auth');
 const agentRoutes = require('./routes/agents');
 const jamaahRoutes = require('./routes/jamaah');
 const commissionRoutes = require('./routes/commissions');
+const collectionsRoutes = require('./routes/collections');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -48,6 +49,9 @@ app.use('/api/auth', authRoutes);
 app.use('/api/agents', agentRoutes);
 app.use('/api/jamaah', jamaahRoutes);
 app.use('/api/commissions', commissionRoutes);
+
+// PocketBase-compatible collections API
+app.use('/api/collections', collectionsRoutes);
 
 // Endpoint Health Check
 app.get('/health', (req, res) => {

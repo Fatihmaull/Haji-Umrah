@@ -1,0 +1,227 @@
+import React, { useState, useEffect } from 'react';
+import { Helmet } from 'react-helmet';
+import AdminLayout from '@/components/AdminLayout.jsx';
+import { Search, UserCheck, XCircle, Eye } from 'lucide-react';
+import pb from '@/lib/pocketbaseClient.js';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
+
+const AdminAgenPage = () => {
+  const [agents, setAgents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('');
+  const [search, setSearch] = useState('');
+
+  const [selectedAgent, setSelectedAgent] = useState(null);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [isApproveOpen, setIsApproveOpen] = useState(false);
+  const [isRejectOpen, setIsRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+
+  const fetchAgents = async () => {
+    setLoading(true);
+    try {
+      const records = await pb.collection('nwh_agents').getFullList({ sort: '-created', $autoCancel: false });
+      setAgents(records);
+    } catch (error) {
+      toast.error('Gagal mengambil data agen');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchAgents(); }, []);
+
+  const handleApprove = async () => {
+    try {
+      await pb.collection('nwh_agents').update(selectedAgent.id, {
+        approval_status: 'Approved',
+        status: 'Active',
+        tanggal_approval: new Date().toISOString()
+      }, { $autoCancel: false });
+      toast.success('Agen berhasil di-approve');
+      setIsApproveOpen(false);
+      fetchAgents();
+    } catch (error) {
+      toast.error('Gagal menyetujui agen');
+    }
+  };
+
+  const handleReject = async () => {
+    if(!rejectReason) { toast.error('Alasan penolakan wajib diisi'); return; }
+    try {
+      await pb.collection('nwh_agents').update(selectedAgent.id, {
+        approval_status: 'Rejected',
+        status: 'Inactive',
+        alasan_rejection: rejectReason,
+        tanggal_rejection: new Date().toISOString()
+      }, { $autoCancel: false });
+      toast.success('Agen ditolak');
+      setIsRejectOpen(false);
+      setRejectReason('');
+      fetchAgents();
+    } catch (error) {
+      toast.error('Gagal menolak agen');
+    }
+  };
+
+  const filteredAgents = agents.filter(a => {
+    const matchFilter = filter ? a.approval_status === filter : true;
+    const matchSearch = (a.nama||'').toLowerCase().includes(search.toLowerCase()) || (a.email||'').toLowerCase().includes(search.toLowerCase());
+    return matchFilter && matchSearch;
+  });
+
+  const renderBadge = (status) => {
+    const s = (status || '').toLowerCase();
+    if (s === 'approved') return <span className="admin-badge-green">Approved</span>;
+    if (s === 'rejected') return <span className="admin-badge-red">Rejected</span>;
+    return <span className="admin-badge-orange">Pending</span>;
+  };
+
+  return (
+    <AdminLayout>
+      <Helmet><title>Manajemen Agen - NWH Admin</title></Helmet>
+      
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Manajemen Agen</h1>
+          <p className="text-gray-500 text-sm mt-1">Kelola registrasi dan persetujuan mitra agen.</p>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-6 flex flex-col md:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input type="text" placeholder="Cari nama atau email..." value={search} onChange={e => setSearch(e.target.value)} className="admin-input pl-9" />
+        </div>
+        <select value={filter} onChange={e => setFilter(e.target.value)} className="admin-input md:w-[200px]">
+          <option value="">Semua Status</option>
+          <option value="Pending">Pending</option>
+          <option value="Approved">Approved</option>
+          <option value="Rejected">Rejected</option>
+        </select>
+      </div>
+
+      <div className="admin-table-container">
+        <div className="overflow-x-auto">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Nama</th>
+                <th>Kontak</th>
+                <th>Tanggal Daftar</th>
+                <th>Status Approval</th>
+                <th className="text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={5} className="text-center py-8">Memuat data...</td></tr>
+              ) : filteredAgents.length === 0 ? (
+                <tr><td colSpan={5} className="text-center py-8">Tidak ada agen ditemukan</td></tr>
+              ) : (
+                filteredAgents.map(agen => (
+                  <tr key={agen.id}>
+                    <td className="font-medium">{agen.nama}</td>
+                    <td>
+                      <div className="text-sm">{agen.email}</div>
+                      <div className="text-xs text-gray-500">{agen.phone}</div>
+                    </td>
+                    <td>{new Date(agen.created).toLocaleDateString('id-ID')}</td>
+                    <td>{renderBadge(agen.approval_status)}</td>
+                    <td className="text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button onClick={() => { setSelectedAgent(agen); setIsDetailOpen(true); }} className="p-1.5 text-gray-500 hover:bg-gray-100 rounded" title="Detail"><Eye className="w-4 h-4"/></button>
+                        {agen.approval_status === 'Pending' && (
+                          <>
+                            <button onClick={() => { setSelectedAgent(agen); setIsApproveOpen(true); }} className="p-1.5 text-green-600 hover:bg-green-50 rounded" title="Approve"><UserCheck className="w-4 h-4"/></button>
+                            <button onClick={() => { setSelectedAgent(agen); setIsRejectOpen(true); }} className="p-1.5 text-red-600 hover:bg-red-50 rounded" title="Reject"><XCircle className="w-4 h-4"/></button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Modals */}
+      <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Detail Agen</DialogTitle></DialogHeader>
+          {selectedAgent && (
+            <div className="admin-modal-content">
+              <div className="admin-form-group">
+                <span className="admin-label">Nama Lengkap</span>
+                <p className="text-sm font-medium">{selectedAgent.nama}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="admin-form-group">
+                  <span className="admin-label">Email</span>
+                  <p className="text-sm">{selectedAgent.email}</p>
+                </div>
+                <div className="admin-form-group">
+                  <span className="admin-label">Telepon</span>
+                  <p className="text-sm">{selectedAgent.phone}</p>
+                </div>
+              </div>
+              <div className="admin-form-group">
+                <span className="admin-label">Alamat & Kota</span>
+                <p className="text-sm">{selectedAgent.alamat}, {selectedAgent.kota}</p>
+              </div>
+              <div className="admin-form-group">
+                <span className="admin-label">Rekening Bank</span>
+                <p className="text-sm">{selectedAgent.nama_bank} - {selectedAgent.rekening} ({selectedAgent.atas_nama})</p>
+              </div>
+              {selectedAgent.approval_status === 'Rejected' && (
+                <div className="p-3 bg-red-50 text-red-800 rounded-lg text-sm mt-4 border border-red-100">
+                  <strong className="block mb-1">Alasan Penolakan:</strong>
+                  {selectedAgent.alasan_rejection}
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isApproveOpen} onOpenChange={setIsApproveOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader><DialogTitle>Konfirmasi Persetujuan</DialogTitle></DialogHeader>
+          <div className="py-4 text-sm">
+            Apakah Anda yakin ingin menyetujui pendaftaran agen <strong>{selectedAgent?.nama}</strong>? Agen akan dapat login ke dalam sistem.
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsApproveOpen(false)}>Batal</Button>
+            <Button className="bg-green-600 hover:bg-green-700 text-white" onClick={handleApprove}>Ya, Setujui</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isRejectOpen} onOpenChange={setIsRejectOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Tolak Pendaftaran Agen</DialogTitle></DialogHeader>
+          <div className="py-4 space-y-4">
+            <p className="text-sm">Silakan masukkan alasan penolakan untuk <strong>{selectedAgent?.nama}</strong>.</p>
+            <textarea 
+              value={rejectReason} 
+              onChange={(e) => setRejectReason(e.target.value)} 
+              placeholder="Alasan penolakan..."
+              className="admin-textarea"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsRejectOpen(false)}>Batal</Button>
+            <Button variant="destructive" onClick={handleReject}>Tolak Agen</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+    </AdminLayout>
+  );
+};
+
+export default AdminAgenPage;
