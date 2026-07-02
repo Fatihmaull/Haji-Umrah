@@ -6,9 +6,14 @@ const dbPath = process.env.DATABASE_PATH ? path.resolve(process.env.DATABASE_PAT
 const schemaPath = path.resolve(__dirname, '../schema.sql');
 
 // Pastikan direktori induk untuk database file sudah terbentuk (menghindari SQLITE_CANTOPEN di production)
-const dbDir = path.dirname(dbPath);
-if (!fs.existsSync(dbDir)) {
-  fs.mkdirSync(dbDir, { recursive: true });
+try {
+  const dbDir = path.dirname(dbPath);
+  if (!fs.existsSync(dbDir)) {
+    fs.mkdirSync(dbDir, { recursive: true });
+  }
+} catch (dirError) {
+  console.error('Peringatan: Gagal membuat folder database secara otomatis:', dirError.message);
+  console.error('Pastikan lokasi DATABASE_PATH dapat ditulis oleh aplikasi Node.');
 }
 
 // Cek apakah database baru dibuat
