@@ -178,83 +178,18 @@ function ensureDefaultUsersExist() {
 function checkAndSeedJamaah(janeAgentId) {
   db.get('SELECT COUNT(*) as count FROM nwh_jamaah', (err, row) => {
     if (err) return;
-    if (!row || row.count < 10) {
-      console.log('Populating database with 120+ jamaah records...');
-      db.get('SELECT id FROM nwh_agents WHERE referral_code = ?', ['REF-JOHN99'], (err, johnRow) => {
-        const johnId = johnRow ? johnRow.id : null;
-        seedDemoData(janeAgentId, johnId);
+    if (!row || row.count < 140) {
+      console.log('Populating database using seed-demo.js...');
+      const { exec } = require('child_process');
+      const path = require('path');
+      exec('node seed-demo.js', { cwd: path.join(__dirname, '../../backend') }, (error, stdout, stderr) => {
+        if (error) {
+          console.error('Seeding error:', error.message, stderr);
+        } else {
+          console.log('Seeding finished:', stdout);
+        }
       });
     }
-  });
-}
-
-function seedDemoData(janeAgentId, johnAgentId) {
-  const crypto = require('crypto');
-  const { encrypt } = require('./utils/crypto');
-
-  const firstNamesBoys = ['Ahmad', 'Muhammad', 'Budi', 'Joko', 'Bambang', 'Agus', 'Eko', 'Heri', 'Yusuf', 'Rudi', 'Wawan', 'Dedi', 'Hendra', 'Andi', 'Taufik', 'Irfan', 'Fajar', 'Aditya', 'Rian', 'Bayu'];
-  const firstNamesGirls = ['Siti', 'Ani', 'Sri', 'Dewi', 'Rina', 'Sari', 'Indah', 'Fitri', 'Dian', 'Lestari', 'Evi', 'Yanti', 'Wulan', 'Ratih', 'Mega', 'Putri', 'Novi', 'Kartika', 'Amalia', 'Tri'];
-  const lastNames = ['Fauzi', 'Hidayat', 'Setiawan', 'Wijaya', 'Saputra', 'Pratama', 'Lestari', 'Handayani', 'Rahmawati', 'Utami', 'Susanti', 'Kurniawan', 'Nugroho', 'Budiman', 'Wibowo', 'Santoso', 'Gunawan', 'Sutrisno', 'Siregar', 'Lubis'];
-
-  db.serialize(() => {
-    for (let i = 0; i < 120; i++) {
-      const isBoy = Math.random() > 0.5;
-      const firstName = isBoy 
-        ? firstNamesBoys[Math.floor(Math.random() * firstNamesBoys.length)]
-        : firstNamesGirls[Math.floor(Math.random() * firstNamesGirls.length)];
-      const lastName = lastNames[Math.floor(Math.random() * lastNames.length)];
-      const fullName = `${firstName} ${lastName}`;
-      
-      const phone = '08' + Math.floor(100000000 + Math.random() * 900000000);
-      const email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}${i}@email.com`;
-      const nik = String(Math.floor(3200000000000000 + Math.random() * 99999999999999));
-      const encryptedNik = encrypt(nik);
-      
-      // Randomly assign referral: 40% Jane, 40% John, 20% Direct (null)
-      const randRef = Math.random();
-      let referredAgentId = null;
-      if (randRef < 0.4) {
-        referredAgentId = janeAgentId;
-      } else if (randRef < 0.8) {
-        referredAgentId = johnAgentId;
-      }
-
-      // Status distribution
-      let status = 'new';
-      const randStatus = Math.random();
-      if (randStatus < 0.1) status = 'new';
-      else if (randStatus < 0.3) status = 'contacted';
-      else if (randStatus < 0.55) status = 'doc_review';
-      else if (randStatus < 0.7) status = 'payment';
-      else if (randStatus < 0.9) status = 'closed';
-      else status = 'canceled';
-
-      // Past date helper within 60 days
-      const daysAgo = Math.floor(Math.random() * 60);
-      const createdDate = new Date();
-      createdDate.setDate(createdDate.getDate() - daysAgo);
-      const createdStr = createdDate.toISOString().replace('T', ' ').substring(0, 19);
-
-      const jamaahId = crypto.randomUUID();
-
-      db.run(
-        `INSERT INTO nwh_jamaah (id, nama, telepon, email, nik, agen_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [jamaahId, fullName, phone, email, encryptedNik, referredAgentId, status, createdStr]
-      );
-
-      // If status is closed and referred by agent, generate commission
-      if (status === 'closed' && referredAgentId) {
-        const commId = crypto.randomUUID();
-        const payoutStatus = Math.random() > 0.4 ? 'paid' : 'unpaid';
-        const commAmount = 1500000;
-        
-        db.run(
-          `INSERT INTO nwh_komisi (id, agen_id, jamaah_id, nominal_komisi, status, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-          [commId, referredAgentId, jamaahId, commAmount, payoutStatus, createdStr]
-        );
-      }
-    }
-    console.log('Seeding 120 demo jamaah and commissions completed.');
   });
 }
 
