@@ -7,9 +7,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import pb from '@/lib/pocketbaseClient.js';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 import { Skeleton } from '@/components/ui/skeleton.jsx';
+import useAgentId from '@/hooks/useAgentId.js';
 
 const ManajemenJamaahPage = () => {
   const { currentUser } = useAuth();
+  const { agentId } = useAgentId();
   const [jamaahs, setJamaahs] = useState([]);
   const [loading, setLoading] = useState(true);
   
@@ -46,8 +48,11 @@ const ManajemenJamaahPage = () => {
   const fetchJamaah = async () => {
     try {
       setLoading(true);
+      const isAdmin = ['admin', 'super_admin', 'operasional', 'finance'].includes(currentUser?.role);
+      const filter = isAdmin ? '' : (agentId ? `agen_id = "${agentId}"` : '');
       const records = await pb.collection('nwh_jamaah').getFullList({ 
-        sort: '-created', 
+        sort: '-created',
+        filter,
         $autoCancel: false 
       });
       setJamaahs(records);
@@ -130,7 +135,7 @@ const ManajemenJamaahPage = () => {
           nup: `NUP-${Date.now()}`,
           status: 'proses',
           status_pembayaran: 'Pending',
-          agen_id: currentUser?.id || ''
+          agen_id: agentId || currentUser?.id || ''
         }, { $autoCancel: false });
         toast.success('Jamaah baru berhasil ditambahkan');
       }

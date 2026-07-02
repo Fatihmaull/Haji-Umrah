@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import pb from '@/lib/pocketbaseClient.js';
 import { useAuth } from '@/contexts/AuthContext.jsx';
+import useAgentId from '@/hooks/useAgentId.js';
 
 const formatRp = (value) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(value).replace('Rp', 'Rp ');
 const formatDate = (dateStr) => !dateStr ? '-' : new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -23,6 +24,7 @@ const StatusBadge = ({ status }) => {
 
 const KomisiPage = () => {
   const { currentUser } = useAuth();
+  const { agentId, loading: agentLoading } = useAgentId();
   const [komisiData, setKomisiData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState('');
@@ -40,8 +42,17 @@ const KomisiPage = () => {
   const fetchKomisiData = async () => {
     setLoading(true);
     try {
-      const filter = currentUser?.role === 'admin' ? '' : `agen_id = "${currentUser?.id}"`;
-      const records = await pb.collection('nwh_komisi').getFullList({ filter, sort: '-tanggal_uang_masuk', expand: 'jamaah_id', $autoCancel: false });
+      const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
+      let filter = '';
+      if (!isAdmin && agentId) {
+        filter = `agen_id = "${agentId}"`;
+      }
+      const records = await pb.collection('nwh_komisi').getFullList({
+        filter,
+        sort: '-created',
+        expand: 'jamaah_id',
+        $autoCancel: false
+      });
       setKomisiData(records);
     } catch (error) {
       toast.error('Gagal memuat data komisi');
@@ -50,7 +61,7 @@ const KomisiPage = () => {
     }
   };
 
-  useEffect(() => { fetchKomisiData(); }, [currentUser]);
+  useEffect(() => { if (!agentLoading) fetchKomisiData(); }, [currentUser, agentId, agentLoading]);
 
   const filteredData = komisiData.filter(item => {
     if (selectedMonth) {

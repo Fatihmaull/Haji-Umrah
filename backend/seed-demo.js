@@ -254,7 +254,7 @@ async function main() {
       `INSERT INTO nwh_invoice
         (id, jamaah_id, no_invoice, total_tagihan, jatuh_tempo, deskripsi, status, dibayar, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [uid(), jid, 'INV-' + randInt(100000, 999999), harga, daysAhead(60),
+      [uid(), jid, 'INV-' + randInt(10000, 99999) + '-' + i, harga, daysAhead(60),
        `Tagihan paket ${paket.nama}`,
        statusBayar === 'Lunas' ? 'Lunas' : pick(['Sebagian', 'Pending', 'Overdue']),
        nominal, daysAgo(150), daysAgo(3)]

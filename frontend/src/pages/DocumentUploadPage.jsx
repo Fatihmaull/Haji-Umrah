@@ -29,15 +29,31 @@ const DocumentUploadPage = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
+      // Resolve the real nwh_agents.id for the logged-in user
+      // because agen_id in nwh_jamaah refers to nwh_agents.id, not users.id
+      let agentId = currentUser?.id;
+      const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
+      if (!isAdmin && currentUser?.id) {
+        try {
+          const agentRecords = await pb.collection('nwh_agents').getFullList({
+            filter: `user_id = "${currentUser.id}"`,
+            $autoCancel: false
+          });
+          if (agentRecords.length > 0) agentId = agentRecords[0].id;
+        } catch (e) {
+          console.warn('Could not resolve agent id:', e.message);
+        }
+      }
+
       const [jamaahRes, docRes] = await Promise.all([
         pb.collection('nwh_jamaah').getFullList({
-          filter: currentUser?.role !== 'admin' ? `agen_id = "${currentUser?.id}"` : '',
+          filter: isAdmin ? '' : `agen_id = "${agentId}"`,
           $autoCancel: false 
         }),
         pb.collection('nwh_jamaah_dokumen').getFullList({
           expand: 'jamaah_id',
           sort: '-created',
-          filter: currentUser?.role !== 'admin' ? `jamaah_id.agen_id = "${currentUser?.id}"` : '',
+          filter: isAdmin ? '' : `jamaah_id.agen_id = "${agentId}"`,
           $autoCancel: false
         })
       ]);
