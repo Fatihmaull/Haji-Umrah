@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS nwh_agents (
     tanggal_rejection DATETIME,
     fee_percentage REAL DEFAULT 0.05,
     profile_completion INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'Pending',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
