@@ -5,6 +5,12 @@ const fs = require('fs');
 const dbPath = process.env.DATABASE_PATH ? path.resolve(process.env.DATABASE_PATH) : path.resolve(__dirname, '../haji_umrah.db');
 const schemaPath = path.resolve(__dirname, '../schema.sql');
 
+// Pastikan direktori induk untuk database file sudah terbentuk (menghindari SQLITE_CANTOPEN di production)
+const dbDir = path.dirname(dbPath);
+if (!fs.existsSync(dbDir)) {
+  fs.mkdirSync(dbDir, { recursive: true });
+}
+
 // Cek apakah database baru dibuat
 const dbExists = fs.existsSync(dbPath);
 
