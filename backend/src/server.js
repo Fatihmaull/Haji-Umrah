@@ -12,10 +12,30 @@ const commissionRoutes = require('./routes/commissions');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Enable CORS untuk komunikasi lintas port (diperketat ke url frontend tertentu dalam produksi)
-const allowedOrigin = process.env.FRONTEND_URL || '*';
+// Enable CORS dengan fleksibilitas untuk localhost, domain Vercel, dan FRONTEND_URL
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  'http://localhost:5173',
+  'http://localhost:3000'
+].filter(Boolean);
+
 app.use(cors({
-  origin: allowedOrigin,
+  origin: function (origin, callback) {
+    if (!origin) return callback(null, true);
+    
+    // Periksa apakah origin diizinkan
+    const isAllowed = allowedOrigins.includes('*') || 
+                      allowedOrigins.includes(origin) || 
+                      origin.startsWith('http://localhost:') || 
+                      origin.endsWith('.vercel.app') ||
+                      origin.includes('vercel.app');
+                      
+    if (isAllowed) {
+      callback(null, true);
+    } else {
+      callback(new Error('Dicegah oleh kebijakan CORS'));
+    }
+  },
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
