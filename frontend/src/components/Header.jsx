@@ -20,6 +20,7 @@ const Header = () => {
   const navLinks = [
     { name: 'Beranda', path: '/' },
     { name: 'Paket', path: '/paket' },
+    { name: 'Galeri', path: '/gallery' },
     { name: 'Tentang Kami', path: '/tentang-kami' },
     { name: 'FAQ', path: '/faq' },
     { name: 'Kemitraan Agen', path: '/kemitraan-agen' },

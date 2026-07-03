@@ -4,7 +4,6 @@ import { motion } from 'framer-motion';
 import { Banknote, Wallet, ArrowUpCircle, History, Filter, Download, Search, X, BarChart } from 'lucide-react';
 import { toast } from 'sonner';
 import Layout from '@/components/Layout.jsx';
-import WithdrawalProspekModal from '@/components/WithdrawalProspekModal.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -31,24 +30,16 @@ const KomisiPage = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   
-  const [isWithdrawalModalOpen, setIsWithdrawalModalOpen] = useState(false);
   const [isSimulasiModalOpen, setIsSimulasiModalOpen] = useState(false);
   const [isRiwayatModalOpen, setIsRiwayatModalOpen] = useState(false);
-  
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [selectedKomisi, setSelectedKomisi] = useState(null);
   const [selectedSimulasi, setSelectedSimulasi] = useState(null);
 
   const fetchKomisiData = async () => {
+    if (!agentId) return;
     setLoading(true);
     try {
-      const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
-      let filter = '';
-      if (!isAdmin && agentId) {
-        filter = `agen_id = "${agentId}"`;
-      }
       const records = await pb.collection('nwh_komisi').getFullList({
-        filter,
+        filter: `agen_id = "${agentId}"`,
         sort: '-created',
         expand: 'jamaah_id',
         $autoCancel: false
@@ -83,45 +74,9 @@ const KomisiPage = () => {
   const totalDicairkan = filteredData.filter(item => item.status_pencairan === 'Dicairkan').reduce((sum, item) => sum + (item.nominal_komisi || 0), 0);
   const totalBelumDicairkan = filteredData.filter(item => item.status_pencairan !== 'Dicairkan').reduce((sum, item) => sum + (item.nominal_komisi || 0), 0);
 
-  const handleCairkanClick = (komisi) => {
-    setSelectedKomisi(komisi);
-    setIsWithdrawalModalOpen(true);
-  };
-
   const handleSimulasiClick = (komisi) => {
     setSelectedSimulasi(komisi);
     setIsSimulasiModalOpen(true);
-  };
-
-  const handleWithdrawalSubmit = async (formData) => {
-    setIsProcessing(true);
-    try {
-      await pb.collection('nwh_komisi').update(selectedKomisi.id, {
-        nama_agent: formData.nama_agent, no_rekening: formData.no_rekening,
-        nama_bank: formData.nama_bank, atas_nama: formData.atas_nama,
-        status_pencairan: 'Dicairkan', tanggal_pencairan: formData.tanggal_pencairan,
-        catatan: formData.catatan, updated: new Date().toISOString()
-      }, { $autoCancel: false });
-
-      await pb.collection('nwh_komisi_pencairan_history').create({
-        agen_id: selectedKomisi.agen_id || currentUser?.id,
-        tanggal_pencairan: formData.tanggal_pencairan,
-        jumlah: selectedKomisi.nominal_komisi,
-        status: 'Berhasil',
-        metode: formData.nama_bank,
-        no_rekening: formData.no_rekening,
-        catatan: formData.catatan
-      }, { $autoCancel: false });
-
-      toast.success('Pencairan berhasil diproses');
-      setIsWithdrawalModalOpen(false);
-      setSelectedKomisi(null);
-      fetchKomisiData();
-    } catch (error) {
-      toast.error('Gagal memproses pencairan. Silakan coba lagi.');
-    } finally {
-      setIsProcessing(false);
-    }
   };
 
   const riwayatPencairan = komisiData.filter(item => item.status_pencairan === 'Dicairkan');
@@ -191,44 +146,29 @@ const KomisiPage = () => {
             <TableHeader className="bg-gray-50/50">
               <TableRow>
                 <TableHead>Nama Prospek</TableHead>
-                <TableHead>Nama Agent</TableHead>
                 <TableHead className="text-right">Nominal Komisi</TableHead>
                 <TableHead className="text-center">Status Pencairan</TableHead>
                 <TableHead>Tanggal Pencairan</TableHead>
                 <TableHead>Info Rekening</TableHead>
-                <TableHead className="text-center">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading ? <TableRow><TableCell colSpan={7} className="text-center py-8">Memuat...</TableCell></TableRow>
+              {loading ? <TableRow><TableCell colSpan={5} className="text-center py-8">Memuat...</TableCell></TableRow>
               : filteredData.length > 0 ? filteredData.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell className="font-medium">{item.expand?.jamaah_id?.nama || '-'}</TableCell>
-                  <TableCell>{item.nama_agent || '-'}</TableCell>
                   <TableCell className="text-right font-bold text-gray-800">{formatRp(item.nominal_komisi || 0)}</TableCell>
                   <TableCell className="text-center"><StatusBadge status={item.status_pencairan} /></TableCell>
                   <TableCell>{formatDate(item.tanggal_pencairan)}</TableCell>
                   <TableCell>
                     <div className="flex flex-col"><span className="font-mono text-sm">{item.no_rekening || '-'}</span><span className="text-xs text-gray-500">{item.nama_bank || '-'}</span></div>
                   </TableCell>
-                  <TableCell className="text-center">
-                    <div className="flex items-center justify-center gap-2">
-                      <Button onClick={() => handleSimulasiClick(item)} className="bg-blue-500 hover:bg-blue-600 text-white text-xs h-8 px-3 rounded-lg"><BarChart className="w-3.5 h-3.5 mr-1.5" /> Simulasi</Button>
-                      {item.status_pencairan === 'Dicairkan' ? (
-                        <Button disabled className="bom-btn-secondary opacity-50 text-xs h-8 px-3 rounded-lg">Sudah Dicairkan</Button>
-                      ) : (
-                        <Button onClick={() => handleCairkanClick(item)} className="bom-btn-success text-xs h-8 px-3 rounded-lg">💰 Cairkan</Button>
-                      )}
-                    </div>
-                  </TableCell>
                 </TableRow>
-              )) : <TableRow><TableCell colSpan={7} className="text-center py-8">Tidak ada data.</TableCell></TableRow>}
+              )) : <TableRow><TableCell colSpan={5} className="text-center py-8">Tidak ada data.</TableCell></TableRow>}
             </TableBody>
           </Table>
         </div>
       </motion.div>
-
-      <WithdrawalProspekModal isOpen={isWithdrawalModalOpen} onClose={() => { setIsWithdrawalModalOpen(false); setSelectedKomisi(null); }} prospek={selectedKomisi} onSubmit={handleWithdrawalSubmit} isProcessing={isProcessing} />
 
       <Dialog open={isSimulasiModalOpen} onOpenChange={setIsSimulasiModalOpen}>
         <DialogContent className="sm:max-w-md rounded-2xl">
@@ -246,18 +186,28 @@ const KomisiPage = () => {
       </Dialog>
 
       <Dialog open={isRiwayatModalOpen} onOpenChange={setIsRiwayatModalOpen}>
-        <DialogContent className="sm:max-w-4xl rounded-2xl">
+        <DialogContent className="sm:max-w-3xl rounded-2xl">
           <DialogHeader><DialogTitle>Riwayat Pencairan</DialogTitle></DialogHeader>
           <div className="max-h-[60vh] overflow-y-auto mt-4 rounded-xl border">
             <Table>
               <TableHeader className="bg-gray-50 sticky top-0">
-                <TableRow><TableHead>Tanggal</TableHead><TableHead>Agent</TableHead><TableHead>Jumlah</TableHead><TableHead>Bank</TableHead><TableHead>Rekening</TableHead></TableRow>
+                <TableRow>
+                  <TableHead>Tanggal</TableHead>
+                  <TableHead>Jumlah</TableHead>
+                  <TableHead>Bank</TableHead>
+                  <TableHead>Rekening</TableHead>
+                </TableRow>
               </TableHeader>
               <TableBody>
                 {riwayatPencairan.map(item => (
-                  <TableRow key={item.id}><TableCell>{formatDate(item.tanggal_pencairan)}</TableCell><TableCell>{item.nama_agent}</TableCell><TableCell className="font-bold">{formatRp(item.nominal_komisi)}</TableCell><TableCell>{item.nama_bank}</TableCell><TableCell className="font-mono text-sm">{item.no_rekening}</TableCell></TableRow>
+                  <TableRow key={item.id}>
+                    <TableCell>{formatDate(item.tanggal_pencairan)}</TableCell>
+                    <TableCell className="font-bold">{formatRp(item.nominal_komisi)}</TableCell>
+                    <TableCell>{item.nama_bank}</TableCell>
+                    <TableCell className="font-mono text-sm">{item.no_rekening}</TableCell>
+                  </TableRow>
                 ))}
-                {riwayatPencairan.length === 0 && <TableRow><TableCell colSpan={5} className="text-center py-8">Belum ada riwayat.</TableCell></TableRow>}
+                {riwayatPencairan.length === 0 && <TableRow><TableCell colSpan={4} className="text-center py-8">Belum ada riwayat.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>

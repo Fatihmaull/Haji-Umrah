@@ -32,8 +32,8 @@ const PaketPage = () => {
   }, []);
 
   const filteredPackages = packages.filter(pkg => {
-    const matchesSearch = pkg.nama_paket.toLowerCase().includes(search.toLowerCase());
-    const matchesBrand = brandFilter === 'ALL' || pkg.brand === brandFilter;
+    const matchesSearch = (pkg.nama_paket || pkg.nama || '').toLowerCase().includes(search.toLowerCase());
+    const matchesBrand = brandFilter === 'ALL' || (pkg.brand || '').toLowerCase() === brandFilter.toLowerCase();
     return matchesSearch && matchesBrand;
   });
 
@@ -156,7 +156,7 @@ const PaketPage = () => {
                             </button>
                           </DialogTrigger>
                           <a 
-                            href={`https://wa.me/6285210631572?text=Halo%20BOM,%20saya%20tertarik%20dengan%20${encodeURIComponent(pkg.nama_paket)}`} 
+                            href={`https://wa.me/6281396123988?text=Halo%20BOM,%20saya%20tertarik%20dengan%20${encodeURIComponent(pkg.nama_paket)}`} 
                             target="_blank" 
                             rel="noreferrer" 
                             className="flex-1 bom-btn-primary py-3"
@@ -209,7 +209,7 @@ const PaketPage = () => {
                       </div>
 
                       <a 
-                        href={`https://wa.me/6285210631572?text=Halo%20BOM,%20saya%20ingin%20mendaftar%20${encodeURIComponent(pkg.nama_paket)}`} 
+                        href={`https://wa.me/6281396123988?text=Halo%20BOM,%20saya%20ingin%20mendaftar%20${encodeURIComponent(pkg.nama_paket)}`} 
                         target="_blank" 
                         rel="noreferrer" 
                         className="w-full bom-btn-primary py-4 text-lg justify-center shadow-xl shadow-[hsl(var(--primary))]/20"

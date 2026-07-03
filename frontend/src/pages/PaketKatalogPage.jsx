@@ -91,7 +91,7 @@ const PaketKatalogPage = () => {
                     <Link to="/paket" className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] rounded-lg hover:brightness-110 transition-all">
                       Lihat Detail
                     </Link>
-                    <a href="https://wa.me/6285210631572" className="inline-flex items-center justify-center w-10 h-10 bg-white/20 text-white rounded-lg hover:bg-white/30 transition-all backdrop-blur-sm" aria-label="Hubungi Kami">
+                    <a href="https://wa.me/6281396123988" className="inline-flex items-center justify-center w-10 h-10 bg-white/20 text-white rounded-lg hover:bg-white/30 transition-all backdrop-blur-sm" aria-label="Hubungi Kami">
                       <Phone className="w-4 h-4" />
                     </a>
                   </div>
@@ -108,7 +108,7 @@ const PaketKatalogPage = () => {
               </p>
             </div>
             <div className="flex-shrink-0">
-              <a href="https://wa.me/6285210631572" className="bom-btn-primary text-lg px-8">
+              <a href="https://wa.me/6281396123988" className="bom-btn-primary text-lg px-8">
                 Konsultasi Sekarang <ArrowRight className="w-5 h-5 ml-2 inline" />
               </a>
             </div>

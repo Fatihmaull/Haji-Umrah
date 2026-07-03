@@ -53,15 +53,15 @@ const Footer = () => {
             <ul className="space-y-4">
               <li className="flex items-start gap-3 text-sm text-white/70">
                 <MapPin className="w-5 h-5 text-[hsl(var(--primary))] shrink-0" />
-                <span>JL.Kresek Raya No.18 RT 04/08, Duri Kosambi, Cengkareng, Jakarta Barat 11750</span>
+                <span>Jl. H. Djairy, RT.4/RW.2, Rw. Buaya, Kec. Cengkareng, Kota Jakarta Barat, DKI Jakarta 11740</span>
               </li>
               <li className="flex items-center gap-3 text-sm text-white/70">
                 <Phone className="w-5 h-5 text-[hsl(var(--primary))] shrink-0" />
-                <a href="https://wa.me/6285210631572" className="hover:text-[hsl(var(--primary))] transition-colors">0852-1063-1572</a>
+                <a href="https://wa.me/6281396123988" className="hover:text-[hsl(var(--primary))] transition-colors">0813-9612-3988</a>
               </li>
               <li className="flex items-center gap-3 text-sm text-white/70">
                 <Mail className="w-5 h-5 text-[hsl(var(--primary))] shrink-0" />
-                <a href="mailto:info@bahanamandiri.com" className="hover:text-[hsl(var(--primary))] transition-colors">info@bahanamandiri.com</a>
+                <a href="mailto:Nurrwisataharamain@gmail.com" className="hover:text-[hsl(var(--primary))] transition-colors">Nurrwisataharamain@gmail.com</a>
               </li>
             </ul>
           </div>

@@ -61,6 +61,32 @@ const HomePage = () => {
         </div>
       </section>
 
+      {/* Video Section */}
+      <section className="py-20 bg-white border-b border-[hsl(var(--border))]">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <div className="mb-12">
+            <h2 className="text-3xl md:text-4xl font-serif font-bold text-[hsl(var(--secondary))] mb-4">
+              Menyaksikan Perjalanan Suci
+            </h2>
+            <p className="text-[hsl(var(--muted-foreground))] max-w-2xl mx-auto">
+              Simak dokumentasi perjalanan ibadah Haji & Umrah bersama PT Bahana Optimal Mandiri. Kepercayaan dan kenyamanan Anda adalah prioritas kami.
+            </p>
+          </div>
+          <div className="relative aspect-video w-full max-w-4xl mx-auto rounded-3xl overflow-hidden shadow-2xl bg-gray-100 border border-gray-100">
+            <iframe 
+              src="https://www.youtube.com/embed/gE24j7Q9Zqg" 
+              title="Dokumentasi Perjalanan Suci Haji & Umrah" 
+              frameBorder="0" 
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+              referrerPolicy="strict-origin-when-cross-origin" 
+              allowFullScreen 
+              loading="lazy"
+              className="absolute inset-0 w-full h-full"
+            />
+          </div>
+        </div>
+      </section>
+
       {/* Brands Bento Grid */}
       <section className="py-24 bg-[hsl(var(--background))]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

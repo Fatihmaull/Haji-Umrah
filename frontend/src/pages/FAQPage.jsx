@@ -11,9 +11,9 @@ const FAQPage = () => {
   const faqs = [
     // UMUM
     { category: 'Umum', q: 'Apakah PT Bahana Optimal Mandiri memiliki izin resmi?', a: 'Ya, PT Bahana Optimal Mandiri merupakan penyelenggara perjalanan ibadah Umrah dan Haji Khusus yang terdaftar dan berizin resmi dari Kementerian Agama RI dengan Nomor SK U.22 Tahun 2022.' },
-    { category: 'Umum', q: 'Di mana lokasi kantor pusat BOM?', a: 'Kantor pusat kami berlokasi di JL.Kresek Raya No.18 RT 04/08, Duri Kosambi, Kecamatan Cengkareng, Kota Jakarta Barat, DKI Jakarta, 11750.' },
+    { category: 'Umum', q: 'Di mana lokasi kantor pusat BOM?', a: 'Kantor pusat kami berlokasi di Jl. H. Djairy, RT.4/RW.2, Rw. Buaya, Kecamatan Cengkareng, Kota Jakarta Barat, Daerah Khusus Ibukota Jakarta 11740.' },
     { category: 'Umum', q: 'Apa perbedaan brand Badar dan NWH?', a: 'Badar Haji & Umrah berfokus pada layanan premium/VIP dengan akomodasi hotel bintang 5 di ring 1 dan fasilitas eksklusif. Sedangkan Nur Wisata Haramain (NWH) menawarkan paket standar yang lebih terjangkau namun tetap mengutamakan kualitas pelayanan dan bimbingan ibadah.' },
-    { category: 'Umum', q: 'Bagaimana cara mendaftar umrah?', a: 'Anda dapat mendaftar langsung di kantor kami, melalui agen resmi kami di seluruh Indonesia, atau menghubungi nomor WhatsApp konsultan kami di 0852-1063-1572.' },
+    { category: 'Umum', q: 'Bagaimana cara mendaftar umrah?', a: 'Anda dapat mendaftar langsung di kantor kami, melalui agen resmi kami di seluruh Indonesia, atau menghubungi nomor WhatsApp konsultan kami di 0813-9612-3988.' },
     
     // PAKET
     { category: 'Paket', q: 'Berapa lama durasi perjalanan umrah?', a: 'Durasi standar paket umrah kami bervariasi antara 9 hingga 12 hari perjalanan, bergantung pada jenis paket yang Anda pilih.' },

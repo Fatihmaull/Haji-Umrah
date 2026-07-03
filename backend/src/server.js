@@ -10,6 +10,8 @@ const jamaahRoutes = require('./routes/jamaah');
 const commissionRoutes = require('./routes/commissions');
 const collectionsRoutes = require('./routes/collections');
 const aiRoutes = require('./routes/ai');
+const pencairanRoutes = require('./routes/pencairan');
+const notificationsRoutes = require('./routes/notifications');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -60,6 +62,12 @@ app.use('/api/collections', collectionsRoutes);
 
 // AI Chat Assistant API
 app.use('/api/ai', aiRoutes);
+
+// Pencairan API
+app.use('/api/pencairan', pencairanRoutes);
+
+// Notifications API
+app.use('/api/notifications', notificationsRoutes);
 
 // Temporary Diagnostic API
 app.get('/api/diag-files', (req, res) => {

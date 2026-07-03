@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const { authenticateToken } = require('../middleware/auth');
+const { sendNotification } = require('../utils/emailService');
 
 // ------------------------------------------------------------------
 // Helpers: table & column introspection (cached)
@@ -173,13 +174,12 @@ function toRecord(row, col) {
   }
 
   if (col === 'nwh_paket') {
-    record.nama_paket = row.nama;
-    record.brand = row.kategori || 'Umrah';
-    record.harga = row.harga_base || 0;
-    const durasiMatch = row.nama ? row.nama.match(/(\d+)\s*Hari/i) : null;
-    record.durasi_hari = durasiMatch ? parseInt(durasiMatch[1]) : 9;
-    record.fasilitas = 'Hotel Bintang, Tiket Pesawat, Visa, Pemandu';
-    record.foto = '';
+    record.nama_paket = row.nama_paket || row.nama;
+    record.brand = row.brand || row.kategori || 'Umrah';
+    record.harga = row.harga || row.harga_base || 0;
+    record.durasi_hari = (row.durasi_hari !== undefined && row.durasi_hari !== null) ? row.durasi_hari : (row.nama ? parseInt(row.nama.match(/(\d+)\s*Hari/i)?.[1] || 9) : 9);
+    record.fasilitas = row.fasilitas || 'Hotel Bintang, Tiket Pesawat, Visa, Pemandu';
+    record.foto = row.foto || '';
   }
 
   return record;
@@ -210,15 +210,27 @@ router.post('/users/auth-with-password', (req, res) => {
 
       // Gatekeep unapproved agents from logging in
       if (user.role === 'agent' || user.role === 'user') {
-        db.get('SELECT approval_status, status FROM nwh_agents WHERE user_id = ? OR email = ?', [user.id, user.email], (aErr, agent) => {
+        db.get('SELECT id, approval_status, status FROM nwh_agents WHERE user_id = ? OR email = ?', [user.id, user.email], (aErr, agent) => {
           if (aErr) return res.status(500).json({ message: aErr.message });
-          if (!agent || agent.approval_status !== 'Approved' || agent.status !== 'Active') {
-            return res.status(403).json({ message: 'Akun kemitraan agen Anda belum disetujui atau dinonaktifkan oleh Admin' });
+          
+          if (agent) {
+            if (agent.status === 'Inactive') {
+              return res.status(403).json({ message: 'Akun Anda ditangguhkan (suspend) oleh admin. Akses tidak sah.' });
+            }
+            if (agent.approval_status === 'pending') {
+              return res.status(403).json({ message: 'Akun Anda masih menunggu persetujuan (approval) dari admin.' });
+            }
+            if (agent.approval_status === 'Rejected') {
+              return res.status(403).json({ message: 'Pendaftaran akun Anda telah ditolak oleh admin.' });
+            }
+          } else {
+            return res.status(403).json({ message: 'Profil kemitraan agen Anda tidak ditemukan.' });
           }
 
           const jwt = require('jsonwebtoken');
+          // Include agent_id (nwh_agents.id) in JWT so data isolation filters work
           const token = jwt.sign(
-            { userId: user.id, email: user.email, role: user.role },
+            { userId: user.id, email: user.email, role: user.role, agent_id: agent.id },
             process.env.JWT_SECRET || 'haji-umrah-jwt-secret-98765',
             { expiresIn: '7d' }
           );
@@ -313,8 +325,16 @@ router.get('/:col/records', (req, res) => {
       if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
 
       getColumns(col, (cols) => {
-        // Parse filter parameter
-        const { sql: filterClause, params: filterParams } = parseFilter(filter, cols);
+        // Parse filter parameter and enforce data isolation for Agent role
+        let targetFilter = filter;
+        if (req.user && req.user.role === 'agent') {
+          const agentId = req.user.agent_id;
+          if (['nwh_jamaah', 'nwh_komisi', 'prospek_akad', 'nwh_pembayaran'].includes(col)) {
+            targetFilter = filter ? `(${filter}) && agen_id = "${agentId}"` : `agen_id = "${agentId}"`;
+          }
+        }
+        
+        const { sql: filterClause, params: filterParams } = parseFilter(targetFilter, cols);
 
         // Sort: dukung "-field"/"field", map created/updated, abaikan kolom yang tak ada
         let orderClause = '';
@@ -375,6 +395,15 @@ router.get('/:col/records/:id', (req, res) => {
       db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (err, row) => {
         if (err) return res.status(500).json({ message: err.message });
         if (!row) return res.status(404).json({ message: 'Record tidak ditemukan' });
+
+        // Security check for Agent role
+        if (req.user && req.user.role === 'agent') {
+          const agentId = req.user.agent_id;
+          if (['nwh_jamaah', 'nwh_komisi', 'prospek_akad', 'nwh_pembayaran'].includes(col) && row.agen_id !== agentId) {
+            return res.status(403).json({ message: 'Akses ditolak: Data ini bukan milik Anda.' });
+          }
+        }
+
         res.json(toRecord(row, col));
       });
     });
@@ -423,8 +452,27 @@ router.post('/:col/records', (req, res) => {
         db.run(query, values, function (err) {
           if (err) return res.status(400).json({ message: err.message });
           db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (gErr, row) => {
-            if (gErr || !row) return res.status(201).json(toRecord({ id, ...data }, col));
-            res.status(201).json(toRecord(row, col));
+            const record = row ? toRecord(row, col) : toRecord({ id, ...data }, col);
+            
+            // Kirim Notifikasi jika Agen Baru mendaftar
+            if (col === 'nwh_agents') {
+              sendNotification(
+                'pendaftaran_agen',
+                'Pendaftaran Kemitraan Agen Baru',
+                `<h3>Pendaftaran Agen Baru</h3>
+                 <p>Telah mendaftar calon agen kemitraan baru:</p>
+                 <ul>
+                   <li><strong>Nama Lengkap:</strong> ${record.nama}</li>
+                   <li><strong>Email:</strong> ${record.email}</li>
+                   <li><strong>Nomor Telepon:</strong> ${record.phone}</li>
+                   <li><strong>Alamat/Kota:</strong> ${record.alamat}, ${record.kota}</li>
+                   <li><strong>Waktu:</strong> ${new Date().toLocaleString('id-ID')}</li>
+                 </ul>
+                 <p>Silakan masuk ke halaman admin untuk meninjau dan melakukan persetujuan (approval).</p>`
+              );
+            }
+
+            res.status(201).json(record);
           });
         });
       });
@@ -440,20 +488,28 @@ router.post('/:col/records', (req, res) => {
 });
 
 // Helper to handle auto-creation of user credentials upon agent approval
-function afterAgentApproved(agentId) {
-  db.get('SELECT email, nama, user_id FROM nwh_agents WHERE id = ?', [agentId], (err, agent) => {
-    if (err || !agent) return;
+function afterAgentApproved(agentId, cb) {
+  db.get('SELECT email, nama, user_id, temp_password FROM nwh_agents WHERE id = ?', [agentId], (err, agent) => {
+    if (err || !agent) return cb ? cb() : null;
     
     // Check if user already exists
     db.get('SELECT id FROM users WHERE email = ?', [agent.email], (uErr, user) => {
-      if (uErr) return;
+      if (uErr) return cb ? cb() : null;
+      
+      const crypto = require('crypto');
+      const bcrypt = require('bcryptjs');
+      const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+
       if (!user) {
-        // Create user account
-        const crypto = require('crypto');
-        const bcrypt = require('bcryptjs');
+        // Generate random 8-character password (alphanumeric)
+        const passwordChars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        let randomPassword = '';
+        for (let i = 0; i < 8; i++) {
+          randomPassword += passwordChars.charAt(Math.floor(Math.random() * passwordChars.length));
+        }
+        
         const newUserId = crypto.randomUUID();
-        const passwordHash = bcrypt.hashSync('password123', 10);
-        const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+        const passwordHash = bcrypt.hashSync(randomPassword, 10);
 
         db.run(
           `INSERT INTO users (id, email, password_hash, full_name, role, created_at, updated_at) 
@@ -461,15 +517,25 @@ function afterAgentApproved(agentId) {
           [newUserId, agent.email, passwordHash, agent.nama, now, now],
           (insErr) => {
             if (!insErr) {
-              // Update agent record's user_id to link them
-              db.run('UPDATE nwh_agents SET user_id = ? WHERE id = ?', [newUserId, agentId]);
+              // Update agent record's user_id and store temp_password
+              db.run(
+                'UPDATE nwh_agents SET user_id = ?, temp_password = ? WHERE id = ?', 
+                [newUserId, randomPassword, agentId],
+                () => { if (cb) cb(); }
+              );
+            } else {
+              if (cb) cb();
             }
           }
         );
       } else {
         // User already exists, link them if user_id is empty
         if (!agent.user_id) {
-          db.run('UPDATE nwh_agents SET user_id = ? WHERE id = ?', [user.id, agentId]);
+          db.run('UPDATE nwh_agents SET user_id = ? WHERE id = ?', [user.id, agentId], () => {
+            if (cb) cb();
+          });
+        } else {
+          if (cb) cb();
         }
       }
     });
@@ -484,7 +550,21 @@ router.patch('/:col/records/:id', authenticateToken, (req, res) => {
   isAllowed(col, (ok) => {
     if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
 
-    getColumns(col, (cols) => {
+    db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (err, row) => {
+      if (err || !row) return res.status(404).json({ message: 'Record tidak ditemukan' });
+
+      // Security check for Agent role
+      if (req.user && req.user.role === 'agent') {
+        const agentId = req.user.agent_id;
+        if (['nwh_jamaah', 'nwh_komisi', 'prospek_akad', 'nwh_pembayaran'].includes(col) && row.agen_id !== agentId) {
+          return res.status(403).json({ message: 'Akses ditolak: Anda tidak memiliki wewenang untuk mengubah data ini.' });
+        }
+        if (updates.agen_id !== undefined && updates.agen_id !== agentId) {
+          return res.status(403).json({ message: 'Akses ditolak: Anda tidak dapat mengubah kepemilikan agen.' });
+        }
+      }
+
+      getColumns(col, (cols) => {
       // Map incoming fields to database columns
       if (col === 'nwh_settings') {
         if (updates.setting_key !== undefined) updates.key = updates.setting_key;
@@ -512,17 +592,43 @@ router.patch('/:col/records/:id', authenticateToken, (req, res) => {
         if (err) return res.status(400).json({ message: err.message });
         if (this.changes === 0) return res.status(404).json({ message: 'Record tidak ditemukan' });
         
+        const sendResponse = () => {
+          db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (gErr, row) => {
+            if (gErr || !row) return res.status(404).json({ message: 'Record tidak ditemukan' });
+            const record = toRecord(row, col);
+
+            // Check if a single commission was paid out
+            if (col === 'nwh_komisi' && updates.status_pencairan === 'Dicairkan') {
+              const formatRupiah = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val);
+              sendNotification(
+                'pencairan_komisi',
+                'Pencairan Komisi Agen Selesai',
+                `<h3>Pencairan Komisi Berhasil</h3>
+                 <p>Telah dilakukan pencairan komisi untuk agen berikut:</p>
+                 <ul>
+                   <li><strong>Nama Agen:</strong> ${record.nama_agent || '-'}</li>
+                   <li><strong>Nominal Komisi:</strong> ${formatRupiah(record.nominal_komisi || 0)}</li>
+                   <li><strong>Rekening Tujuan:</strong> ${record.nama_bank} - ${record.no_rekening} (a.n. ${record.atas_nama})</li>
+                   <li><strong>Catatan:</strong> ${record.catatan || '-'}</li>
+                   <li><strong>Waktu:</strong> ${new Date().toLocaleString('id-ID')}</li>
+                 </ul>`
+              );
+            }
+
+            res.json(record);
+          });
+        };
+
         // Trigger auto account generation if approved
         if (col === 'nwh_agents' && updates.approval_status === 'Approved') {
-          afterAgentApproved(id);
+          afterAgentApproved(id, sendResponse);
+        } else {
+          sendResponse();
         }
-
-        db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (gErr, row) => {
-          res.json(toRecord(row, col));
-        });
       });
     });
   });
+});
 });
 
 // DELETE
@@ -530,10 +636,23 @@ router.delete('/:col/records/:id', authenticateToken, (req, res) => {
   const { col, id } = req.params;
   isAllowed(col, (ok) => {
     if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
-    db.run(`DELETE FROM ${col} WHERE id = ?`, [id], function (err) {
-      if (err) return res.status(500).json({ message: err.message });
-      if (this.changes === 0) return res.status(404).json({ message: 'Record tidak ditemukan' });
-      res.json({ id });
+
+    db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (err, row) => {
+      if (err || !row) return res.status(404).json({ message: 'Record tidak ditemukan' });
+
+      // Security check for Agent role
+      if (req.user && req.user.role === 'agent') {
+        const agentId = req.user.agent_id;
+        if (['nwh_jamaah', 'nwh_komisi', 'prospek_akad', 'nwh_pembayaran'].includes(col) && row.agen_id !== agentId) {
+          return res.status(403).json({ message: 'Akses ditolak: Anda tidak memiliki wewenang untuk menghapus data ini.' });
+        }
+      }
+
+      db.run(`DELETE FROM ${col} WHERE id = ?`, [id], function (err) {
+        if (err) return res.status(500).json({ message: err.message });
+        if (this.changes === 0) return res.status(404).json({ message: 'Record tidak ditemukan' });
+        res.json({ id });
+      });
     });
   });
 });

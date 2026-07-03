@@ -112,9 +112,21 @@ router.post('/login', (req, res) => {
 
     // Ambil referral_code & kyc_status jika user adalah agen
     if (user.role === 'agent') {
-      db.get('SELECT id, referral_code, kyc_status FROM nwh_agents WHERE user_id = ?', [user.id], (err, agent) => {
+      db.get('SELECT id, referral_code, kyc_status, status, approval_status FROM nwh_agents WHERE user_id = ?', [user.id], (err, agent) => {
         if (err) {
           return res.status(500).json({ message: 'Database error', error: err.message });
+        }
+
+        if (agent) {
+          if (agent.status === 'Inactive') {
+            return res.status(403).json({ message: 'Akun Anda ditangguhkan (suspend) oleh admin. Akses tidak sah.' });
+          }
+          if (agent.approval_status === 'pending') {
+            return res.status(403).json({ message: 'Akun Anda masih menunggu persetujuan (approval) dari admin.' });
+          }
+          if (agent.approval_status === 'Rejected') {
+            return res.status(403).json({ message: 'Pendaftaran akun Anda telah ditolak oleh admin.' });
+          }
         }
 
         const token = jwt.sign(

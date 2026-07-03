@@ -63,9 +63,9 @@ const HubungiKamiPage = () => {
                   <div>
                     <h4 className="text-xl font-bold text-[hsl(var(--secondary))] mb-2">Kantor Pusat</h4>
                     <p className="text-[hsl(var(--muted-foreground))] leading-relaxed text-lg">
-                      JL.Kresek Raya No.18 RT 04/08, Duri Kosambi,<br />
+                      Jl. H. Djairy, RT.4/RW.2, Rw. Buaya,<br />
                       Kecamatan Cengkareng, Kota Jakarta Barat,<br />
-                      DKI Jakarta, 11750, Indonesia
+                      DKI Jakarta, 11740, Indonesia
                     </p>
                   </div>
                 </div>
@@ -76,8 +76,8 @@ const HubungiKamiPage = () => {
                   </div>
                   <div>
                     <h4 className="text-xl font-bold text-[hsl(var(--secondary))] mb-2">WhatsApp Konsultan</h4>
-                    <a href="https://wa.me/6285210631572" target="_blank" rel="noreferrer" className="text-lg font-semibold text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors block">
-                      0852-1063-1572
+                    <a href="https://wa.me/6281396123988" target="_blank" rel="noreferrer" className="text-lg font-semibold text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors block">
+                      0813-9612-3988
                     </a>
                   </div>
                 </div>
@@ -88,8 +88,11 @@ const HubungiKamiPage = () => {
                   </div>
                   <div>
                     <h4 className="text-xl font-bold text-[hsl(var(--secondary))] mb-2">Email</h4>
-                    <a href="mailto:info@baharaoptimal.com" className="text-lg text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors">
-                      info@baharaoptimal.com
+                    <a href="mailto:Nurrwisataharamain@gmail.com" className="text-lg text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors">
+                      Nurrwisataharamain@gmail.com
+                    </a>
+                    <a href="mailto:Bahanaoptimalmandiri@gmail.com" className="text-sm text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors block mt-1">
+                      Bahanaoptimalmandiri@gmail.com
                     </a>
                   </div>
                 </div>

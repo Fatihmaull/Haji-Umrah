@@ -18,6 +18,8 @@ const AdminAgenPage = () => {
   const [isApproveOpen, setIsApproveOpen] = useState(false);
   const [isRejectOpen, setIsRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [credentials, setCredentials] = useState(null);
+  const [isCredentialsOpen, setIsCredentialsOpen] = useState(false);
 
   const fetchAgents = async () => {
     setLoading(true);
@@ -35,13 +37,23 @@ const AdminAgenPage = () => {
 
   const handleApprove = async () => {
     try {
-      await pb.collection('nwh_agents').update(selectedAgent.id, {
+      const updated = await pb.collection('nwh_agents').update(selectedAgent.id, {
         approval_status: 'Approved',
         status: 'Active',
         tanggal_approval: new Date().toISOString()
       }, { $autoCancel: false });
-      toast.success('Agen berhasil di-approve');
+      
       setIsApproveOpen(false);
+      if (updated.temp_password) {
+        setCredentials({
+          email: updated.email,
+          password: updated.temp_password,
+          nama: updated.nama
+        });
+        setIsCredentialsOpen(true);
+      } else {
+        toast.success('Agen berhasil di-approve');
+      }
       fetchAgents();
     } catch (error) {
       toast.error('Gagal menyetujui agen');
@@ -219,6 +231,24 @@ const AdminAgenPage = () => {
                   {selectedAgent.alasan_rejection}
                 </div>
               )}
+              {selectedAgent.temp_password && (
+                <div className="p-4 bg-blue-50 text-blue-900 rounded-xl text-sm mt-4 border border-blue-100 font-mono">
+                  <strong className="block mb-2 font-sans text-blue-950">Akses Credentials Agen:</strong>
+                  <div className="mb-1"><strong>Username/Email:</strong> {selectedAgent.email}</div>
+                  <div className="mb-3"><strong>Password:</strong> {selectedAgent.temp_password}</div>
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    className="bg-white border-blue-200 hover:bg-blue-100 hover:text-blue-900 text-blue-700 h-8 font-sans"
+                    onClick={() => {
+                      navigator.clipboard.writeText(`Berikut adalah akses akun Agen Anda:\n\nUsername/Email: ${selectedAgent.email}\nPassword: ${selectedAgent.temp_password}\n\nSilakan masuk ke dashboard kemitraan.`);
+                      toast.success('Kredensial disalin ke clipboard');
+                    }}
+                  >
+                    Salin Kredensial Akses
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </DialogContent>
@@ -228,7 +258,7 @@ const AdminAgenPage = () => {
         <DialogContent className="sm:max-w-sm">
           <DialogHeader><DialogTitle>Konfirmasi Persetujuan</DialogTitle></DialogHeader>
           <div className="py-4 text-sm">
-            Apakah Anda yakin ingin menyetujui pendaftaran agen <strong>{selectedAgent?.nama}</strong>? Agen akan dapat login ke dalam sistem.
+            Apakah Anda yakin ingin menyetujui pendaftaran agen <strong>{selectedAgent?.nama}</strong>? Akun login akan otomatis dibuat untuk agen ini.
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsApproveOpen(false)}>Batal</Button>
@@ -252,6 +282,34 @@ const AdminAgenPage = () => {
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsRejectOpen(false)}>Batal</Button>
             <Button variant="destructive" onClick={handleReject}>Tolak Agen</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isCredentialsOpen} onOpenChange={setIsCredentialsOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Pendaftaran Agen Disetujui</DialogTitle></DialogHeader>
+          <div className="py-4 space-y-4">
+            <p className="text-sm">Akun untuk agen <strong>{credentials?.nama}</strong> berhasil dibuat dengan akses berikut:</p>
+            <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 font-mono text-sm space-y-2 text-gray-800">
+              <div><strong>Username/Email:</strong> {credentials?.email}</div>
+              <div><strong>Password:</strong> {credentials?.password}</div>
+            </div>
+            <p className="text-xs text-gray-500">
+              Kirimkan kredensial ini secara manual ke agen via WhatsApp atau Email agar mereka dapat login.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button 
+              className="bg-green-600 hover:bg-green-700 text-white w-full" 
+              onClick={() => {
+                navigator.clipboard.writeText(`Berikut adalah akses akun Agen Anda:\n\nUsername/Email: ${credentials?.email}\nPassword: ${credentials?.password}\n\nSilakan masuk ke dashboard kemitraan.`);
+                toast.success('Kredensial disalin ke clipboard');
+                setIsCredentialsOpen(false);
+              }}
+            >
+              Salin Kredensial & Tutup
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

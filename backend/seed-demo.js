@@ -58,12 +58,72 @@ function randName() {
 
 // Paket referensi (harga realistis Umrah/Haji)
 const PAKET = [
-  { nama: 'Umrah Reguler 9 Hari', kategori: 'Umrah', harga: 27500000, deskripsi: 'Paket umrah reguler 9 hari, hotel bintang 3, maskapai ekonomi.' },
-  { nama: 'Umrah Plus Turki 12 Hari', kategori: 'Umrah Plus', harga: 38500000, deskripsi: 'Umrah plus wisata Turki, hotel bintang 4.' },
-  { nama: 'Umrah Eksklusif VIP 10 Hari', kategori: 'Umrah Eksklusif', harga: 52000000, deskripsi: 'Hotel bintang 5 dekat Masjidil Haram, layanan VIP.' },
-  { nama: 'Umrah Ramadhan Full 15 Hari', kategori: 'Umrah', harga: 45000000, deskripsi: 'Umrah penuh berkah di bulan Ramadhan.' },
-  { nama: 'Haji Khusus (ONH Plus)', kategori: 'Haji', harga: 165000000, deskripsi: 'Haji khusus kuota resmi, fasilitas premium.' },
-  { nama: 'Umrah Hemat 8 Hari', kategori: 'Umrah', harga: 23900000, deskripsi: 'Paket ekonomis untuk keluarga.' },
+  { 
+    nama: 'Umrah Reguler 9 Hari', 
+    nama_paket: 'Umrah Reguler 9 Hari', 
+    kategori: 'Umrah', 
+    harga: 27500000, 
+    brand: 'NWH', 
+    durasi_hari: 9, 
+    fasilitas: 'Hotel Bintang 3, Tiket PP Ekonomi, Visa Umrah, Muthawwif, Makan 3x Sehari, Perlengkapan Umrah', 
+    foto: 'https://images.unsplash.com/photo-1565552645632-d725f8bfc19a?q=80&w=600',
+    deskripsi: 'Paket umrah reguler 9 hari dengan akomodasi hotel bintang 3 yang nyaman, maskapai ekonomi bersertifikat, dan bimbingan muthawwif terpercaya.' 
+  },
+  { 
+    nama: 'Umrah Plus Turki 12 Hari', 
+    nama_paket: 'Umrah Plus Turki 12 Hari', 
+    kategori: 'Umrah Plus', 
+    harga: 38500000, 
+    brand: 'Badar', 
+    durasi_hari: 12, 
+    fasilitas: 'Hotel Bintang 4, City Tour Turki, Tiket PP, Visa Umrah & Turki, Muthawwif, Makan 3x Sehari, Perlengkapan VIP', 
+    foto: 'https://images.unsplash.com/photo-1527838832700-50592524df7e?q=80&w=600',
+    deskripsi: 'Rasakan keindahan Turki dipadukan dengan ibadah umrah yang khusyuk. Menikmati ziarah bersejarah di Istanbul dan kota suci.' 
+  },
+  { 
+    nama: 'Umrah Eksklusif VIP 10 Hari', 
+    nama_paket: 'Umrah Eksklusif VIP 10 Hari', 
+    kategori: 'Umrah Eksklusif', 
+    harga: 52000000, 
+    brand: 'Badar', 
+    durasi_hari: 10, 
+    fasilitas: 'Hotel Bintang 5 Ring 1, Tiket Business PP, Visa VIP, Lounge Eksklusif, Muthawwif Khusus, Makan 3x Menu Internasional', 
+    foto: 'https://images.unsplash.com/photo-1591604021695-0c69b7c05981?q=80&w=600',
+    deskripsi: 'Layanan kelas premium (VIP) dengan akomodasi hotel bintang 5 persis di depan halaman Masjidil Haram, penerbangan direct, dan pelayanan prioritas.' 
+  },
+  { 
+    nama: 'Umrah Ramadhan Full 15 Hari', 
+    nama_paket: 'Umrah Ramadhan Full 15 Hari', 
+    kategori: 'Umrah', 
+    harga: 45000000, 
+    brand: 'Badar', 
+    durasi_hari: 15, 
+    fasilitas: 'Hotel Bintang 4 Dekat Masjidil Haram, Tiket PP, Program Itikaf Ramadhan, Muthawwif, Menu Nusantara Sahur & Buka', 
+    foto: 'https://images.unsplash.com/photo-1604999333679-b86d54738315?q=80&w=600',
+    deskripsi: 'Menjalankan ibadah umrah penuh di bulan suci Ramadhan, menikmati malam-malam Lailatul Qadar di Makkah Al-Mukarramah.' 
+  },
+  { 
+    nama: 'Haji Khusus (ONH Plus)', 
+    nama_paket: 'Haji Khusus (ONH Plus)', 
+    kategori: 'Haji', 
+    harga: 165000000, 
+    brand: 'Badar', 
+    durasi_hari: 25, 
+    fasilitas: 'Hotel Bintang 5 Makkah/Madinah, Tenda Maktab VIP Arafah, Visa Haji Khusus Resmi, Muthawwif Pendamping, Makan Buffet', 
+    foto: 'https://images.unsplash.com/photo-1542856391-010fb87dcfed?q=80&w=600',
+    deskripsi: 'Ibadah Haji Khusus dengan kuota resmi Kemenag RI. Akomodasi maktab premium ring 1 saat wukuf di Arafah dan bermalam di Mina.' 
+  },
+  { 
+    nama: 'Umrah Hemat 8 Hari', 
+    nama_paket: 'Umrah Hemat 8 Hari', 
+    kategori: 'Umrah', 
+    harga: 23900000, 
+    brand: 'NWH', 
+    durasi_hari: 8, 
+    fasilitas: 'Hotel Bintang 3, Tiket PP, Visa Umrah Resmi, Muthawwif, Makan 3x Sehari, Perlengkapan Standar', 
+    foto: 'https://images.unsplash.com/photo-1564507592333-c60657eea523?q=80&w=600',
+    deskripsi: 'Pilihan ekonomis yang sangat cocok untuk keberangkatan rombongan keluarga atau majelis taklim dengan pelayanan yang tetap prima.' 
+  },
 ];
 
 function run(sql, params = []) {
@@ -89,42 +149,68 @@ async function ensureColumn(table, column, type) {
 }
 
 async function main() {
-  console.log('Menyelaraskan kolom yang mungkin belum ada di DB lama...');
-  await ensureColumn('nwh_agents', 'status', 'TEXT');
-  await ensureColumn('nwh_agents', 'approval_status', 'TEXT');
-  await ensureColumn('nwh_agents', 'fee_percentage', 'REAL');
-  await ensureColumn('nwh_agents', 'profile_completion', 'INTEGER');
-  await ensureColumn('nwh_agents', 'tanggal_approval', 'DATETIME');
-  await ensureColumn('nwh_jamaah', 'status_pembayaran', 'TEXT');
-  await ensureColumn('nwh_jamaah', 'status_kesiapan', 'TEXT');
-  await ensureColumn('nwh_jamaah', 'status_kesehatan', 'TEXT');
-  await ensureColumn('nwh_jamaah', 'health_score', 'INTEGER');
-  await ensureColumn('nwh_jamaah', 'nominal', 'REAL');
-  await ensureColumn('nwh_jamaah', 'nup', 'TEXT');
-  await ensureColumn('nwh_jamaah', 'paket', 'TEXT');
-  await ensureColumn('nwh_jamaah', 'harga_paket', 'REAL');
-  await ensureColumn('nwh_jamaah', 'tanggal_pendaftaran', 'DATETIME');
-  await ensureColumn('nwh_jamaah', 'tanggal_closing', 'DATETIME');
-  await ensureColumn('nwh_jamaah', 'asuransi', 'TEXT');
-  await ensureColumn('nwh_jamaah', 'vaksinasi', 'TEXT');
-  await ensureColumn('nwh_jamaah', 'keluhan', 'TEXT');
-  await ensureColumn('nwh_jamaah', 'catatan', 'TEXT');
-  await ensureColumn('nwh_jamaah', 'status_jamaah', 'TEXT');
-  await ensureColumn('nwh_komisi', 'nama_agent', 'TEXT');
-  await ensureColumn('nwh_komisi', 'status_pencairan', 'TEXT');
-  await ensureColumn('nwh_komisi', 'current_tier', 'TEXT');
-  await ensureColumn('nwh_komisi', 'current_month_omzet', 'REAL');
-  await ensureColumn('nwh_komisi', 'estimated_komisi', 'REAL');
+  // === IDEMPOTENCY GUARD ===
+  // If jamaah already seeded (>= 50 records), skip full seeding to avoid accumulation on restart
+  const existingCount = await new Promise((res) =>
+    db.get('SELECT COUNT(*) as c FROM nwh_jamaah', (e, r) => res(r ? r.c : 0))
+  );
+
+  // Always run ensureColumn for schema compatibility with older DBs
+  const ensureAll = async () => {
+    await ensureColumn('nwh_agents', 'status', 'TEXT');
+    await ensureColumn('nwh_agents', 'approval_status', 'TEXT');
+    await ensureColumn('nwh_agents', 'fee_percentage', 'REAL');
+    await ensureColumn('nwh_agents', 'profile_completion', 'INTEGER');
+    await ensureColumn('nwh_agents', 'tanggal_approval', 'DATETIME');
+    await ensureColumn('nwh_agents', 'temp_password', 'TEXT');
+    await ensureColumn('nwh_jamaah', 'status_pembayaran', 'TEXT');
+    await ensureColumn('nwh_jamaah', 'status_kesiapan', 'TEXT');
+    await ensureColumn('nwh_jamaah', 'status_kesehatan', 'TEXT');
+    await ensureColumn('nwh_jamaah', 'health_score', 'INTEGER');
+    await ensureColumn('nwh_jamaah', 'nominal', 'REAL');
+    await ensureColumn('nwh_jamaah', 'nup', 'TEXT');
+    await ensureColumn('nwh_jamaah', 'paket', 'TEXT');
+    await ensureColumn('nwh_jamaah', 'harga_paket', 'REAL');
+    await ensureColumn('nwh_jamaah', 'tanggal_pendaftaran', 'DATETIME');
+    await ensureColumn('nwh_jamaah', 'tanggal_closing', 'DATETIME');
+    await ensureColumn('nwh_jamaah', 'asuransi', 'TEXT');
+    await ensureColumn('nwh_jamaah', 'vaksinasi', 'TEXT');
+    await ensureColumn('nwh_jamaah', 'keluhan', 'TEXT');
+    await ensureColumn('nwh_jamaah', 'catatan', 'TEXT');
+    await ensureColumn('nwh_jamaah', 'status_jamaah', 'TEXT');
+    await ensureColumn('nwh_komisi', 'nama_agent', 'TEXT');
+    await ensureColumn('nwh_komisi', 'status_pencairan', 'TEXT');
+    await ensureColumn('nwh_komisi', 'current_tier', 'TEXT');
+    await ensureColumn('nwh_komisi', 'current_month_omzet', 'REAL');
+    await ensureColumn('nwh_komisi', 'estimated_komisi', 'REAL');
+    await ensureColumn('nwh_paket', 'brand', "TEXT DEFAULT 'NWH'");
+    await ensureColumn('nwh_paket', 'nama_paket', 'TEXT');
+    await ensureColumn('nwh_paket', 'harga', 'REAL');
+    await ensureColumn('nwh_paket', 'durasi_hari', 'INTEGER');
+    await ensureColumn('nwh_paket', 'fasilitas', 'TEXT');
+    await ensureColumn('nwh_paket', 'foto', 'TEXT');
+  };
+
+  await ensureAll();
+
+  if (existingCount >= 50) {
+    console.log(`Database sudah berisi ${existingCount} jamaah — skip seeding (idempotency guard).`);
+    return db.close();
+  }
+
+
 
   console.log('Menghapus data demo lama (tabel yang di-seed)...');
   const seededTables = [
     'nwh_jamaah_kesehatan', 'nwh_jamaah_dokumen', 'nwh_komisi', 'nwh_pembayaran',
     'nwh_invoice', 'refund_requests', 'kunjungan_site', 'prospek_akad',
-    'nwh_pengeluaran', 'nwh_jamaah', 'nwh_agents', 'nwh_paket'
+    'nwh_pengeluaran', 'nwh_jamaah', 'nwh_agents', 'nwh_paket',
+    'nwh_email_config', 'nwh_bulk_pencairan', 'nwh_gallery'
   ];
   for (const t of seededTables) {
     await run(`DELETE FROM ${t}`).catch(() => {});
   }
+  await run("DELETE FROM users WHERE role = 'agent' AND email NOT IN ('jane@email.com', 'john@email.com')").catch(() => {});
 
   await run('BEGIN TRANSACTION');
 
@@ -138,9 +224,9 @@ async function main() {
   for (const p of PAKET) {
     const id = uid();
     await run(
-      `INSERT INTO nwh_paket (id, nama, deskripsi, harga_base, kategori, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 'active', ?, ?)`,
-      [id, p.nama, p.deskripsi, p.harga, p.kategori, daysAgo(120), daysAgo(10)]
+      `INSERT INTO nwh_paket (id, nama, deskripsi, harga_base, kategori, brand, nama_paket, harga, durasi_hari, fasilitas, foto, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
+      [id, p.nama, p.deskripsi, p.harga, p.kategori, p.brand, p.nama_paket, p.harga, p.durasi_hari, p.fasilitas, p.foto, daysAgo(120), daysAgo(10)]
     );
     paketRows.push({ id, ...p });
   }
@@ -153,14 +239,35 @@ async function main() {
     const id = userId || uid();
     const kota = pick(kotas);
     const namaBank = pick(banks);
+    
+    let finalUserId = userId;
+    let tempPassword = null;
+    
+    if (approval === 'Approved') {
+      if (!userId) {
+        finalUserId = uid();
+        tempPassword = 'agen' + randInt(1000, 9999);
+        const bcrypt = require('bcryptjs');
+        const passwordHash = bcrypt.hashSync(tempPassword, 10);
+        const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+        await run(
+          `INSERT INTO users (id, email, password_hash, full_name, role) 
+           VALUES (?, ?, ?, ?, 'agent')`,
+          [finalUserId, email, passwordHash, nama]
+        ).catch(e => console.log("Seeding user error:", e.message));
+      } else {
+        tempPassword = 'password123';
+      }
+    }
+
     await run(
       `INSERT INTO nwh_agents
-        (id, user_id, nama, email, telepon, alamat, kota, referral_code, kyc_status,
+        (id, user_id, temp_password, nama, email, telepon, alamat, kota, referral_code, kyc_status,
          rekening, nama_bank, atas_nama, pengalaman, approval_status, tanggal_approval,
          fee_percentage, profile_completion, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        id, userId || null, nama, email, '08' + randInt(1111111111, 9999999999),
+        id, finalUserId || null, tempPassword, nama, email, '08' + randInt(1111111111, 9999999999),
         `Jl. ${pick(lastNames)} No. ${randInt(1, 99)}`, kota,
         'REF-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
         approval === 'Approved' ? 'verified' : 'pending',
@@ -172,7 +279,7 @@ async function main() {
         daysAgo(150), daysAgo(5)
       ]
     );
-    agents.push({ id, userId: userId || id, nama, approval });
+    agents.push({ id, userId: finalUserId || id, nama, approval });
   };
 
   if (jane) await addAgent({ userId: jane.id, nama: jane.full_name, email: jane.email, approval: 'Approved' });
@@ -187,8 +294,22 @@ async function main() {
   const approvedAgents = agents.filter(a => a.approval === 'Approved');
   console.log(`✓ Agen: ${agents.length} (Approved ${approvedAgents.length}, Pending/Rejected ${agents.length - approvedAgents.length})`);
 
-  // --- JAMAAH (150) + turunannya ---
-  const JUMLAH_JAMAAH = 150;
+  // --- JAMAAH: distribute evenly per approved agent (5-20 each) ---
+  // Build a list of jamaah assignments: for each approved agent, assign randInt(5, 20) jamaah
+  const jamaahAssignments = [];
+  for (const agen of approvedAgents) {
+    const count = randInt(5, 20);
+    for (let c = 0; c < count; c++) {
+      jamaahAssignments.push(agen);
+    }
+  }
+  // Shuffle assignments so they're not in agent order
+  for (let i = jamaahAssignments.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [jamaahAssignments[i], jamaahAssignments[j]] = [jamaahAssignments[j], jamaahAssignments[i]];
+  }
+
+  const JUMLAH_JAMAAH = jamaahAssignments.length;
   const jamaahRows = [];
   let totalKomisi = 0, totalBayar = 0;
 
@@ -197,12 +318,8 @@ async function main() {
     const nama = randName();
     const paket = pick(paketRows);
     const harga = paket.harga;
-    // agen: 35% jane, 25% john, sisanya agen approved lain
-    let agen;
-    const r = Math.random();
-    if (jane && r < 0.35) agen = agents.find(a => a.userId === jane.id);
-    else if (john && r < 0.60) agen = agents.find(a => a.userId === john.id);
-    else agen = pick(approvedAgents);
+    // Use the pre-assigned agent for this slot
+    const agen = jamaahAssignments[i];
 
     const statusBayar = pick(['Lunas', 'Lunas', 'Cicilan', 'Cicilan', 'Pending']);
     const kesiapan = pick(['Siap Berangkat', 'Dalam Proses', 'Dalam Proses', 'Belum Mulai']);
@@ -226,7 +343,7 @@ async function main() {
         statusBayar === 'Lunas' ? 'closed' : 'proses',
         statusBayar, kesiapan, kesehatan, health,
         pick(['Lengkap', 'Sebagian', 'Belum']), pick(['Ada', 'Belum']),
-        agen.userId, daftar, nominal, 'NUP-' + randInt(10000, 99999),
+        agen.id, daftar, nominal, 'NUP-' + randInt(10000, 99999),
         daftar, daysAgo(5)
       ]
     );
@@ -244,7 +361,7 @@ async function main() {
         `INSERT INTO nwh_pembayaran
           (id, jamaah_id, agen_id, jumlah, metode, status, catatan, tanggal_pembayaran, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [uid(), jid, agen.userId, jumlah, pick(metodePembayaran), stat,
+        [uid(), jid, agen.id, jumlah, pick(metodePembayaran), stat,
          `Pembayaran termin ${b + 1}`, daysAgo(150), daysAgo(150), daysAgo(3)]
       );
     }
@@ -272,7 +389,7 @@ async function main() {
            nama_agent, nama_bank, atas_nama, status, status_pencairan, tanggal_pencairan,
            current_tier, current_month_omzet, estimated_komisi, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [uid(), agen.userId, jid, nominalKomisi, persen * 100, harga,
+        [uid(), agen.id, jid, nominalKomisi, persen * 100, harga,
          agen.nama, pick(banks), agen.nama,
          cair === 'Dicairkan' ? 'paid' : 'pending', cair,
          cair === 'Dicairkan' ? daysAgo(60) : null,
@@ -318,7 +435,7 @@ async function main() {
        pick(['Prospek baru', 'Prospek baru', 'Akad', 'Batal']),
        pick(['Baru', 'Follow Up', 'Negosiasi', 'Closing']),
        daysAhead(30), pick(['Tertarik paket Ramadhan', 'Minta brosur', 'Nego harga', '']),
-       agen.userId, daysAgo(60), daysAgo(2)]
+       agen.id, daysAgo(60), daysAgo(2)]
     );
   }
   console.log('✓ Prospek/pipeline: 80');
@@ -330,7 +447,7 @@ async function main() {
       `INSERT INTO kunjungan_site
         (id, jamaah_id, agen_id, paket, lokasi, durasi, tgl_kunjungan, catatan, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [uid(), j.id, j.agen.userId, j.paket.nama, pick(['Kantor Pusat', 'Cabang Bandung', 'Cabang Surabaya', 'Rumah Jamaah']),
+      [uid(), j.id, j.agen.id, j.paket.nama, pick(['Kantor Pusat', 'Cabang Bandung', 'Cabang Surabaya', 'Rumah Jamaah']),
        pick([30, 45, 60, 90]), daysAgo(45), 'Presentasi paket & tanya jawab', daysAgo(45), daysAgo(2)]
     );
   }
@@ -343,7 +460,7 @@ async function main() {
       `INSERT INTO refund_requests
         (id, jamaah_id, agen_id, jumlah, alasan, status, tanggal_request, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [uid(), j.id, j.agen.userId, money(j.harga * pick([0.1, 0.25, 0.5])),
+      [uid(), j.id, j.agen.id, money(j.harga * pick([0.1, 0.25, 0.5])),
        pick(['Sakit', 'Kendala keluarga', 'Perubahan jadwal', 'Kendala dokumen']),
        pick(['pending', 'pending', 'approved', 'rejected']), daysAgo(40), daysAgo(40), daysAgo(2)]
     );
@@ -363,6 +480,29 @@ async function main() {
     );
   }
   console.log('✓ Pengeluaran: 60');
+
+  // --- GALLERY (8) ---
+  const GALLERY_ITEMS = [
+    { judul: 'Keagungan Kaabah di Malam Hari', kategori: 'Makkah', file_path: 'https://images.unsplash.com/photo-1565552645632-d725f8bfc19a?q=80&w=1200', deskripsi: 'Jamaah melakukan tawaf mengelilingi Kaabah dengan khusyuk.' },
+    { judul: 'Kubah Hijau Masjid Nabawi', kategori: 'Madinah', file_path: 'https://images.unsplash.com/photo-1591604021695-0c69b7c05981?q=80&w=1200', deskripsi: 'Masjid Nabawi, tempat peristirahatan terakhir Rasulullah SAW.' },
+    { judul: 'Prosesi Wukuf di Arafah', kategori: 'Haji', file_path: 'https://images.unsplash.com/photo-1542856391-010fb87dcfed?q=80&w=1200', deskripsi: 'Momen puncak ibadah Haji wukuf di padang Arafah.' },
+    { judul: 'Jamaah Umrah PT BOM di Makkah', kategori: 'Umrah', file_path: 'https://images.unsplash.com/photo-1564507592333-c60657eea523?q=80&w=1200', deskripsi: 'Kekompakan rombongan jamaah umrah PT Bahana Optimal Mandiri.' },
+    { judul: 'Ziarah Jabal Rahmah', kategori: 'Makkah', file_path: 'https://images.unsplash.com/photo-1604999333679-b86d54738315?q=80&w=1200', deskripsi: 'Bukit kasih sayang tempat bertemunya Adam dan Hawa.' },
+    { judul: 'Payung Elektrik Masjid Nabawi', kategori: 'Madinah', file_path: 'https://images.unsplash.com/photo-1597843786271-2b629b35431b?q=80&w=1200', deskripsi: 'Kemegahan arsitektur payung raksasa di pelataran Masjid Nabawi.' },
+    { judul: 'Bimbingan Manasik Haji', kategori: 'Haji', file_path: 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?q=80&w=1200', deskripsi: 'Pembekalan tata cara ibadah secara detail sebelum keberangkatan.' },
+    { judul: 'Rombongan Umrah di Madinah', kategori: 'Umrah', file_path: 'https://images.unsplash.com/photo-1590076215667-873d96c89ab4?q=80&w=1200', deskripsi: 'Kebersamaan jamaah saat melakukan ziarah di kota Madinah.' }
+  ];
+
+  for (let i = 0; i < GALLERY_ITEMS.length; i++) {
+    const g = GALLERY_ITEMS[i];
+    await run(
+      `INSERT INTO nwh_gallery 
+        (id, judul, deskripsi, file_path, file_type, kategori, urutan, active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'image', ?, ?, 1, ?, ?)`,
+      [uid(), g.judul, g.deskripsi, g.file_path, g.kategori, i, daysAgo(40), daysAgo(2)]
+    );
+  }
+  console.log('✓ Gallery: 8');
 
   await run('COMMIT');
 

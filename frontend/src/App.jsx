@@ -14,6 +14,7 @@ import BahanaAssistant from '@/components/BahanaAssistant.jsx';
 import HomePage from '@/pages/HomePage.jsx';
 import PaketPage from '@/pages/PaketPage.jsx';
 import PaketKatalogPage from '@/pages/PaketKatalogPage.jsx';
+import GalleryPage from '@/pages/GalleryPage.jsx';
 import TentangKamiPage from '@/pages/TentangKamiPage.jsx';
 import HubungiKamiPage from '@/pages/HubungiKamiPage.jsx';
 import FAQPage from '@/pages/FAQPage.jsx';
@@ -81,6 +82,7 @@ const AppContent = () => {
         <Route path="/" element={<HomePage />} />
         <Route path="/paket" element={<PaketPage />} />
         <Route path="/paket-katalog" element={<PaketKatalogPage />} />
+        <Route path="/gallery" element={<GalleryPage />} />
         <Route path="/tentang-kami" element={<TentangKamiPage />} />
         <Route path="/hubungi-kami" element={<HubungiKamiPage />} />
         <Route path="/faq" element={<FAQPage />} />

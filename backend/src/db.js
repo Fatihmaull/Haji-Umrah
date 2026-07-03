@@ -33,6 +33,33 @@ const db = new sqlite3.Database(dbPath, (err) => {
   }
 });
 
+function ensureNewColumnsExist(cb) {
+  const columns = [
+    { table: 'nwh_paket', column: 'brand', type: "TEXT DEFAULT 'NWH'" },
+    { table: 'nwh_paket', column: 'nama_paket', type: 'TEXT' },
+    { table: 'nwh_paket', column: 'harga', type: 'REAL' },
+    { table: 'nwh_paket', column: 'durasi_hari', type: 'INTEGER' },
+    { table: 'nwh_paket', column: 'fasilitas', type: 'TEXT' },
+    { table: 'nwh_paket', column: 'foto', type: 'TEXT' },
+    { table: 'nwh_agents', column: 'temp_password', type: 'TEXT' }
+  ];
+  
+  let completed = 0;
+  if (columns.length === 0) return cb ? cb() : null;
+  
+  columns.forEach(col => {
+    db.run(`ALTER TABLE ${col.table} ADD COLUMN ${col.column} ${col.type}`, (err) => {
+      completed++;
+      if (err && !/duplicate column|already exists/i.test(err.message)) {
+        console.warn(`Warning adding column ${col.column} to ${col.table}:`, err.message);
+      }
+      if (completed === columns.length && cb) {
+        cb();
+      }
+    });
+  });
+}
+
 function initializeSchema() {
   try {
     const schemaSql = fs.readFileSync(schemaPath, 'utf8');
@@ -41,7 +68,9 @@ function initializeSchema() {
         console.error('Gagal menginisialisasi skema database:', err.message);
       } else {
         console.log('Skema database berhasil diinisialisasi.');
-        ensureDefaultUsersExist();
+        ensureNewColumnsExist(() => {
+          ensureDefaultUsersExist();
+        });
       }
     });
   } catch (err) {
@@ -59,11 +88,15 @@ function ensureMissingTablesExist() {
       } else {
         console.log('Skema database di-ensure (missing tables created).');
       }
-      ensureDefaultUsersExist();
+      ensureNewColumnsExist(() => {
+        ensureDefaultUsersExist();
+      });
     });
   } catch (err) {
     console.error('Gagal ensure schema:', err.message);
-    ensureDefaultUsersExist();
+    ensureNewColumnsExist(() => {
+      ensureDefaultUsersExist();
+    });
   }
 }
 
@@ -178,7 +211,7 @@ function ensureDefaultUsersExist() {
 function checkAndSeedJamaah(janeAgentId) {
   db.get('SELECT COUNT(*) as count FROM nwh_jamaah', (err, row) => {
     if (err) return;
-    if (!row || row.count < 140) {
+    if (!row || row.count < 10) {
       console.log('Populating database using seed-demo.js...');
       const { exec } = require('child_process');
       const path = require('path');

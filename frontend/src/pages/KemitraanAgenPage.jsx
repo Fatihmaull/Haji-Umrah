@@ -34,7 +34,7 @@ const KemitraanAgenPage = () => {
         status: 'Inactive'
       }, { $autoCancel: false });
       
-      toast.success('Pendaftaran berhasil! Tim kami akan segera meninjau dan mengirimkan akses via email.');
+      toast.success('Pendaftaran berhasil! Setelah disetujui admin, username dan password Anda akan dikirimkan via WhatsApp/Email.');
       setFormData({
         nama: '', email: '', phone: '', ktp: '', alamat: '', kota: '', rekening: '', nama_bank: '', atas_nama: '', pengalaman: ''
       });

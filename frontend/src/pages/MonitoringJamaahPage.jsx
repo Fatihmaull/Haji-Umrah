@@ -115,7 +115,7 @@ const MonitoringJamaahPage = () => {
     const matchesSearch = item.nama.toLowerCase().includes(search.toLowerCase());
     const matchesFilter = filterScore === 'all' 
       ? true 
-      : filterScore === 'kritis' 
+      : filterScore === 'perlu_perhatian' 
         ? item.health_score < 50 
         : filterScore === 'warning' 
           ? (item.health_score >= 50 && item.health_score < 80)
@@ -142,7 +142,7 @@ const MonitoringJamaahPage = () => {
           <h3 className="font-bold text-sm uppercase text-[hsl(var(--muted-foreground))] mb-4 tracking-wider">Rata-Rata Health Score</h3>
           <HealthGauge score={avgScore} size={160} />
           <p className="text-sm font-medium mt-4 text-center">
-            {avgScore >= 80 ? 'Mayoritas jamaah siap berangkat.' : avgScore >= 50 ? 'Banyak jamaah perlu di-follow up.' : 'Kondisi kritis, segera tindakan.'}
+            {avgScore >= 80 ? 'Mayoritas jamaah siap berangkat.' : avgScore >= 50 ? 'Banyak jamaah perlu di-follow up.' : 'Kondisi darurat, perlu perhatian lebih.'}
           </p>
         </div>
 
@@ -152,7 +152,7 @@ const MonitoringJamaahPage = () => {
               <AlertTriangle className="w-6 h-6" />
             </div>
             <h3 className="text-4xl font-bold text-rose-700 mb-1">{criticalCount}</h3>
-            <p className="font-bold text-rose-900">Jamaah Kritis (Score &lt; 50)</p>
+            <p className="font-bold text-rose-900">Perlu Perhatian Lebih (Score &lt; 50)</p>
             <p className="text-sm text-rose-700 mt-2">Segera hubungi untuk konfirmasi kelanjutan.</p>
           </div>
           <div className="bg-amber-50 p-6 rounded-3xl border border-amber-200 flex flex-col justify-center">
@@ -169,8 +169,8 @@ const MonitoringJamaahPage = () => {
             <p className="text-sm text-white/80 mb-4 relative z-10 leading-relaxed">
               Pastikan kelengkapan paspor dan pelunasan H-30 sebelum keberangkatan untuk menghindari kendala visa.
             </p>
-            <button className="bom-btn-primary py-2 text-sm relative z-10 w-max" onClick={() => setFilterScore('kritis')}>
-              Filter Jamaah Kritis
+            <button className="bom-btn-primary py-2 text-sm relative z-10 w-max" onClick={() => setFilterScore('perlu_perhatian')}>
+              Filter Perlu Perhatian
             </button>
           </div>
         </div>
@@ -201,7 +201,7 @@ const MonitoringJamaahPage = () => {
               <option value="all">Semua Score</option>
               <option value="aman">Aman (&ge; 80)</option>
               <option value="warning">Warning (50-79)</option>
-              <option value="kritis">Kritis (&lt; 50)</option>
+              <option value="perlu_perhatian">Perlu Perhatian (&lt; 50)</option>
             </select>
           </div>
         </div>

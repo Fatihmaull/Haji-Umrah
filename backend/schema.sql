@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS nwh_agents (
     fee_percentage REAL DEFAULT 0.05,
     profile_completion INTEGER DEFAULT 0,
     status TEXT DEFAULT 'Pending',
+    temp_password TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -51,6 +52,12 @@ CREATE TABLE IF NOT EXISTS nwh_paket (
     deskripsi TEXT,
     harga_base REAL,
     kategori TEXT,
+    brand TEXT DEFAULT 'NWH',
+    nama_paket TEXT,
+    harga REAL,
+    durasi_hari INTEGER,
+    fasilitas TEXT,
+    foto TEXT,
     status TEXT DEFAULT 'active',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -533,6 +540,45 @@ CREATE TABLE IF NOT EXISTS nwh_whatsapp_config (
     api_key TEXT,
     webhook_url TEXT,
     enabled INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Email Notification Config
+CREATE TABLE IF NOT EXISTS nwh_email_config (
+    id TEXT PRIMARY KEY,
+    email_address TEXT NOT NULL,
+    label TEXT,
+    notifications TEXT, -- JSON array: ["pendaftaran_jamaah","pencairan_komisi",...]
+    active INTEGER DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Bulk Pencairan History
+CREATE TABLE IF NOT EXISTS nwh_bulk_pencairan (
+    id TEXT PRIMARY KEY,
+    tanggal_pencairan DATETIME,
+    total_agen INTEGER,
+    total_nominal REAL,
+    catatan TEXT,
+    dilakukan_oleh TEXT,
+    status TEXT DEFAULT 'completed',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(dilakukan_oleh) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- Tabel Gallery
+CREATE TABLE IF NOT EXISTS nwh_gallery (
+    id TEXT PRIMARY KEY,
+    judul TEXT,
+    deskripsi TEXT,
+    file_path TEXT,
+    file_type TEXT DEFAULT 'image', -- image | video
+    kategori TEXT, -- umrah | haji | madinah | makkah | gallery
+    urutan INTEGER DEFAULT 0,
+    active INTEGER DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

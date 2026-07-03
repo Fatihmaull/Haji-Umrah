@@ -5,6 +5,7 @@ const db = require('../db');
 const { encrypt, decrypt } = require('../utils/crypto');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
 const { logAudit } = require('../utils/audit');
+const { sendNotification } = require('../utils/emailService');
 
 /**
  * @route POST /api/jamaah/register
@@ -41,6 +42,21 @@ router.post('/register', (req, res) => {
           'JAMAAH_REGISTER', 
           `Pendaftaran jamaah baru: ${full_name} (${phone_number}) ${referralDetails}`, 
           ip
+        );
+
+        // Kirim Notifikasi Email
+        sendNotification(
+          'pendaftaran_jamaah',
+          'Pendaftaran Jamaah Baru',
+          `<h3>Pendaftaran Jamaah Baru Berhasil</h3>
+           <p>Telah terdaftar jamaah baru di sistem:</p>
+           <ul>
+             <li><strong>Nama Lengkap:</strong> ${full_name}</li>
+             <li><strong>Nomor Telepon:</strong> ${phone_number}</li>
+             <li><strong>Email:</strong> ${email || '-'}</li>
+             <li><strong>Referral Agen:</strong> ${agentId ? 'Referral Code: ' + referral_code : 'Pendaftaran Langsung'}</li>
+             <li><strong>Waktu Pendaftaran:</strong> ${new Date().toLocaleString('id-ID')}</li>
+           </ul>`
         );
 
         return res.status(201).json({
