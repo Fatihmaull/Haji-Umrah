@@ -33,7 +33,8 @@ app.use(cors({
       origin.endsWith('.vercel.app') ||
       origin.includes('vercel.app') ||
       origin.endsWith('.railway.app') ||
-      origin.includes('railway.app');
+      origin.includes('railway.app') ||
+      origin.includes('bahanapartnership.com');
 
     if (isAllowed) {
       callback(null, true);
