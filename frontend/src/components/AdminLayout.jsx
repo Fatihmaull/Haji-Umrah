@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 import { 
-  LayoutDashboard, Users, UserCog, Target, FileSpreadsheet, Activity, FileCheck, Settings, LogOut, Menu, X, ChevronDown, Bell, Package, Stethoscope, RotateCcw
+  LayoutDashboard, Users, UserCog, Target, FileSpreadsheet, Activity, FileCheck, Settings, LogOut, Menu, X, ChevronDown, Bell, Package, Stethoscope, RotateCcw, Coins
 } from 'lucide-react';
 
 const AdminLayout = ({ children }) => {
@@ -17,6 +17,7 @@ const AdminLayout = ({ children }) => {
     { name: 'Manajemen Jamaah', path: '/admin/jamaah', icon: Users },
     { name: 'Manajemen Prospek', path: '/admin/prospek', icon: Target },
     { name: 'Laporan Komisi', path: '/admin/komisi-laporan', icon: FileSpreadsheet },
+    { name: 'Keuangan Perusahaan', path: '/admin/keuangan', icon: Coins },
     { name: 'Review Kesehatan', path: '/admin/review?tab=kesehatan', icon: Activity },
     { name: 'Review Dokumen', path: '/admin/review?tab=dokumen', icon: FileCheck },
     { name: 'Refund & Pembatalan', path: '/admin/refund', icon: RotateCcw },

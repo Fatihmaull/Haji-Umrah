@@ -44,6 +44,7 @@ import AdminRefundManagementPage from '@/pages/AdminRefundManagementPage.jsx';
 import LogistikManifesPage from '@/pages/LogistikManifesPage.jsx';
 import ManifesMedisPage from '@/pages/ManifesMedisPage.jsx';
 import ManajemenPaketPage from '@/pages/ManajemenPaketPage.jsx';
+import AdminKeuanganPage from '@/pages/AdminKeuanganPage.jsx';
 
 
 // New Admin Monitoring Pages
@@ -101,6 +102,7 @@ const AppContent = () => {
         <Route path="/admin/jamaah" element={<ProtectedAdminRoute><AdminJamaahPage /></ProtectedAdminRoute>} />
         <Route path="/admin/prospek" element={<ProtectedAdminRoute><AdminProspekPage /></ProtectedAdminRoute>} />
         <Route path="/admin/komisi-laporan" element={<ProtectedAdminRoute><AdminKomisiLaporanPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/keuangan" element={<ProtectedAdminRoute><AdminKeuanganPage /></ProtectedAdminRoute>} />
         <Route path="/admin/review" element={<ProtectedAdminRoute><AdminReviewPage /></ProtectedAdminRoute>} />
         <Route path="/admin/settings" element={<ProtectedAdminRoute><AdminSettingsPage /></ProtectedAdminRoute>} />
         <Route path="/admin/refund" element={<ProtectedAdminRoute><AdminRefundManagementPage /></ProtectedAdminRoute>} />
