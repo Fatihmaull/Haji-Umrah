@@ -478,6 +478,9 @@ router.post('/:col/records', uploadMiddleware, (req, res) => {
         if (data.agent_id !== undefined && cols.includes('agen_id')) {
           data.agen_id = data.agent_id;
         }
+        if (col === 'nwh_agents' && data.phone !== undefined && cols.includes('telepon')) {
+          data.telepon = data.phone;
+        }
 
         // Hanya ambil field yang benar-benar ada kolomnya (buang field asing spt expand)
         const fields = Object.keys(data).filter(k => k !== 'id' && cols.includes(k));
@@ -570,9 +573,9 @@ function afterAgentApproved(agentId, cb) {
         const passwordHash = bcrypt.hashSync(randomPassword, 10);
 
         db.run(
-          `INSERT INTO users (id, email, password_hash, full_name, role, created_at, updated_at) 
-           VALUES (?, ?, ?, ?, 'agent', ?, ?)`,
-          [newUserId, agent.email, passwordHash, agent.nama, now, now],
+          `INSERT INTO users (id, email, password_hash, full_name, role) 
+           VALUES (?, ?, ?, ?, 'agent')`,
+          [newUserId, agent.email, passwordHash, agent.nama],
           (insErr) => {
             if (!insErr) {
               // Update agent record's user_id and store temp_password
@@ -630,6 +633,9 @@ router.patch('/:col/records/:id', authenticateToken, uploadMiddleware, (req, res
       }
       if (updates.agent_id !== undefined && cols.includes('agen_id')) {
         updates.agen_id = updates.agent_id;
+      }
+      if (col === 'nwh_agents' && updates.phone !== undefined && cols.includes('telepon')) {
+        updates.telepon = updates.phone;
       }
 
       const fields = Object.keys(updates).filter(k => k !== 'id' && cols.includes(k));
