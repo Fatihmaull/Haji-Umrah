@@ -5,6 +5,8 @@ import { Search, HeartPulse, FileText, CreditCard, AlertTriangle, ShieldCheck, P
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { toast } from 'sonner';
 import pb from '@/lib/pocketbaseClient.js';
+import { useAuth } from '@/contexts/AuthContext.jsx';
+import useAgentId from '@/hooks/useAgentId.js';
 
 // Fallback bila data kosong
 const MOCK_MONITORING = [
@@ -96,21 +98,30 @@ const mapJamaah = (j) => {
 };
 
 const MonitoringJamaahPage = () => {
+  const { currentUser } = useAuth();
+  const { agentId, loading: agentLoading } = useAgentId();
   const [data, setData] = useState([]);
   const [search, setSearch] = useState('');
   const [filterScore, setFilterScore] = useState('all');
 
   useEffect(() => {
+    if (agentLoading) return;
     (async () => {
       try {
-        const records = await pb.collection('nwh_jamaah').getFullList({ sort: '-created', $autoCancel: false });
-        setData(records.length ? records.map(mapJamaah) : MOCK_MONITORING);
+        const isAdmin = ['admin', 'super_admin', 'operasional', 'finance'].includes(currentUser?.role);
+        const filter = isAdmin ? '' : (agentId ? `agen_id = "${agentId}"` : 'id = "none"');
+        const records = await pb.collection('nwh_jamaah').getFullList({ 
+          sort: '-created', 
+          filter,
+          $autoCancel: false 
+        });
+        setData(records.length ? records.map(mapJamaah) : []);
       } catch (e) {
         console.error(e);
-        setData(MOCK_MONITORING);
+        setData([]);
       }
     })();
-  }, []);
+  }, [agentId, agentLoading, currentUser]);
 
   const filteredData = data.filter(item => {
     const matchesSearch = item.nama.toLowerCase().includes(search.toLowerCase());

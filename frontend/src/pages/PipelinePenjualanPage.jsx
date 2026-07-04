@@ -6,6 +6,8 @@ import { AreaChart, Area, XAxis, Tooltip, CartesianGrid, ResponsiveContainer } f
 import { Search, MapPin, Phone, Mail, X, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext.jsx';
+import pb from '@/lib/pocketbaseClient.js';
+import useAgentId from '@/hooks/useAgentId.js';
 
 // Semantic Stage Configuration
 const STAGES = [
@@ -15,40 +17,61 @@ const STAGES = [
   { id: 'dp', title: 'DP', color: 'bg-[hsl(var(--pipeline-dp))]', text: 'text-[hsl(var(--pipeline-dp))]', border: 'border-[hsl(var(--pipeline-dp))]' },
   { id: 'lunas', title: 'Lunas', color: 'bg-[hsl(var(--pipeline-lunas))]', text: 'text-[hsl(var(--pipeline-lunas))]', border: 'border-[hsl(var(--pipeline-lunas))]' }
 ];
-
-// Mock Data
-const MOCK_DATA = [
-  { id: '1', nama: 'Budi Santoso', paket: 'Umrah Reguler 9 Hari', tanggal: '2026-06-15', stage: 'prospek', telepon: '081234567890', email: 'budi@example.com', lokasi: 'Jakarta Selatan' },
-  { id: '2', nama: 'Siti Aminah', paket: 'Umrah Plus Turki', tanggal: '2026-06-14', stage: 'prospek', telepon: '081234567891', email: 'siti@example.com', lokasi: 'Bandung' },
-  { id: '3', nama: 'Andi Wijaya', paket: 'Umrah VIP 12 Hari', tanggal: '2026-06-12', stage: 'negosiasi', telepon: '081234567892', email: 'andi@example.com', lokasi: 'Surabaya' },
-  { id: '4', nama: 'Dewi Lestari', paket: 'Umrah Reguler 9 Hari', tanggal: '2026-06-10', stage: 'negosiasi', telepon: '081234567893', email: 'dewi@example.com', lokasi: 'Semarang' },
-  { id: '5', nama: 'Rudi Hermawan', paket: 'Umrah Plus Dubai', tanggal: '2026-06-09', stage: 'akad', telepon: '081234567894', email: 'rudi@example.com', lokasi: 'Medan' },
-  { id: '6', nama: 'Sri Rahayu', paket: 'Umrah Reguler 9 Hari', tanggal: '2026-06-08', stage: 'akad', telepon: '081234567895', email: 'sri@example.com', lokasi: 'Makassar' },
-  { id: '7', nama: 'Hendro Siswanto', paket: 'Umrah VIP 12 Hari', tanggal: '2026-06-05', stage: 'dp', telepon: '081234567896', email: 'hendro@example.com', lokasi: 'Palembang' },
-  { id: '8', nama: 'Yuni Astuti', paket: 'Umrah Plus Turki', tanggal: '2026-06-04', stage: 'dp', telepon: '081234567897', email: 'yuni@example.com', lokasi: 'Denpasar' },
-  { id: '9', nama: 'Bambang Supriyanto', paket: 'Umrah Reguler 9 Hari', tanggal: '2026-06-02', stage: 'lunas', telepon: '081234567898', email: 'bambang@example.com', lokasi: 'Balikpapan' },
-  { id: '10', nama: 'Nina Marlina', paket: 'Umrah VIP 12 Hari', tanggal: '2026-06-01', stage: 'lunas', telepon: '081234567899', email: 'nina@example.com', lokasi: 'Malang' },
-  { id: '11', nama: 'Iwan Setiawan', paket: 'Umrah Reguler 9 Hari', tanggal: '2026-06-18', stage: 'prospek', telepon: '081234567800', email: 'iwan@example.com', lokasi: 'Yogyakarta' },
-  { id: '12', nama: 'Lina Marlina', paket: 'Umrah Plus Dubai', tanggal: '2026-06-17', stage: 'prospek', telepon: '081234567801', email: 'lina@example.com', lokasi: 'Solo' },
-  { id: '13', nama: 'Joko Widodo', paket: 'Umrah VIP 12 Hari', tanggal: '2026-06-16', stage: 'negosiasi', telepon: '081234567802', email: 'joko@example.com', lokasi: 'Bogor' },
-  { id: '14', nama: 'Rina Nose', paket: 'Umrah Reguler 9 Hari', tanggal: '2026-06-11', stage: 'akad', telepon: '081234567803', email: 'rina@example.com', lokasi: 'Depok' },
-  { id: '15', nama: 'Ahmad Dhani', paket: 'Umrah Plus Turki', tanggal: '2026-06-07', stage: 'dp', telepon: '081234567804', email: 'ahmad@example.com', lokasi: 'Tangerang' },
-  { id: '16', nama: 'Sule', paket: 'Umrah Reguler 9 Hari', tanggal: '2026-06-06', stage: 'dp', telepon: '081234567805', email: 'sule@example.com', lokasi: 'Bekasi' },
-  { id: '17', nama: 'Andre Taulany', paket: 'Umrah VIP 12 Hari', tanggal: '2026-06-03', stage: 'lunas', telepon: '081234567806', email: 'andre@example.com', lokasi: 'Cirebon' },
-  { id: '18', nama: 'Raffi Ahmad', paket: 'Umrah Plus Dubai', tanggal: '2026-05-30', stage: 'lunas', telepon: '081234567807', email: 'raffi@example.com', lokasi: 'Pekanbaru' },
-  { id: '19', nama: 'Ariel Noah', paket: 'Umrah Reguler 9 Hari', tanggal: '2026-05-28', stage: 'lunas', telepon: '081234567808', email: 'ariel@example.com', lokasi: 'Banjarmasin' },
-  { id: '20', nama: 'Bunga Citra', paket: 'Umrah Plus Turki', tanggal: '2026-05-25', stage: 'lunas', telepon: '081234567809', email: 'bunga@example.com', lokasi: 'Padang' }
-];
-
 const PipelinePenjualanPage = () => {
   const { currentUser } = useAuth();
+  const { agentId, loading: agentLoading } = useAgentId();
   const navigate = useNavigate();
-  const [items, setItems] = useState(MOCK_DATA);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('all');
   const [draggedId, setDraggedId] = useState(null);
   const [dragOverStage, setDragOverStage] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
+
+  const fetchPipelineData = async () => {
+    if (agentLoading) return;
+    setLoading(true);
+    try {
+      const isAdmin = ['admin', 'super_admin', 'operasional', 'finance'].includes(currentUser?.role);
+      const filter = isAdmin ? '' : (agentId ? `agen_id = "${agentId}"` : 'id = "none"');
+      
+      const records = await pb.collection('prospek_akad').getFullList({
+        filter,
+        sort: '-created',
+        $autoCancel: false
+      });
+
+      const mapped = records.map(r => {
+        let cleanStage = (r.status || 'prospek').toLowerCase();
+        if (cleanStage === 'prospek baru' || cleanStage === 'baru') cleanStage = 'prospek';
+        if (!STAGES.find(s => s.id === cleanStage)) {
+          cleanStage = 'prospek';
+        }
+        return {
+          id: r.id,
+          nama: r.nama,
+          paket: r.paket || 'Umrah Reguler',
+          tanggal: r.created ? new Date(r.created).toLocaleDateString('id-ID') : '-',
+          stage: cleanStage,
+          telepon: r.telepon || '-',
+          email: r.email || '-',
+          lokasi: r.catatan || 'Persiapan'
+        };
+      });
+
+      setItems(mapped);
+    } catch (err) {
+      console.error(err);
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPipelineData();
+  }, [agentId, agentLoading, currentUser]);
 
   const filteredItems = items.filter(item => {
     const matchesSearch = item.nama.toLowerCase().includes(searchQuery.toLowerCase());
@@ -88,7 +111,7 @@ const PipelinePenjualanPage = () => {
     setDragOverStage(null);
   };
 
-  const handleDrop = (e, stageId) => {
+  const handleDrop = async (e, stageId) => {
     e.preventDefault();
     setDragOverStage(null);
     
@@ -96,9 +119,18 @@ const PipelinePenjualanPage = () => {
 
     const item = items.find(i => i.id === draggedId);
     if (item && item.stage !== stageId) {
-      setItems(prev => prev.map(i => i.id === draggedId ? { ...i, stage: stageId } : i));
-      const stageName = STAGES.find(s => s.id === stageId)?.title;
-      toast.success(`${item.nama} dipindahkan ke ${stageName}`);
+      try {
+        await pb.collection('prospek_akad').update(draggedId, {
+          status: stageId
+        }, { $autoCancel: false });
+        
+        const stageName = STAGES.find(s => s.id === stageId)?.title;
+        toast.success(`${item.nama} dipindahkan ke ${stageName}`);
+        fetchPipelineData();
+      } catch (err) {
+        console.error(err);
+        toast.error('Gagal memperbarui tahapan prospek');
+      }
     }
   };
 

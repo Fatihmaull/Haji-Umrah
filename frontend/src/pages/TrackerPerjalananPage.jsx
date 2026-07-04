@@ -1,8 +1,11 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
 import Layout from '@/components/Layout.jsx';
 import { Search, MapPin, Camera, Image as ImageIcon, X, CheckCircle2, Plane, Hotel, Home, Clock } from 'lucide-react';
 import { toast } from 'sonner';
+import pb from '@/lib/pocketbaseClient.js';
+import { useAuth } from '@/contexts/AuthContext.jsx';
+import useAgentId from '@/hooks/useAgentId.js';
 
 // Mock Data
 const MOCK_JOURNEY = [
@@ -41,11 +44,80 @@ const StatusBadge = ({ status }) => {
 };
 
 const TrackerPerjalananPage = () => {
-  const [data, setData] = useState(MOCK_JOURNEY);
+  const { currentUser } = useAuth();
+  const { agentId, loading: agentLoading } = useAgentId();
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [selectedItem, setSelectedItem] = useState(null);
   const fileInputRef = useRef(null);
+
+  const fetchTrackerData = async () => {
+    if (agentLoading) return;
+    setLoading(true);
+    try {
+      const isAdmin = ['admin', 'super_admin', 'operasional', 'finance'].includes(currentUser?.role);
+      const filter = isAdmin ? '' : (agentId ? `agen_id = "${agentId}"` : 'id = "none"');
+      
+      const jamaahs = await pb.collection('nwh_jamaah').getFullList({
+        filter,
+        sort: '-created',
+        $autoCancel: false
+      });
+
+      let perjalanans = [];
+      try {
+        perjalanans = await pb.collection('perjalanan').getFullList({
+          $autoCancel: false
+        });
+      } catch (err) {
+        console.warn('Tabel perjalanan belum terbuat atau tidak dapat diakses.');
+      }
+
+      const mapped = jamaahs.map(j => {
+        const p = perjalanans.find(item => item.jamaah_id === j.id) || {};
+        let parsedPhotos = [];
+        try {
+          if (p.photos) {
+            parsedPhotos = typeof p.photos === 'string' ? JSON.parse(p.photos) : p.photos;
+          }
+        } catch (e) {
+          console.error(e);
+        }
+
+        return {
+          id: j.id,
+          perjalanan_id: p.id || null,
+          nama: j.nama,
+          paket: j.paket || 'Umrah Reguler',
+          status: p.status || 'Belum berangkat',
+          lokasi: p.lokasi || 'Persiapan',
+          tgl_berangkat: p.tanggal_berangkat || j.created || '2026-06-25',
+          tgl_kembali: p.tanggal_pulang || j.created || '2026-07-04',
+          timeline: [
+            { stage: 'Berangkat', date: p.tanggal_berangkat ? new Date(p.tanggal_berangkat).toLocaleDateString('id-ID') : '-', done: !!p.tanggal_berangkat },
+            { stage: 'Tiba', date: p.status && p.status !== 'Belum berangkat' && p.status !== 'Dalam perjalanan' ? 'Selesai' : '-', done: p.status && p.status !== 'Belum berangkat' && p.status !== 'Dalam perjalanan' },
+            { stage: 'Mulai ibadah', date: p.status === 'Dalam ibadah' || p.status === 'Kembali' || p.status === 'Selesai' ? 'Selesai' : '-', done: p.status === 'Dalam ibadah' || p.status === 'Kembali' || p.status === 'Selesai' },
+            { stage: 'Selesai ibadah', date: p.status === 'Kembali' || p.status === 'Selesai' ? 'Selesai' : '-', done: p.status === 'Kembali' || p.status === 'Selesai' },
+            { stage: 'Kembali', date: p.status === 'Selesai' ? 'Selesai' : '-', done: p.status === 'Selesai' }
+          ],
+          photos: parsedPhotos
+        };
+      });
+
+      setData(mapped);
+    } catch (err) {
+      console.error(err);
+      setData([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchTrackerData();
+  }, [agentId, agentLoading, currentUser]);
 
   const filteredData = data.filter(item => {
     const matchesSearch = item.nama.toLowerCase().includes(search.toLowerCase());
@@ -53,35 +125,77 @@ const TrackerPerjalananPage = () => {
     return matchesSearch && matchesStatus;
   });
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
     toast.loading('Mengunggah foto...', { id: 'upload' });
-    setTimeout(() => {
-      const newPhotoUrl = URL.createObjectURL(file);
-      setData(prev => prev.map(item => {
-        if (item.id === selectedItem.id) {
-          const updated = { ...item, photos: [...item.photos, newPhotoUrl] };
-          setSelectedItem(updated);
-          return updated;
-        }
-        return item;
-      }));
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const uploadRes = await fetch('/api/collections/nwh_paket/upload', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${pb.authStore.token}` },
+        body: formData
+      });
+      if (!uploadRes.ok) throw new Error('Upload failed');
+      const uploadData = await uploadRes.json();
+      const filePath = uploadData.filePath;
+
+      const updatedPhotos = [...(selectedItem.photos || []), filePath];
+
+      if (selectedItem.perjalanan_id) {
+        await pb.collection('perjalanan').update(selectedItem.perjalanan_id, {
+          photos: JSON.stringify(updatedPhotos)
+        }, { $autoCancel: false });
+      } else {
+        await pb.collection('perjalanan').create({
+          jamaah_id: selectedItem.id,
+          photos: JSON.stringify(updatedPhotos),
+          status: selectedItem.status,
+          lokasi: selectedItem.lokasi
+        }, { $autoCancel: false });
+      }
       toast.success('Foto berhasil diunggah', { id: 'upload' });
-    }, 1500);
+      fetchTrackerData();
+    } catch (err) {
+      console.error(err);
+      toast.error('Gagal mengunggah foto', { id: 'upload' });
+    }
   };
 
-  const handleUpdateStatus = (newStatus) => {
-    setData(prev => prev.map(item => {
-      if (item.id === selectedItem.id) {
-        const updated = { ...item, status: newStatus };
-        setSelectedItem(updated);
-        return updated;
+  const handleUpdateStatus = async (newStatus) => {
+    try {
+      const getLokasi = (status) => {
+        switch (status) {
+          case 'Belum berangkat': return 'Persiapan';
+          case 'Dalam perjalanan': return 'Penerbangan';
+          case 'Sudah tiba': return 'Jeddah';
+          case 'Dalam ibadah': return 'Makkah';
+          case 'Kembali': return 'Bandara';
+          case 'Selesai': return 'Tiba di Indonesia';
+          default: return 'Persiapan';
+        }
+      };
+
+      if (selectedItem.perjalanan_id) {
+        await pb.collection('perjalanan').update(selectedItem.perjalanan_id, {
+          status: newStatus,
+          lokasi: getLokasi(newStatus)
+        }, { $autoCancel: false });
+      } else {
+        await pb.collection('perjalanan').create({
+          jamaah_id: selectedItem.id,
+          status: newStatus,
+          lokasi: getLokasi(newStatus)
+        }, { $autoCancel: false });
       }
-      return item;
-    }));
-    toast.success(`Status diperbarui menjadi ${newStatus}`);
+      toast.success(`Status diperbarui menjadi ${newStatus}`);
+      fetchTrackerData();
+    } catch (err) {
+      console.error(err);
+      toast.error('Gagal memperbarui status');
+    }
   };
 
   return (
