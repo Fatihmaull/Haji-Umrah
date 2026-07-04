@@ -4,12 +4,15 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Shield, Star, Users, CheckCircle2 } from 'lucide-react';
 import PublicLayout from '@/components/PublicLayout.jsx';
 import { motion } from 'framer-motion';
+import { useSettings } from '@/hooks/useSettings.js';
 
 const HomePage = () => {
+  const { settings } = useSettings();
+
   return (
     <PublicLayout>
       <Helmet>
-        <title>PT Bahana Optimal Mandiri - Penyelenggara Resmi Umrah & Haji</title>
+        <title>{settings.nama_perusahaan} - Penyelenggara Resmi Umrah & Haji</title>
       </Helmet>
 
       {/* Hero Section */}
@@ -42,7 +45,7 @@ const HomePage = () => {
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 }}
             className="text-4xl md:text-6xl lg:text-7xl font-bold font-poppins mb-6 leading-tight max-w-5xl mx-auto text-white"
           >
-            PT Bahana Optimal Mandiri <br/>
+            {settings.nama_perusahaan} <br/>
             <span className="text-[hsl(var(--primary))]">Penyelenggara Resmi Umrah & Haji</span>
           </motion.h1>
           
@@ -74,7 +77,7 @@ const HomePage = () => {
           </div>
           <div className="relative aspect-video w-full max-w-4xl mx-auto rounded-3xl overflow-hidden shadow-2xl bg-gray-100 border border-gray-100">
             <iframe 
-              src="https://www.youtube.com/embed/gE24j7Q9Zqg" 
+              src="https://www.youtube.com/embed/Mw004-RePqs" 
               title="Dokumentasi Perjalanan Suci Haji & Umrah" 
               frameBorder="0" 
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 

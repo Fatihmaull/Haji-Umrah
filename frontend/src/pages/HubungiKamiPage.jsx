@@ -4,8 +4,10 @@ import { MapPin, Phone, Mail, Clock, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import PublicLayout from '@/components/PublicLayout.jsx';
 import pb from '@/lib/pocketbaseClient.js';
+import { useSettings } from '@/hooks/useSettings.js';
 
 const HubungiKamiPage = () => {
+  const { settings } = useSettings();
   const [formData, setFormData] = useState({
     nama: '',
     email: '',
@@ -63,9 +65,7 @@ const HubungiKamiPage = () => {
                   <div>
                     <h4 className="text-xl font-bold text-[hsl(var(--secondary))] mb-2">Kantor Pusat</h4>
                     <p className="text-[hsl(var(--muted-foreground))] leading-relaxed text-lg">
-                      Jl. H. Djairy, RT.4/RW.2, Rw. Buaya,<br />
-                      Kecamatan Cengkareng, Kota Jakarta Barat,<br />
-                      DKI Jakarta, 11740, Indonesia
+                      {settings.alamat}
                     </p>
                   </div>
                 </div>
@@ -76,8 +76,8 @@ const HubungiKamiPage = () => {
                   </div>
                   <div>
                     <h4 className="text-xl font-bold text-[hsl(var(--secondary))] mb-2">WhatsApp Konsultan</h4>
-                    <a href="https://wa.me/6281396123988" target="_blank" rel="noreferrer" className="text-lg font-semibold text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors block">
-                      0813-9612-3988
+                    <a href={`https://wa.me/${settings.admin_whatsapp?.replace(/[\s\+\-]/g, '')}`} target="_blank" rel="noreferrer" className="text-lg font-semibold text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors block">
+                      {settings.telepon}
                     </a>
                   </div>
                 </div>
@@ -88,11 +88,8 @@ const HubungiKamiPage = () => {
                   </div>
                   <div>
                     <h4 className="text-xl font-bold text-[hsl(var(--secondary))] mb-2">Email</h4>
-                    <a href="mailto:Nurrwisataharamain@gmail.com" className="text-lg text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors">
-                      Nurrwisataharamain@gmail.com
-                    </a>
-                    <a href="mailto:Bahanaoptimalmandiri@gmail.com" className="text-sm text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors block mt-1">
-                      Bahanaoptimalmandiri@gmail.com
+                    <a href={`mailto:${settings.email_notif}`} className="text-lg text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors">
+                      {settings.email_notif}
                     </a>
                   </div>
                 </div>

@@ -1,55 +1,32 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Helmet } from 'react-helmet';
 import Layout from '@/components/Layout.jsx';
-import { Search, Plus, Filter, Wallet, Users, FileCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Search, Plus, Filter, Wallet, Users, FileCheck, Clock, CheckCircle2 } from 'lucide-react';
 import { PieChart, Pie, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { getInstallmentSchedule, PAKET_PRICES } from '@/lib/installmentData.js';
+import pb from '@/lib/pocketbaseClient.js';
+import { useAuth } from '@/contexts/AuthContext.jsx';
+import useAgentId from '@/hooks/useAgentId.js';
 
 // Format currency
 const formatRp = (value) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(value || 0);
 
-// Mock Data
-const MOCK_PAYMENTS = [
-  { id: '1', nama: 'Budi Santoso', paket: 'Umrah Standar', tgl_daftar: '2026-01-15', total_biaya: 30000000, sudah_bayar: 30000000, sisa: 0, status: 'Lunas' },
-  { id: '2', nama: 'Siti Aminah', paket: 'Umrah Plus', tgl_daftar: '2026-02-10', total_biaya: 40000000, sudah_bayar: 21250000, sisa: 18750000, status: 'Sebagian' },
-  { id: '3', nama: 'Andi Wijaya', paket: 'Umrah Eksklusif', tgl_daftar: '2026-06-15', total_biaya: 50000000, sudah_bayar: 0, sisa: 50000000, status: 'Pending' },
-  { id: '4', nama: 'Dewi Lestari', paket: 'Umrah Standar', tgl_daftar: '2026-03-12', total_biaya: 30000000, sudah_bayar: 30000000, sisa: 0, status: 'Lunas' },
-  { id: '5', nama: 'Rudi Hermawan', paket: 'Umrah Plus', tgl_daftar: '2026-04-20', total_biaya: 40000000, sudah_bayar: 15000000, sisa: 25000000, status: 'Sebagian' },
-  { id: '6', nama: 'Sri Rahayu', paket: 'Umrah Standar', tgl_daftar: '2026-01-02', total_biaya: 30000000, sudah_bayar: 10000000, sisa: 20000000, status: 'Overdue' },
-  { id: '7', nama: 'Hendro Siswanto', paket: 'Umrah Eksklusif', tgl_daftar: '2026-04-15', total_biaya: 50000000, sudah_bayar: 50000000, sisa: 0, status: 'Lunas' },
-  { id: '8', nama: 'Yuni Astuti', paket: 'Umrah Plus', tgl_daftar: '2026-05-18', total_biaya: 40000000, sudah_bayar: 15000000, sisa: 25000000, status: 'Sebagian' },
-  { id: '9', nama: 'Bambang Supriyanto', paket: 'Umrah Standar', tgl_daftar: '2026-05-01', total_biaya: 30000000, sudah_bayar: 30000000, sisa: 0, status: 'Lunas' },
-  { id: '10', nama: 'Nina Marlina', paket: 'Umrah Eksklusif', tgl_daftar: '2026-05-05', total_biaya: 50000000, sudah_bayar: 27500000, sisa: 22500000, status: 'Sebagian' },
-  { id: '11', nama: 'Iwan Setiawan', paket: 'Umrah Standar', tgl_daftar: '2026-05-10', total_biaya: 30000000, sudah_bayar: 30000000, sisa: 0, status: 'Lunas' },
-  { id: '12', nama: 'Lina Marlina', paket: 'Umrah Plus', tgl_daftar: '2026-06-10', total_biaya: 40000000, sudah_bayar: 0, sisa: 40000000, status: 'Pending' },
-  { id: '13', nama: 'Joko Widodo', paket: 'Umrah Eksklusif', tgl_daftar: '2026-05-20', total_biaya: 50000000, sudah_bayar: 20000000, sisa: 30000000, status: 'Sebagian' },
-  { id: '14', nama: 'Rina Nose', paket: 'Umrah Standar', tgl_daftar: '2026-02-25', total_biaya: 30000000, sudah_bayar: 30000000, sisa: 0, status: 'Lunas' },
-  { id: '15', nama: 'Ahmad Dhani', paket: 'Umrah Plus', tgl_daftar: '2026-06-01', total_biaya: 40000000, sudah_bayar: 0, sisa: 40000000, status: 'Pending' },
-  { id: '16', nama: 'Maya Sari', paket: 'Umrah Standar', tgl_daftar: '2026-03-10', total_biaya: 30000000, sudah_bayar: 15000000, sisa: 15000000, status: 'Overdue' },
-];
-
-const TREND_DATA = [
-  { name: 'Jan', total: 60000000 },
-  { name: 'Feb', total: 90000000 },
-  { name: 'Mar', total: 75000000 },
-  { name: 'Apr', total: 110000000 },
-  { name: 'Mei', total: 150000000 },
-  { name: 'Jun', total: 45000000 },
-];
-
 const STATUS_COLORS = {
   'Lunas': 'hsl(var(--success))',
   'Sebagian': 'hsl(var(--primary))',
-  'Pending': 'hsl(var(--warning))',
-  'Overdue': 'hsl(var(--destructive))'
+  'Pending': 'hsl(var(--warning))'
 };
 
 const ManajemenPembayaranPage = () => {
-  const [payments, setPayments] = useState(MOCK_PAYMENTS);
+  const { currentUser } = useAuth();
+  const { agentId } = useAgentId();
+  const [loading, setLoading] = useState(true);
+  
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('Semua');
+  const [jamaahList, setJamaahList] = useState([]);
+  const [paymentList, setPaymentList] = useState([]);
   
   // Modals state
   const [selectedJamaah, setSelectedJamaah] = useState(null);
@@ -61,76 +38,147 @@ const ManajemenPembayaranPage = () => {
     jamaahId: '', jumlah: '', tanggal: new Date().toISOString().split('T')[0], metode: 'Transfer', catatan: ''
   });
 
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const isAdmin = ['admin', 'super_admin', 'operasional', 'finance'].includes(currentUser?.role);
+      const filter = isAdmin ? '' : (agentId ? `agen_id = "${agentId}"` : '');
+
+      const [jamaahs, payments] = await Promise.all([
+        pb.collection('nwh_jamaah').getFullList({ filter, sort: '-created', $autoCancel: false }),
+        pb.collection('nwh_pembayaran').getFullList({ filter, sort: '-created', $autoCancel: false })
+      ]);
+
+      setJamaahList(jamaahs);
+      setPaymentList(payments);
+    } catch (e) {
+      console.error(e);
+      toast.error('Gagal mengambil data pembayaran');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, [agentId]);
+
+  // Transform jamaah into payment summaries
+  const processedPayments = useMemo(() => {
+    return jamaahList.map(j => {
+      const totalBiaya = j.harga_paket || j.nominal || 30000000; // fallback default
+      const sudahBayar = j.total_terbayar || 0;
+      const sisa = Math.max(0, totalBiaya - sudahBayar);
+      
+      let status = 'Pending';
+      if (sudahBayar >= totalBiaya) status = 'Lunas';
+      else if (sudahBayar > 0) status = 'Sebagian';
+
+      return {
+        id: j.id,
+        nama: j.nama,
+        paket: j.paket || 'Umrah Standar',
+        tgl_daftar: j.tanggal_pendaftaran || j.created,
+        total_biaya: totalBiaya,
+        sudah_bayar: sudahBayar,
+        sisa,
+        status,
+        status_logistik: j.status_logistik || 'Belum Siap'
+      };
+    });
+  }, [jamaahList]);
+
   // Derived Data & Filtering
   const filteredPayments = useMemo(() => {
-    return payments.filter(p => {
+    return processedPayments.filter(p => {
       const matchSearch = p.nama.toLowerCase().includes(search.toLowerCase());
       const matchStatus = filterStatus === 'Semua' || p.status === filterStatus;
       return matchSearch && matchStatus;
     });
-  }, [payments, search, filterStatus]);
+  }, [processedPayments, search, filterStatus]);
 
   const stats = useMemo(() => {
-    const totalJamaah = payments.length;
-    const totalBayar = payments.reduce((sum, p) => sum + p.sudah_bayar, 0);
-    const lunasCount = payments.filter(p => p.status === 'Lunas').length;
-    const pendingCount = payments.filter(p => p.status === 'Pending' || p.status === 'Overdue').length;
+    const totalJamaah = processedPayments.length;
+    const totalBayar = processedPayments.reduce((sum, p) => sum + p.sudah_bayar, 0);
+    const lunasCount = processedPayments.filter(p => p.status === 'Lunas').length;
+    const pendingCount = processedPayments.filter(p => p.status === 'Pending').length;
     
     // Pie Data
-    const statusCounts = { 'Lunas': 0, 'Sebagian': 0, 'Pending': 0, 'Overdue': 0 };
-    payments.forEach(p => statusCounts[p.status]++);
+    const statusCounts = { 'Lunas': 0, 'Sebagian': 0, 'Pending': 0 };
+    processedPayments.forEach(p => {
+      if (statusCounts[p.status] !== undefined) statusCounts[p.status]++;
+    });
     const pieData = Object.entries(statusCounts).map(([name, value]) => ({ name, value })).filter(d => d.value > 0);
 
     return { totalJamaah, totalBayar, lunasCount, pendingCount, pieData };
-  }, [payments]);
+  }, [processedPayments]);
 
-  // Handlers
-  const handleOpenDetail = (jamaah) => {
-    const schedule = getInstallmentSchedule(jamaah.paket, jamaah.tgl_daftar);
-    
-    // Simulate current payment status based on "sudah_bayar"
-    let remainingPaid = jamaah.sudah_bayar;
-    const simulatedSchedule = schedule.map(installment => {
-      let status = 'Pending';
-      if (remainingPaid >= installment.jumlah) {
-        status = 'Lunas';
-        remainingPaid -= installment.jumlah;
-      } else if (remainingPaid > 0) {
-        status = 'Sebagian';
-        remainingPaid = 0;
-      } else if (new Date(installment.tgl_jatuh_tempo) < new Date('2026-06-19')) {
-        status = 'Overdue';
-      }
-      return { ...installment, status };
+  // Line Chart Trend Data based on real payment list
+  const trendData = useMemo(() => {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const monthlyTotals = Array(12).fill(0);
+
+    paymentList.forEach(p => {
+      if (p.status === 'Gagal') return;
+      const date = new Date(p.tanggal_pembayaran || p.created);
+      const monthIdx = date.getMonth();
+      monthlyTotals[monthIdx] += (p.jumlah || 0);
     });
 
-    setSelectedJamaah({ ...jamaah, schedule: simulatedSchedule });
+    // Return the current & past 6 months only to make it clean
+    const currentMonth = new Date().getMonth();
+    return Array.from({ length: 6 }).map((_, i) => {
+      const idx = (currentMonth - 5 + i + 12) % 12;
+      return {
+        name: months[idx],
+        total: monthlyTotals[idx]
+      };
+    });
+  }, [paymentList]);
+
+  // Handlers
+  const handleOpenDetail = (jamaahSummary) => {
+    // Get all payment history for this jamaah
+    const history = paymentList.filter(p => p.jamaah_id === jamaahSummary.id);
+    setSelectedJamaah({
+      ...jamaahSummary,
+      history
+    });
     setIsDetailOpen(true);
   };
 
-  const handleAddPayment = () => {
+  const handleAddPayment = async () => {
     if (!formData.jamaahId || !formData.jumlah) {
       toast.error('Pilih jamaah dan masukkan jumlah pembayaran');
       return;
     }
     
-    const amount = parseInt(formData.jumlah, 10);
-    setPayments(prev => prev.map(p => {
-      if (p.id === formData.jamaahId) {
-        const newPaid = p.sudah_bayar + amount;
-        const newSisa = Math.max(0, p.total_biaya - newPaid);
-        let newStatus = p.status;
-        if (newSisa === 0) newStatus = 'Lunas';
-        else if (newPaid > 0) newStatus = 'Sebagian';
-        
-        return { ...p, sudah_bayar: newPaid, sisa: newSisa, status: newStatus };
-      }
-      return p;
-    }));
-    
-    toast.success('Pembayaran berhasil ditambahkan');
-    setIsAddPaymentOpen(false);
-    setFormData({ jamaahId: '', jumlah: '', tanggal: new Date().toISOString().split('T')[0], metode: 'Transfer', catatan: '' });
+    const amount = parseFloat(formData.jumlah);
+    if (isNaN(amount) || amount <= 0) {
+      toast.error('Jumlah pembayaran harus valid');
+      return;
+    }
+
+    try {
+      // Create new payment record
+      await pb.collection('nwh_pembayaran').create({
+        jamaah_id: formData.jamaahId,
+        jumlah: amount,
+        tanggal_pembayaran: `${formData.tanggal} 12:00:00.000Z`,
+        metode: formData.metode,
+        catatan: formData.catatan,
+        status: 'Lunas', // default confirmed
+        agen_id: agentId || currentUser?.id || ''
+      }, { $autoCancel: false });
+      
+      toast.success('Pembayaran berhasil ditambahkan');
+      setIsAddPaymentOpen(false);
+      setFormData({ jamaahId: '', jumlah: '', tanggal: new Date().toISOString().split('T')[0], metode: 'Transfer', catatan: '' });
+      fetchData();
+    } catch (e) {
+      console.error(e);
+      toast.error('Gagal memproses pembayaran');
+    }
   };
 
   return (
@@ -140,63 +188,46 @@ const ManajemenPembayaranPage = () => {
       {/* Page Header */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-8 animate-fade-in">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-[hsl(var(--secondary))] mb-2">Manajemen Pembayaran</h1>
-          <p className="text-[hsl(var(--muted-foreground))]">Pantau transaksi masuk, cicilan jamaah, dan status kelunasan.</p>
+          <h1 className="text-3xl font-serif font-bold text-gray-900 mb-2">Manajemen Pembayaran</h1>
+          <p className="text-gray-600">Pantau transaksi masuk, cicilan jamaah, status logistik, dan booking fee.</p>
         </div>
-        <button className="bom-btn-primary" onClick={() => setIsAddPaymentOpen(true)}>
+        <button className="bom-btn-primary bg-blue-500 text-white hover:bg-blue-600 flex items-center px-4 py-2.5 rounded-lg" onClick={() => setIsAddPaymentOpen(true)}>
           <Plus className="w-5 h-5 mr-2" /> Tambah Pembayaran
         </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 animate-slide-up">
-        <div className="bom-card border-l-4 border-l-blue-500">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-[hsl(var(--muted-foreground))] uppercase tracking-wider">Total Jamaah</h3>
-            <div className="p-2 bg-blue-100 rounded-lg text-blue-600"><Users className="w-5 h-5" /></div>
+      {/* KPI Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-8 animate-slide-up">
+        <div className="bom-card flex items-center gap-4 bg-white p-6 rounded-2xl border border-gray-200">
+          <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center text-blue-500">
+            <Wallet className="w-6 h-6" />
           </div>
-          <p className="text-3xl font-bold text-[hsl(var(--secondary))]">{stats.totalJamaah}</p>
-        </div>
-        
-        <div className="bom-card border-l-4 border-l-[hsl(var(--primary))]">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-[hsl(var(--muted-foreground))] uppercase tracking-wider">Total Terkumpul</h3>
-            <div className="p-2 bg-[hsl(var(--primary))]/10 rounded-lg text-[hsl(var(--primary))]"><Wallet className="w-5 h-5" /></div>
+          <div>
+            <p className="text-sm font-medium text-gray-400">Total Pembayaran Masuk</p>
+            <p className="text-2xl font-bold text-gray-900">{formatRp(stats.totalBayar)}</p>
           </div>
-          <p className="text-2xl font-bold text-[hsl(var(--secondary))]">{formatRp(stats.totalBayar)}</p>
         </div>
 
-        <div className="bom-card border-l-4 border-l-[hsl(var(--success))]">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-[hsl(var(--muted-foreground))] uppercase tracking-wider">Lunas</h3>
-            <div className="p-2 bg-green-100 rounded-lg text-green-600"><FileCheck className="w-5 h-5" /></div>
+        <div className="bom-card flex items-center gap-4 bg-white p-6 rounded-2xl border border-gray-200">
+          <div className="w-12 h-12 bg-green-50 rounded-xl flex items-center justify-center text-green-500">
+            <FileCheck className="w-6 h-6" />
           </div>
-          <p className="text-3xl font-bold text-[hsl(var(--secondary))]">{stats.lunasCount}</p>
+          <div>
+            <p className="text-sm font-medium text-gray-400">Jamaah Lunas</p>
+            <p className="text-2xl font-bold text-gray-900">{stats.lunasCount} <span className="text-sm font-normal text-gray-400">/ {stats.totalJamaah}</span></p>
+          </div>
         </div>
 
-        <div className="bom-card border-l-4 border-l-[hsl(var(--destructive))]">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-[hsl(var(--muted-foreground))] uppercase tracking-wider">Tertunda / Pending</h3>
-            <div className="p-2 bg-red-100 rounded-lg text-red-600"><AlertCircle className="w-5 h-5" /></div>
-          </div>
-          <p className="text-3xl font-bold text-[hsl(var(--secondary))]">{stats.pendingCount}</p>
-        </div>
-      </div>
-
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 animate-slide-up" style={{ animationDelay: '0.1s' }}>
-        <div className="bom-card lg:col-span-1">
-          <h3 className="text-lg font-bold text-[hsl(var(--secondary))] mb-6">Distribusi Status</h3>
-          <div className="h-[250px] flex items-center justify-center">
+        {/* Pie Chart */}
+        <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm flex flex-col items-center justify-center">
+          <div className="h-[120px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie
-                  data={stats.pieData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={80}
-                  paddingAngle={5}
+                <Pie 
+                  data={stats.pieData} 
+                  innerRadius={35} 
+                  outerRadius={50} 
+                  paddingAngle={5} 
                   dataKey="value"
                 >
                   {stats.pieData.map((entry, index) => (
@@ -210,29 +241,28 @@ const ManajemenPembayaranPage = () => {
               </PieChart>
             </ResponsiveContainer>
           </div>
-          <div className="flex flex-wrap justify-center gap-3 mt-4">
+          <div className="flex flex-wrap justify-center gap-3 mt-2">
             {stats.pieData.map(entry => (
-              <div key={entry.name} className="flex items-center gap-1.5 text-sm font-medium">
-                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: STATUS_COLORS[entry.name] }}></span>
+              <div key={entry.name} className="flex items-center gap-1 text-xs font-semibold text-gray-600">
+                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: STATUS_COLORS[entry.name] }}></span>
                 {entry.name}
               </div>
             ))}
           </div>
         </div>
 
-        <div className="bom-card lg:col-span-2">
-          <h3 className="text-lg font-bold text-[hsl(var(--secondary))] mb-6">Tren Pembayaran (2026)</h3>
-          <div className="h-[250px]">
+        {/* Line Chart */}
+        <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm flex flex-col justify-center">
+          <h4 className="text-xs font-bold text-gray-400 mb-2 uppercase">Tren Penerimaan</h4>
+          <div className="h-[120px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={TREND_DATA} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: 'hsl(var(--muted-foreground))', fontSize: 12}} />
-                <YAxis axisLine={false} tickLine={false} tickFormatter={(v) => `${v/1000000}Jt`} tick={{fill: 'hsl(var(--muted-foreground))', fontSize: 12}} />
+              <LineChart data={trendData}>
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#9CA3AF', fontSize: 10}} />
                 <RechartsTooltip 
                   formatter={(value) => [formatRp(value), 'Total Masuk']}
-                  contentStyle={{ borderRadius: '12px', border: '1px solid hsl(var(--border))', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                  contentStyle={{ borderRadius: '8px', fontSize: 11 }}
                 />
-                <Line type="monotone" dataKey="total" stroke="hsl(var(--primary))" strokeWidth={3} dot={{r: 4, fill: 'white', strokeWidth: 2}} activeDot={{r: 6, fill: 'hsl(var(--primary))'}} />
+                <Line type="monotone" dataKey="total" stroke="#3B82F6" strokeWidth={2.5} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -240,51 +270,51 @@ const ManajemenPembayaranPage = () => {
       </div>
 
       {/* Table Card */}
-      <div className="bom-card p-0 overflow-hidden animate-slide-up" style={{ animationDelay: '0.2s' }}>
-        <div className="p-5 border-b border-[hsl(var(--border))] bg-[hsl(var(--accent))]/30 flex flex-col md:flex-row gap-4 justify-between items-center">
+      <div className="bom-card p-0 overflow-hidden animate-slide-up bg-white rounded-2xl border border-gray-200">
+        <div className="p-5 border-b border-gray-200 bg-slate-50/50 flex flex-col md:flex-row gap-4 justify-between items-center">
           <div className="relative w-full md:w-80">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[hsl(var(--muted-foreground))]" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input 
               type="text" 
-              placeholder="Cari jamaah..." 
+              placeholder="Cari nama jamaah..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="bom-input pl-9"
+              className="bom-input pl-9 w-full bg-white border border-gray-300 rounded-md py-2 px-3 text-sm"
             />
           </div>
           <div className="flex items-center gap-2 w-full md:w-auto">
-            <Filter className="w-4 h-4 text-[hsl(var(--muted-foreground))]" />
+            <Filter className="w-4 h-4 text-gray-400" />
             <select 
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="bom-input h-11 w-full md:w-40 bg-white"
+              className="bom-input h-10 w-full md:w-40 bg-white border border-gray-300 rounded-md text-sm cursor-pointer"
             >
               <option value="Semua">Semua Status</option>
               <option value="Lunas">Lunas</option>
               <option value="Sebagian">Sebagian</option>
               <option value="Pending">Pending</option>
-              <option value="Overdue">Overdue</option>
             </select>
           </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left whitespace-nowrap">
-            <thead className="bg-[hsl(var(--muted))]/50 text-[hsl(var(--muted-foreground))] text-xs uppercase tracking-wider">
+            <thead className="bg-gray-50 text-gray-600 border-b border-gray-200 text-xs uppercase tracking-wider">
               <tr>
                 <th className="px-6 py-4 font-bold">Nama Jamaah</th>
                 <th className="px-6 py-4 font-bold">Paket</th>
                 <th className="px-6 py-4 font-bold text-right">Total Biaya</th>
                 <th className="px-6 py-4 font-bold text-right">Sudah Bayar</th>
-                <th className="px-6 py-4 font-bold text-right">Sisa</th>
+                <th className="px-6 py-4 font-bold text-right">Sisa Tagihan</th>
                 <th className="px-6 py-4 font-bold text-center">Status</th>
+                <th className="px-6 py-4 font-bold text-center">Logistik</th>
                 <th className="px-6 py-4 font-bold text-center">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[hsl(var(--border))]">
+            <tbody className="divide-y divide-gray-100">
               {filteredPayments.map(item => (
-                <tr key={item.id} className="hover:bg-[hsl(var(--accent))]/20 transition-colors">
-                  <td className="px-6 py-4 font-bold text-[hsl(var(--secondary))]">{item.nama}</td>
+                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                  <td className="px-6 py-4 font-bold text-gray-900">{item.nama}</td>
                   <td className="px-6 py-4 text-sm font-medium">{item.paket}</td>
                   <td className="px-6 py-4 text-sm font-medium text-right">{formatRp(item.total_biaya)}</td>
                   <td className="px-6 py-4 text-sm font-medium text-right text-emerald-600">{formatRp(item.sudah_bayar)}</td>
@@ -292,16 +322,23 @@ const ManajemenPembayaranPage = () => {
                   <td className="px-6 py-4 text-center">
                     <span className={`
                       ${item.status === 'Lunas' ? 'badge-success' : 
-                        item.status === 'Sebagian' ? 'badge-info' : 
-                        item.status === 'Pending' ? 'badge-warning' : 'badge-danger'}
+                        item.status === 'Sebagian' ? 'badge-info' : 'badge-warning'}
                     `}>
                       {item.status}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 text-center text-xs">
+                    <span className={`px-2 py-0.5 rounded-full font-semibold ${
+                      item.status_logistik === 'Siap Diambil' ? 'bg-green-100 text-green-700' :
+                      item.status_logistik === 'Sudah Diambil' ? 'bg-gray-100 text-gray-600' : 'bg-amber-100 text-amber-700'
+                    }`}>
+                      {item.status_logistik}
                     </span>
                   </td>
                   <td className="px-6 py-4 text-center">
                     <button 
                       onClick={() => handleOpenDetail(item)}
-                      className="text-xs font-bold text-[hsl(var(--primary))] hover:text-[hsl(var(--primary-foreground))] bg-[hsl(var(--primary))]/10 hover:bg-[hsl(var(--primary))] px-3 py-1.5 rounded-lg transition-colors"
+                      className="text-xs font-bold text-blue-500 hover:text-white bg-blue-50 hover:bg-blue-500 px-3 py-1.5 rounded-lg transition-colors border border-blue-100"
                     >
                       Detail
                     </button>
@@ -310,7 +347,7 @@ const ManajemenPembayaranPage = () => {
               ))}
               {filteredPayments.length === 0 && (
                 <tr>
-                  <td colSpan="7" className="px-6 py-12 text-center text-[hsl(var(--muted-foreground))]">
+                  <td colSpan="8" className="px-6 py-12 text-center text-gray-400">
                     Tidak ada transaksi ditemukan.
                   </td>
                 </tr>
@@ -325,89 +362,92 @@ const ManajemenPembayaranPage = () => {
         <DialogContent className="sm:max-w-2xl bg-white border-0 shadow-2xl rounded-3xl p-0 overflow-hidden">
           {selectedJamaah && (
             <>
-              <div className="p-6 border-b border-[hsl(var(--border))] bg-[hsl(var(--secondary))] text-white">
-                <DialogTitle className="text-xl font-serif text-[#D4AF37] mb-1">Detail Pembayaran Jamaah</DialogTitle>
-                <p className="text-sm text-white/70">ID Transaksi: TRX-{selectedJamaah.id.padStart(4, '0')}-2026</p>
+              <div className="p-6 border-b border-gray-100 bg-slate-900 text-white">
+                <DialogTitle className="text-xl font-serif text-amber-400 mb-1">Riwayat Transaksi Jamaah</DialogTitle>
+                <p className="text-xs text-slate-400">Nama Jamaah: {selectedJamaah.nama}</p>
               </div>
               
-              <div className="p-6 space-y-6">
-                {/* Summary Info */}
+              <div className="p-6 space-y-6 max-h-[60vh] overflow-y-auto">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <div className="p-4 bg-[hsl(var(--muted))]/50 rounded-2xl">
-                    <p className="text-xs font-bold text-[hsl(var(--muted-foreground))] uppercase tracking-wider mb-1">Nama</p>
-                    <p className="font-bold text-sm truncate">{selectedJamaah.nama}</p>
+                  <div className="p-4 bg-slate-50 rounded-2xl">
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Status Pembayaran</p>
+                    <p className="font-bold text-sm">{selectedJamaah.status}</p>
                   </div>
-                  <div className="p-4 bg-[hsl(var(--muted))]/50 rounded-2xl">
-                    <p className="text-xs font-bold text-[hsl(var(--muted-foreground))] uppercase tracking-wider mb-1">Paket</p>
-                    <p className="font-bold text-sm truncate">{selectedJamaah.paket}</p>
+                  <div className="p-4 bg-slate-50 rounded-2xl">
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Total Biaya</p>
+                    <p className="font-bold text-sm text-blue-600">{formatRp(selectedJamaah.total_biaya)}</p>
                   </div>
-                  <div className="p-4 bg-[hsl(var(--muted))]/50 rounded-2xl">
-                    <p className="text-xs font-bold text-[hsl(var(--muted-foreground))] uppercase tracking-wider mb-1">Total Biaya</p>
-                    <p className="font-bold text-sm text-[hsl(var(--primary))] truncate">{formatRp(selectedJamaah.total_biaya)}</p>
+                  <div className="p-4 bg-slate-50 rounded-2xl">
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Sudah Dibayar</p>
+                    <p className="font-bold text-sm text-emerald-600">{formatRp(selectedJamaah.sudah_bayar)}</p>
                   </div>
-                  <div className="p-4 bg-[hsl(var(--muted))]/50 rounded-2xl">
-                    <p className="text-xs font-bold text-[hsl(var(--muted-foreground))] uppercase tracking-wider mb-1">Sisa Tagihan</p>
-                    <p className="font-bold text-sm text-red-600 truncate">{formatRp(selectedJamaah.sisa)}</p>
+                  <div className="p-4 bg-slate-50 rounded-2xl">
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Sisa Tagihan</p>
+                    <p className="font-bold text-sm text-red-500">{formatRp(selectedJamaah.sisa)}</p>
                   </div>
                 </div>
 
                 {/* Progress Bar */}
                 <div>
                   <div className="flex justify-between items-end mb-2">
-                    <span className="text-sm font-bold text-[hsl(var(--secondary))]">Progress Pelunasan</span>
-                    <span className="text-sm font-bold text-[hsl(var(--primary))]">
+                    <span className="text-xs font-bold text-gray-700">Progress Pelunasan</span>
+                    <span className="text-xs font-bold text-blue-600">
                       {Math.round((selectedJamaah.sudah_bayar / selectedJamaah.total_biaya) * 100)}%
                     </span>
                   </div>
-                  <div className="h-3 w-full bg-[hsl(var(--muted))] rounded-full overflow-hidden">
+                  <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
                     <div 
-                      className="h-full bg-[hsl(var(--primary))] transition-all duration-1000"
+                      className="h-full bg-blue-500 transition-all duration-500"
                       style={{ width: `${(selectedJamaah.sudah_bayar / selectedJamaah.total_biaya) * 100}%` }}
                     ></div>
                   </div>
                 </div>
 
-                {/* Installment Table */}
+                {/* History Table */}
                 <div>
-                  <h4 className="font-bold text-[hsl(var(--secondary))] mb-3">Jadwal Cicilan</h4>
-                  <div className="border border-[hsl(var(--border))] rounded-2xl overflow-hidden">
-                    <table className="w-full text-left whitespace-nowrap text-sm">
-                      <thead className="bg-[hsl(var(--muted))]/50 text-[hsl(var(--muted-foreground))]">
+                  <h4 className="font-bold text-gray-900 text-sm mb-3">Daftar Transaksi Masuk</h4>
+                  <div className="border border-gray-200 rounded-2xl overflow-hidden">
+                    <table className="w-full text-left whitespace-nowrap text-xs">
+                      <thead className="bg-slate-50 text-gray-600">
                         <tr>
-                          <th className="px-4 py-3 font-semibold">Tipe</th>
+                          <th className="px-4 py-3 font-semibold">Tanggal</th>
                           <th className="px-4 py-3 font-semibold text-right">Jumlah</th>
-                          <th className="px-4 py-3 font-semibold">Jatuh Tempo</th>
-                          <th className="px-4 py-3 font-semibold text-center">Status</th>
+                          <th className="px-4 py-3 font-semibold">Metode</th>
+                          <th className="px-4 py-3 font-semibold">Status Slot</th>
+                          <th className="px-4 py-3 font-semibold">Catatan</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[hsl(var(--border))]">
-                        {selectedJamaah.schedule.map((item, idx) => (
-                          <tr key={idx} className={item.status === 'Lunas' ? 'bg-green-50/30' : ''}>
-                            <td className="px-4 py-3 font-medium">{item.tipe}</td>
-                            <td className="px-4 py-3 text-right font-medium">{formatRp(item.jumlah)}</td>
-                            <td className="px-4 py-3 text-[hsl(var(--muted-foreground))]">
-                              {new Date(item.tgl_jatuh_tempo).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              {item.status === 'Lunas' ? (
-                                <span className="inline-flex items-center gap-1 text-emerald-600 font-bold text-xs"><CheckCircle2 className="w-3.5 h-3.5" /> Lunas</span>
-                              ) : item.status === 'Overdue' ? (
-                                <span className="text-red-600 font-bold text-xs">Jatuh Tempo</span>
-                              ) : item.status === 'Sebagian' ? (
-                                <span className="text-blue-600 font-bold text-xs">Parsial</span>
-                              ) : (
-                                <span className="text-amber-600 font-bold text-xs">Menunggu</span>
-                              )}
-                            </td>
+                      <tbody className="divide-y divide-gray-100">
+                        {selectedJamaah.history && selectedJamaah.history.length > 0 ? (
+                          selectedJamaah.history.map((item, idx) => (
+                            <tr key={idx} className="hover:bg-slate-50">
+                              <td className="px-4 py-3 font-medium">
+                                {new Date(item.tanggal_pembayaran || item.created).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                              </td>
+                              <td className="px-4 py-3 text-right font-bold text-emerald-600">{formatRp(item.jumlah)}</td>
+                              <td className="px-4 py-3 text-gray-500">{item.metode || 'Transfer'}</td>
+                              <td className="px-4 py-3">
+                                {item.slot_locked === 1 ? (
+                                  <span className="bg-green-50 text-green-700 px-1.5 py-0.5 rounded border border-green-200 font-semibold text-[10px]">Booking Fee Verified (Locked)</span>
+                                ) : (
+                                  <span className="text-gray-400 text-[10px]">Normal Payment</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-gray-400 truncate max-w-[120px]">{item.catatan || '-'}</td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan="5" className="px-4 py-8 text-center text-gray-400">Belum ada riwayat transaksi pembayaran.</td>
                           </tr>
-                        ))}
+                        )}
                       </tbody>
                     </table>
                   </div>
                 </div>
               </div>
-              <DialogFooter className="p-6 border-t border-[hsl(var(--border))] bg-gray-50 flex sm:justify-end">
-                <button className="bom-btn-outline" onClick={() => setIsDetailOpen(false)}>Tutup</button>
+              <DialogFooter className="p-6 border-t border-gray-100 bg-gray-50 flex sm:justify-end">
+                <button className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50" onClick={() => setIsDetailOpen(false)}>Tutup</button>
               </DialogFooter>
             </>
           )}
@@ -417,49 +457,50 @@ const ManajemenPembayaranPage = () => {
       {/* Modal Add Payment */}
       <Dialog open={isAddPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
         <DialogContent className="sm:max-w-md bg-white border-0 shadow-2xl rounded-3xl p-0 overflow-hidden">
-          <DialogHeader className="p-6 border-b border-[hsl(var(--border))] bg-[hsl(var(--accent))]/20">
-            <DialogTitle className="text-xl font-serif text-[hsl(var(--secondary))]">Catat Pembayaran Baru</DialogTitle>
+          <DialogHeader className="p-6 border-b border-gray-100 bg-slate-50">
+            <DialogTitle className="text-xl font-serif text-gray-900">Catat Pembayaran Baru</DialogTitle>
           </DialogHeader>
           <div className="p-6 space-y-4">
             <div>
-              <label className="bom-label">Pilih Jamaah <span className="text-red-500">*</span></label>
+              <label className="bom-label font-semibold text-gray-700 block mb-1">Pilih Jamaah <span className="text-red-500">*</span></label>
               <select 
-                className="bom-input"
+                className="bom-input w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
                 value={formData.jamaahId}
                 onChange={e => setFormData({...formData, jamaahId: e.target.value})}
               >
-                <option value="" disabled>-- Pilih Jamaah (Yang belum lunas) --</option>
-                {payments.filter(p => p.status !== 'Lunas').map(p => (
-                  <option key={p.id} value={p.id}>{p.nama} - Sisa {formatRp(p.sisa)}</option>
+                <option value="">-- Pilih Jamaah --</option>
+                {processedPayments.filter(p => p.status !== 'Lunas').map(p => (
+                  <option key={p.id} value={p.id}>{p.nama} (Sisa: {formatRp(p.sisa)})</option>
                 ))}
               </select>
             </div>
             
             <div>
-              <label className="bom-label">Jumlah Pembayaran (Rp) <span className="text-red-500">*</span></label>
+              <label className="bom-label font-semibold text-gray-700 block mb-1">Jumlah Pembayaran (Rp) <span className="text-red-500">*</span></label>
               <input 
                 type="number" 
-                className="bom-input font-mono" 
+                className="bom-input w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 font-mono" 
                 placeholder="Contoh: 5000000"
                 value={formData.jumlah}
                 onChange={e => setFormData({...formData, jumlah: e.target.value})}
               />
+              <p className="text-[10px] text-blue-600 mt-1">Pembayaran &ge; Rp 200.000 otomatis mengaktifkan status Booking Fee (Mengunci Kuota Paket).</p>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="bom-label">Tanggal <span className="text-red-500">*</span></label>
+                <label className="bom-label font-semibold text-gray-700 block mb-1">Tanggal <span className="text-red-500">*</span></label>
                 <input 
                   type="date" 
-                  className="bom-input" 
+                  className="bom-input w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900" 
                   value={formData.tanggal}
                   onChange={e => setFormData({...formData, tanggal: e.target.value})}
                 />
               </div>
               <div>
-                <label className="bom-label">Metode</label>
+                <label className="bom-label font-semibold text-gray-700 block mb-1">Metode</label>
                 <select 
-                  className="bom-input"
+                  className="bom-input w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
                   value={formData.metode}
                   onChange={e => setFormData({...formData, metode: e.target.value})}
                 >
@@ -471,18 +512,18 @@ const ManajemenPembayaranPage = () => {
             </div>
 
             <div>
-              <label className="bom-label">Catatan</label>
+              <label className="bom-label font-semibold text-gray-700 block mb-1">Catatan</label>
               <textarea 
-                className="bom-input min-h-[80px] resize-none" 
+                className="bom-input w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 min-h-[80px] resize-none" 
                 placeholder="Catatan tambahan..."
                 value={formData.catatan}
                 onChange={e => setFormData({...formData, catatan: e.target.value})}
               ></textarea>
             </div>
           </div>
-          <DialogFooter className="p-6 border-t border-[hsl(var(--border))] bg-gray-50 flex gap-2 sm:justify-end">
-            <button className="bom-btn-outline" onClick={() => setIsAddPaymentOpen(false)}>Batal</button>
-            <button className="bom-btn-primary" onClick={handleAddPayment}>Simpan Transaksi</button>
+          <DialogFooter className="p-6 border-t border-gray-100 bg-gray-50 flex gap-2 sm:justify-end">
+            <button className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50" onClick={() => setIsAddPaymentOpen(false)}>Batal</button>
+            <button className="bg-blue-500 hover:bg-blue-600 text-white px-5 py-2 rounded-md text-sm font-medium transition-colors shadow-sm" onClick={handleAddPayment}>Simpan Transaksi</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

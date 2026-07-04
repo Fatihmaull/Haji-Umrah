@@ -446,6 +446,19 @@ router.post('/:col/records', (req, res) => {
         if (cols.includes('created_at')) { insertCols.push('created_at'); values.push(now); }
         if (cols.includes('updated_at')) { insertCols.push('updated_at'); values.push(now); }
 
+        // === Consent Validation (nwh_jamaah) ===
+        // Agen wajib centang semua consent sebelum mendaftarkan jamaah
+        if (col === 'nwh_jamaah' && req.user && req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+          if (!data.consent_syarat_ketentuan || !data.consent_kebijakan_refund || !data.consent_data_pribadi) {
+            return res.status(400).json({
+              message: 'Semua persetujuan digital wajib dicentang sebelum mendaftarkan jamaah (Syarat & Ketentuan, Kebijakan Refund, Consent Data Pribadi).'
+            });
+          }
+          // Set consent metadata
+          data.consent_timestamp = now;
+          data.consent_by_agent_id = req.user.agent_id || req.user.userId;
+        }
+
         const placeholders = insertCols.map(() => '?').join(', ');
         const query = `INSERT INTO ${col} (${insertCols.join(', ')}) VALUES (${placeholders})`;
 
@@ -454,6 +467,11 @@ router.post('/:col/records', (req, res) => {
           db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (gErr, row) => {
             const record = row ? toRecord(row, col) : toRecord({ id, ...data }, col);
             
+            // === Booking Fee Threshold + Logistik Auto-Update (nwh_pembayaran) ===
+            if (col === 'nwh_pembayaran' && data.jamaah_id) {
+              runPaymentSideEffects(data.jamaah_id, data.jumlah || 0, id);
+            }
+
             // Kirim Notifikasi jika Agen Baru mendaftar
             if (col === 'nwh_agents') {
               sendNotification(
@@ -621,8 +639,19 @@ router.patch('/:col/records/:id', authenticateToken, (req, res) => {
 
         // Trigger auto account generation if approved
         if (col === 'nwh_agents' && updates.approval_status === 'Approved') {
-          afterAgentApproved(id, sendResponse);
+          afterAgentApproved(id, () => {
+            // Run side effects on agents if needed
+            sendResponse();
+          });
         } else {
+          // === Booking Fee Threshold + Logistik Auto-Update (nwh_pembayaran) on PATCH ===
+          if (col === 'nwh_pembayaran') {
+            const jId = updates.jamaah_id || row.jamaah_id;
+            const amt = updates.jumlah !== undefined ? updates.jumlah : row.jumlah;
+            if (jId) {
+              runPaymentSideEffects(jId, amt, id);
+            }
+          }
           sendResponse();
         }
       });
@@ -630,6 +659,72 @@ router.patch('/:col/records/:id', authenticateToken, (req, res) => {
   });
 });
 });
+
+// Helper function to handle payment side effects (Booking Fee & Logistik Threshold)
+function runPaymentSideEffects(jamaahId, jumlah, pembayaranId) {
+  // 1. Calculate and update total terbayar for the jamaah
+  db.get(
+    'SELECT COALESCE(SUM(jumlah), 0) as total FROM nwh_pembayaran WHERE jamaah_id = ? AND status != ?',
+    [jamaahId, 'Gagal'],
+    (err, row) => {
+      if (err || !row) return;
+      const totalTerbayar = row.total;
+
+      // Update total_terbayar on jamaah
+      let statusLogistikUpdate = '';
+      if (totalTerbayar >= 2000000) {
+        statusLogistikUpdate = ", status_logistik = 'Siap Diambil'";
+      }
+
+      db.run(
+        `UPDATE nwh_jamaah SET total_terbayar = ? ${statusLogistikUpdate} WHERE id = ?`,
+        [totalTerbayar, jamaahId]
+      );
+    }
+  );
+
+  // 2. Booking Fee (amount >= 200,000) -> Lock slot
+  if (jumlah >= 200000) {
+    // Confirm booking fee and lock slot on payment record if not already locked
+    db.get(
+      'SELECT slot_locked FROM nwh_pembayaran WHERE id = ?',
+      [pembayaranId],
+      (pErr, pRow) => {
+        if (pErr || (pRow && pRow.slot_locked)) return; // Already locked
+
+        db.run(
+          'UPDATE nwh_pembayaran SET booking_fee_confirmed = 1, slot_locked = 1 WHERE id = ?',
+          [pembayaranId],
+          (updErr) => {
+            if (updErr) return;
+
+            // Retrieve the package for this jamaah to increment kuota_locked
+            db.get(
+              'SELECT paket FROM nwh_jamaah WHERE id = ?',
+              [jamaahId],
+              (jErr, jRow) => {
+                if (jErr || !jRow || !jRow.paket) return;
+
+                db.get(
+                  'SELECT id FROM nwh_paket WHERE id = ? OR nama = ? OR nama_paket = ?',
+                  [jRow.paket, jRow.paket, jRow.paket],
+                  (pkgErr, pkgRow) => {
+                    if (pkgErr || !pkgRow) return;
+
+                    db.run(
+                      'UPDATE nwh_paket SET kuota_locked = kuota_locked + 1 WHERE id = ?',
+                      [pkgRow.id]
+                    );
+                  }
+                );
+              }
+            );
+          }
+        );
+      }
+    );
+  }
+}
 
 // DELETE
 router.delete('/:col/records/:id', authenticateToken, (req, res) => {

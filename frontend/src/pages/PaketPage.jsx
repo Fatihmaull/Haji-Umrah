@@ -115,7 +115,7 @@ const PaketPage = () => {
                   <div className="bg-white border border-[hsl(var(--border))] rounded-3xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col group">
                     <div className="relative h-60 overflow-hidden">
                       {pkg.foto ? (
-                        <img src={pb.files.getURL(pkg, pkg.foto)} alt={pkg.nama_paket} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                        <img src={(pkg.foto.startsWith('http') || pkg.foto.startsWith('/')) ? pkg.foto : pb.files.getURL(pkg, pkg.foto)} alt={pkg.nama_paket} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                       ) : (
                         <div className="w-full h-full bg-gray-200 flex items-center justify-center">
                           <span className="text-gray-400 font-medium">Tanpa Gambar</span>
@@ -171,7 +171,7 @@ const PaketPage = () => {
                   <DialogContent className="max-w-2xl bg-white p-0 overflow-hidden rounded-3xl border-none">
                     <div className="h-64 relative">
                       {pkg.foto ? (
-                        <img src={pb.files.getURL(pkg, pkg.foto)} alt={pkg.nama_paket} className="w-full h-full object-cover" />
+                        <img src={(pkg.foto.startsWith('http') || pkg.foto.startsWith('/')) ? pkg.foto : pb.files.getURL(pkg, pkg.foto)} alt={pkg.nama_paket} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full bg-gray-200" />
                       )}

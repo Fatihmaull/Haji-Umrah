@@ -46,8 +46,22 @@ function authorizeRoles(allowedRoles) {
   };
 }
 
+// Shorthand aliases for cleaner route imports
+const requireAuth = authenticateToken;
+const requireAdmin = (req, res, next) => {
+  authenticateToken(req, res, () => {
+    if (!req.user) return res.status(401).json({ message: 'Tidak terautentikasi' });
+    if (!['admin', 'super_admin'].includes(req.user.role)) {
+      return res.status(403).json({ message: 'Akses ditolak: hanya admin' });
+    }
+    next();
+  });
+};
+
 module.exports = {
   authenticateToken,
   authorizeRoles,
+  requireAuth,
+  requireAdmin,
   JWT_SECRET
 };

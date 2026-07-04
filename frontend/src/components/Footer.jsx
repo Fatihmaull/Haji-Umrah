@@ -1,12 +1,13 @@
-
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Phone, Mail, Instagram, Facebook, Youtube } from 'lucide-react';
-import IslamicMusicPlayer from '@/components/IslamicMusicPlayer.jsx';
 import MakkahTime from '@/components/MakkahTime.jsx';
 import IndonesiaTime from '@/components/IndonesiaTime.jsx';
+import { useSettings } from '@/hooks/useSettings.js';
 
 const Footer = () => {
+  const { settings } = useSettings();
+
   return (
     <footer className="bg-[hsl(var(--secondary))] text-white pt-20 pb-10 border-t border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -18,7 +19,7 @@ const Footer = () => {
                 B
               </div>
               <div>
-                <h3 className="text-[16px] font-poppins font-bold text-[hsl(var(--primary))] leading-tight m-0 p-0">Bahana Optimal Mandiri</h3>
+                <h3 className="text-[16px] font-poppins font-bold text-[hsl(var(--primary))] leading-tight m-0 p-0">{settings.nama_perusahaan}</h3>
                 <p className="text-[10px] text-white/70 uppercase tracking-widest font-medium m-0 p-0">Izin PPIU U.22/2022</p>
               </div>
             </div>
@@ -53,15 +54,15 @@ const Footer = () => {
             <ul className="space-y-4">
               <li className="flex items-start gap-3 text-sm text-white/70">
                 <MapPin className="w-5 h-5 text-[hsl(var(--primary))] shrink-0" />
-                <span>Jl. H. Djairy, RT.4/RW.2, Rw. Buaya, Kec. Cengkareng, Kota Jakarta Barat, DKI Jakarta 11740</span>
+                <span>{settings.alamat}</span>
               </li>
               <li className="flex items-center gap-3 text-sm text-white/70">
                 <Phone className="w-5 h-5 text-[hsl(var(--primary))] shrink-0" />
-                <a href="https://wa.me/6281396123988" className="hover:text-[hsl(var(--primary))] transition-colors">0813-9612-3988</a>
+                <a href={`https://wa.me/${settings.admin_whatsapp?.replace(/[\s\+\-]/g, '')}`} className="hover:text-[hsl(var(--primary))] transition-colors">{settings.telepon}</a>
               </li>
               <li className="flex items-center gap-3 text-sm text-white/70">
                 <Mail className="w-5 h-5 text-[hsl(var(--primary))] shrink-0" />
-                <a href="mailto:Nurrwisataharamain@gmail.com" className="hover:text-[hsl(var(--primary))] transition-colors">Nurrwisataharamain@gmail.com</a>
+                <a href={`mailto:${settings.email_notif}`} className="hover:text-[hsl(var(--primary))] transition-colors">{settings.email_notif}</a>
               </li>
             </ul>
           </div>
@@ -86,12 +87,9 @@ const Footer = () => {
 
         </div>
 
-        {/* Audio Player and Time Displays */}
+        {/* Time Displays */}
         <div className="pt-8 pb-8 border-t border-white/10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
-          <div className="w-full xl:w-auto">
-            <IslamicMusicPlayer />
-          </div>
-          <div className="flex flex-wrap gap-4 w-full xl:w-auto">
+          <div className="flex flex-wrap gap-4 w-full xl:w-auto ml-auto justify-end">
             <IndonesiaTime />
             <MakkahTime />
           </div>
@@ -100,7 +98,7 @@ const Footer = () => {
         {/* Bottom Bar */}
         <div className="pt-8 border-t border-white/10 flex flex-col md:flex-row justify-between items-center gap-4">
           <p className="text-white/50 text-sm">
-            &copy; {new Date().getFullYear()} PT Bahana Optimal Mandiri. All rights reserved.
+            &copy; {new Date().getFullYear()} {settings.nama_perusahaan}. All rights reserved.
           </p>
           <div className="flex gap-6 text-sm text-white/50">
             <Link to="#" className="hover:text-white transition-colors">Privacy Policy</Link>

@@ -12,16 +12,43 @@ const GalleryPage = () => {
   const [filterCategory, setFilterCategory] = useState('ALL');
   const [activeImage, setActiveImage] = useState(null);
 
-  // High quality fallback images from Unsplash representing real Haji/Umrah contexts
+  // High quality local images from client folders
   const FALLBACK_GALLERY = [
-    { id: 'g1', judul: 'Keagungan Kaabah di Malam Hari', kategori: 'Makkah', file_path: 'https://images.unsplash.com/photo-1565552645632-d725f8bfc19a?q=80&w=1200', deskripsi: 'Jamaah melakukan tawaf mengelilingi Kaabah dengan khusyuk.' },
-    { id: 'g2', judul: 'Kubah Hijau Masjid Nabawi', kategori: 'Madinah', file_path: 'https://images.unsplash.com/photo-1591604021695-0c69b7c05981?q=80&w=1200', deskripsi: 'Masjid Nabawi, tempat peristirahatan terakhir Rasulullah SAW.' },
-    { id: 'g3', judul: 'Prosesi Wukuf di Arafah', kategori: 'Haji', file_path: 'https://images.unsplash.com/photo-1542856391-010fb87dcfed?q=80&w=1200', deskripsi: 'Momen puncak ibadah Haji wukuf di padang Arafah.' },
-    { id: 'g4', judul: 'Jamaah Umrah PT BOM di Makkah', kategori: 'Umrah', file_path: 'https://images.unsplash.com/photo-1564507592333-c60657eea523?q=80&w=1200', deskripsi: 'Kekompakan rombongan jamaah umrah PT Bahana Optimal Mandiri.' },
-    { id: 'g5', judul: 'Ziarah Jabal Rahmah', kategori: 'Makkah', file_path: 'https://images.unsplash.com/photo-1604999333679-b86d54738315?q=80&w=1200', deskripsi: 'Bukit kasih sayang tempat bertemunya Adam dan Hawa.' },
-    { id: 'g6', judul: 'Payung Elektrik Masjid Nabawi', kategori: 'Madinah', file_path: 'https://images.unsplash.com/photo-1597843786271-2b629b35431b?q=80&w=1200', deskripsi: 'Kemegahan arsitektur payung raksasa di pelataran Masjid Nabawi.' },
-    { id: 'g7', judul: 'Bimbingan Manasik Haji', kategori: 'Haji', file_path: 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?q=80&w=1200', deskripsi: 'Pembekalan tata cara ibadah secara detail sebelum keberangkatan.' },
-    { id: 'g8', judul: 'Rombongan Umrah di Madinah', kategori: 'Umrah', file_path: 'https://images.unsplash.com/photo-1590076215667-873d96c89ab4?q=80&w=1200', deskripsi: 'Kebersamaan jamaah saat melakukan ziarah di kota Madinah.' }
+    // Dokumentasi galeri
+    { id: 'g1', judul: 'Dokumentasi Rombongan Keberangkatan', kategori: 'Dokumentasi', file_path: '/images/Dokumentasi%20galeri/27JAN%20A.jpg', deskripsi: 'Kebersamaan dan kekhusyukan jamaah saat melakukan prosesi ibadah di kota suci Makkah.' },
+    { id: 'g2', judul: 'Kekompakan Rombongan Jamaah', kategori: 'Dokumentasi', file_path: '/images/Dokumentasi%20galeri/27JAN%20B.jpg', deskripsi: 'Foto bersama seluruh rombongan jamaah PT Nur Wisata Haramain.' },
+    { id: 'g3', judul: 'Ziarah Tempat Bersejarah Makkah', kategori: 'Dokumentasi', file_path: '/images/Dokumentasi%20galeri/27JAN%20C.jpg', deskripsi: 'Rombongan jamaah menyusuri tempat-tempat bersejarah di sekitar Makkah.' },
+    { id: 'g4', judul: 'Bimbingan Ibadah Madinah', kategori: 'Dokumentasi', file_path: '/images/Dokumentasi%20galeri/29JAN%20A.jpg', deskripsi: 'Pendampingan langsung oleh muthawif profesional selama di Madinah.' },
+    { id: 'g5', judul: 'Kekhusyukan Ibadah di Masjid Nabawi', kategori: 'Dokumentasi', file_path: '/images/Dokumentasi%20galeri/29JAN%20B.jpg', deskripsi: 'Suasana jamaah saat beribadah di pelataran Masjid Nabawi.' },
+    { id: 'g6', judul: 'Ziarah Raudhah Madinah', kategori: 'Dokumentasi', file_path: '/images/Dokumentasi%20galeri/29JAN%20C.jpg', deskripsi: 'Momen penuh haru saat jamaah bersiap memasuki taman surga Raudhah.' },
+    { id: 'g7', judul: 'Kunjungan Jabal Uhud', kategori: 'Dokumentasi', file_path: '/images/Dokumentasi%20galeri/29JAN%20D.jpg', deskripsi: 'Ziarah dan doa bersama mengenang para syuhada perang Uhud.' },
+    { id: 'g8', judul: 'Ziarah Masjid Quba', kategori: 'Dokumentasi', file_path: '/images/Dokumentasi%20galeri/29JAN%20E.jpg', deskripsi: 'Rombongan melakukan salat sunnah di masjid pertama yang dibangun Rasulullah.' },
+    { id: 'g9', judul: 'Tawaf Wada Rombongan', kategori: 'Dokumentasi', file_path: '/images/Dokumentasi%20galeri/30JAN%20A.jpg', deskripsi: 'Prosesi tawaf perpisahan yang penuh haru di depan Kaabah.' },
+    { id: 'g10', judul: 'Foto Bersama di Masjidil Haram', kategori: 'Dokumentasi', file_path: '/images/Dokumentasi%20galeri/30JAN%20B.jpg', deskripsi: 'Momen kebersamaan jamaah di pelataran luar Masjidil Haram.' },
+    { id: 'g11', judul: 'Ziarah Jabal Tsur', kategori: 'Dokumentasi', file_path: '/images/Dokumentasi%20galeri/30JAN%20C.jpg', deskripsi: 'Melihat dari dekat bukit tempat persembunyian Rasulullah dan Abu Bakar.' },
+    { id: 'g12', judul: 'Kondisi Jamaah yang Sehat & Ceria', kategori: 'Dokumentasi', file_path: '/images/Dokumentasi%20galeri/30JAN%20D.jpg', deskripsi: 'Kebahagiaan terpancar dari wajah jamaah selama mengikuti rangkaian ibadah.' },
+    { id: 'g13', judul: 'Kolektif Manasik Sebelum Pulang', kategori: 'Dokumentasi', file_path: '/images/Dokumentasi%20galeri/30JAN%20E.jpg', deskripsi: 'Evaluasi dan konsolidasi rombongan sebelum perjalanan kembali ke tanah air.' },
+
+    // Fasilitas Bus & Pesawat
+    { id: 'g14', judul: 'Bus Eksekutif Premium', kategori: 'Fasilitas', file_path: '/images/Fasilitas%20Bus/28JAN%20A.jpg', deskripsi: 'Layanan transportasi bus AC eksekutif terbaru yang nyaman selama di Arab Saudi.' },
+    { id: 'g15', judul: 'Interior Bus Nyaman', kategori: 'Fasilitas', file_path: '/images/Fasilitas%20Bus/28JAN%20B.jpg', deskripsi: 'Kursi ergonomis dan fasilitas memadai memastikan kenyamanan perjalanan antar kota.' },
+    { id: 'g16', judul: 'Transportasi Rombongan VIP', kategori: 'Fasilitas', file_path: '/images/Fasilitas%20Bus/28JAN%20C.jpg', deskripsi: 'Armada bus modern yang siap mengantar jamaah ke tempat-tempat ziarah.' },
+    { id: 'g17', judul: 'Fasilitas Perjalanan Eksklusif', kategori: 'Fasilitas', file_path: '/images/Fasilitas%20Bus/28JAN%20D.jpg', deskripsi: 'Keamanan dan kenyamanan terbaik bagi para tamu Allah.' },
+    { id: 'g18', judul: 'Penerbangan Langsung Premium', kategori: 'Fasilitas', file_path: '/images/Fasilitas%20Pesawat/31JAN%20A.jpg', deskripsi: 'Fasilitas kabin pesawat premium dengan maskapai terbaik kelas dunia.' },
+    { id: 'g19', judul: 'Layanan Maskapai Terbaik', kategori: 'Fasilitas', file_path: '/images/Fasilitas%20Pesawat/31JAN%20B.jpg', deskripsi: 'Penerbangan langsung (direct flight) ke Jeddah/Madinah untuk meminimalkan lelah.' },
+    { id: 'g20', judul: 'Kenyamanan Selama Penerbangan', kategori: 'Fasilitas', file_path: '/images/Fasilitas%20Pesawat/31JAN%20C.jpg', deskripsi: 'Pelayanan ramah dan makanan halal selama penerbangan suci Anda.' },
+
+    // Umrah Private Keluarga
+    { id: 'g21', judul: 'Layanan Umrah Private Keluarga', kategori: 'Umrah Private', file_path: '/images/Umrah%20Private%20Keluarga/2JAN%20A.jpg', deskripsi: 'Paket umrah eksklusif yang dirancang khusus untuk kenyamanan keluarga Anda.' },
+    { id: 'g22', judul: 'Kekompakan Keluarga di Makkah', kategori: 'Umrah Private', file_path: '/images/Umrah%20Private%20Keluarga/2JAN%20B.jpg', deskripsi: 'Momen ibadah bersama keluarga dengan pendampingan muthawif privat.' },
+    { id: 'g23', judul: 'Ziarah Eksklusif Privat', kategori: 'Umrah Private', file_path: '/images/Umrah%20Private%20Keluarga/2JAN%20C.jpg', deskripsi: 'Kunjungan tempat bersejarah menggunakan transportasi privat berkapasitas memadai.' },
+    { id: 'g24', judul: 'Kenyamanan Ibadah Bersama Anak', kategori: 'Umrah Private', file_path: '/images/Umrah%20Private%20Keluarga/2JAN%20D.jpg', deskripsi: 'Program santai yang aman dan ramah untuk anak-anak serta lansia.' },
+    { id: 'g25', judul: 'Pendampingan Penuh (Private Guide)', kategori: 'Umrah Private', file_path: '/images/Umrah%20Private%20Keluarga/2JAN%20E.jpg', deskripsi: 'Bimbingan manasik dan ibadah yang lebih personal dan intim.' },
+    { id: 'g26', judul: 'Hotel Dekat Masjidil Haram', kategori: 'Umrah Private', file_path: '/images/Umrah%20Private%20Keluarga/2JAN%20F.jpg', deskripsi: 'Akses mudah dan cepat ke masjid untuk seluruh anggota keluarga.' },
+    { id: 'g27', judul: 'Momen Spesial Keluarga di Tanah Suci', kategori: 'Umrah Private', file_path: '/images/Umrah%20Private%20Keluarga/2JAN%20G.jpg', deskripsi: 'Mengukir kenangan indah dan berkah bersama orang-orang tercinta.' },
+
+    // Voucher Diskon
+    { id: 'g28', judul: 'Voucher Diskon Kemitraan', kategori: 'Promo', file_path: '/images/Voucher%20Diskon/VOUCHER_.jpg', deskripsi: 'Potongan harga khusus untuk pendaftaran agen baru dan kelompok jamaah.' }
   ];
 
   useEffect(() => {
@@ -49,10 +76,10 @@ const GalleryPage = () => {
 
   const categories = [
     { key: 'ALL', label: 'Semua Momen' },
-    { key: 'Umrah', label: 'Umrah' },
-    { key: 'Haji', label: 'Haji' },
-    { key: 'Makkah', label: 'Makkah' },
-    { key: 'Madinah', label: 'Madinah' }
+    { key: 'Dokumentasi', label: 'Dokumentasi Perjalanan' },
+    { key: 'Umrah Private', label: 'Umrah Private' },
+    { key: 'Fasilitas', label: 'Fasilitas & Layanan' },
+    { key: 'Promo', label: 'Promo & Voucher' }
   ];
 
   const filteredItems = galleryItems.filter(item => {
@@ -63,8 +90,8 @@ const GalleryPage = () => {
   return (
     <PublicLayout>
       <Helmet>
-        <title>Galeri Perjalanan Suci - PT Bahana Optimal Mandiri</title>
-        <meta name="description" content="Kumpulan dokumentasi foto dan video momen berharga perjalanan ibadah Haji & Umrah jamaah PT Bahana Optimal Mandiri." />
+        <title>Galeri Perjalanan Suci - PT Nur Wisata Haramain</title>
+        <meta name="description" content="Kumpulan dokumentasi foto dan video momen berharga perjalanan ibadah Haji & Umrah jamaah PT Nur Wisata Haramain." />
       </Helmet>
 
       {/* Hero Header */}
@@ -122,7 +149,7 @@ const GalleryPage = () => {
               className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"
             >
               {filteredItems.map(item => {
-                const imgUrl = item.file_path.startsWith('http') ? item.file_path : pb.files.getURL(item, item.file_path);
+                const imgUrl = (item.file_path.startsWith('http') || item.file_path.startsWith('/')) ? item.file_path : pb.files.getURL(item, item.file_path);
                 return (
                   <motion.div
                     layout

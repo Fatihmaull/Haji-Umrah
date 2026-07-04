@@ -59,71 +59,49 @@ function randName() {
 // Paket referensi (harga realistis Umrah/Haji)
 const PAKET = [
   { 
-    nama: 'Umrah Reguler 9 Hari', 
-    nama_paket: 'Umrah Reguler 9 Hari', 
+    nama: 'Umroh Nyaman Tidak Perlu Mahal - Paket 9 Hari (Bintang 3)', 
+    nama_paket: 'Umroh Nyaman Tidak Perlu Mahal - Paket 9 Hari (Bintang 3)', 
     kategori: 'Umrah', 
     harga: 27500000, 
     brand: 'NWH', 
     durasi_hari: 9, 
-    fasilitas: 'Hotel Bintang 3, Tiket PP Ekonomi, Visa Umrah, Muthawwif, Makan 3x Sehari, Perlengkapan Umrah', 
-    foto: 'https://images.unsplash.com/photo-1565552645632-d725f8bfc19a?q=80&w=600',
-    deskripsi: 'Paket umrah reguler 9 hari dengan akomodasi hotel bintang 3 yang nyaman, maskapai ekonomi bersertifikat, dan bimbingan muthawwif terpercaya.' 
+    fasilitas: 'Hotel Bintang 3, Tiket PP Ekonomi, Visa Umrah, Muthawwif, Makan 3x Sehari, Perlengkapan Umrah, City Tour Thaif, Kereta Cepat Haramain', 
+    foto: '/images/flyer.png',
+    deskripsi: 'Umroh nyaman tidak perlu mahal bersama PT Nur Wisata Haramain. Akomodasi hotel bintang 3 dekat masjid, penerbangan nyaman, gratis perlengkapan dan city tour Thaif senilai Rp 2.000.000.' 
   },
   { 
-    nama: 'Umrah Plus Turki 12 Hari', 
-    nama_paket: 'Umrah Plus Turki 12 Hari', 
+    nama: 'Umrah Syawal 1445 H - Paket 9 Hari Bintang 4', 
+    nama_paket: 'Umrah Syawal 1445 H - Paket 9 Hari Bintang 4', 
+    kategori: 'Umrah', 
+    harga: 31500000, 
+    brand: 'Badar', 
+    durasi_hari: 9, 
+    fasilitas: 'Hotel Bintang 4, Tiket PP Ekonomi, Visa Umrah, Muthawwif, Makan 3x Sehari, Perlengkapan VIP, City Tour Thaif, Kereta Cepat Haramain', 
+    foto: '/images/Paket%209%20hari%20bintang%204.png',
+    deskripsi: 'Promo Umrah Syawal 1445 H dengan akomodasi hotel bintang 4, penerbangan langsung Saudi Arabian Airlines, dan free City Tour Thaif serta Kereta Cepat Haramain.' 
+  },
+  { 
+    nama: 'Umrah Syawal 1445 H - Paket 12 Hari', 
+    nama_paket: 'Umrah Syawal 1445 H - Paket 12 Hari', 
     kategori: 'Umrah Plus', 
-    harga: 38500000, 
+    harga: 34500000, 
     brand: 'Badar', 
     durasi_hari: 12, 
-    fasilitas: 'Hotel Bintang 4, City Tour Turki, Tiket PP, Visa Umrah & Turki, Muthawwif, Makan 3x Sehari, Perlengkapan VIP', 
-    foto: 'https://images.unsplash.com/photo-1527838832700-50592524df7e?q=80&w=600',
-    deskripsi: 'Rasakan keindahan Turki dipadukan dengan ibadah umrah yang khusyuk. Menikmati ziarah bersejarah di Istanbul dan kota suci.' 
+    fasilitas: 'Hotel Bintang 4, City Tour Turki, Tiket PP, Visa Umrah, Muthawwif, Makan 3x Sehari, Perlengkapan VIP, City Tour Thaif, Kereta Cepat Haramain', 
+    foto: '/images/Paket%2012%20hari.png',
+    deskripsi: 'Paket perjalanan Umrah selama 12 hari penuh dengan kenyamanan ekstra, akomodasi bintang 4, direct flight, dan program ziarah lengkap di Makkah, Madinah, serta Thaif.' 
   },
   { 
-    nama: 'Umrah Eksklusif VIP 10 Hari', 
-    nama_paket: 'Umrah Eksklusif VIP 10 Hari', 
+    nama: 'Umrah Syawal 1445 H - Paket 9 Hari Bintang 5', 
+    nama_paket: 'Umrah Syawal 1445 H - Paket 9 Hari Bintang 5', 
     kategori: 'Umrah Eksklusif', 
-    harga: 52000000, 
+    harga: 36500000, 
     brand: 'Badar', 
-    durasi_hari: 10, 
-    fasilitas: 'Hotel Bintang 5 Ring 1, Tiket Business PP, Visa VIP, Lounge Eksklusif, Muthawwif Khusus, Makan 3x Menu Internasional', 
-    foto: 'https://images.unsplash.com/photo-1591604021695-0c69b7c05981?q=80&w=600',
-    deskripsi: 'Layanan kelas premium (VIP) dengan akomodasi hotel bintang 5 persis di depan halaman Masjidil Haram, penerbangan direct, dan pelayanan prioritas.' 
-  },
-  { 
-    nama: 'Umrah Ramadhan Full 15 Hari', 
-    nama_paket: 'Umrah Ramadhan Full 15 Hari', 
-    kategori: 'Umrah', 
-    harga: 45000000, 
-    brand: 'Badar', 
-    durasi_hari: 15, 
-    fasilitas: 'Hotel Bintang 4 Dekat Masjidil Haram, Tiket PP, Program Itikaf Ramadhan, Muthawwif, Menu Nusantara Sahur & Buka', 
-    foto: 'https://images.unsplash.com/photo-1604999333679-b86d54738315?q=80&w=600',
-    deskripsi: 'Menjalankan ibadah umrah penuh di bulan suci Ramadhan, menikmati malam-malam Lailatul Qadar di Makkah Al-Mukarramah.' 
-  },
-  { 
-    nama: 'Haji Khusus (ONH Plus)', 
-    nama_paket: 'Haji Khusus (ONH Plus)', 
-    kategori: 'Haji', 
-    harga: 165000000, 
-    brand: 'Badar', 
-    durasi_hari: 25, 
-    fasilitas: 'Hotel Bintang 5 Makkah/Madinah, Tenda Maktab VIP Arafah, Visa Haji Khusus Resmi, Muthawwif Pendamping, Makan Buffet', 
-    foto: 'https://images.unsplash.com/photo-1542856391-010fb87dcfed?q=80&w=600',
-    deskripsi: 'Ibadah Haji Khusus dengan kuota resmi Kemenag RI. Akomodasi maktab premium ring 1 saat wukuf di Arafah dan bermalam di Mina.' 
-  },
-  { 
-    nama: 'Umrah Hemat 8 Hari', 
-    nama_paket: 'Umrah Hemat 8 Hari', 
-    kategori: 'Umrah', 
-    harga: 23900000, 
-    brand: 'NWH', 
-    durasi_hari: 8, 
-    fasilitas: 'Hotel Bintang 3, Tiket PP, Visa Umrah Resmi, Muthawwif, Makan 3x Sehari, Perlengkapan Standar', 
-    foto: 'https://images.unsplash.com/photo-1564507592333-c60657eea523?q=80&w=600',
-    deskripsi: 'Pilihan ekonomis yang sangat cocok untuk keberangkatan rombongan keluarga atau majelis taklim dengan pelayanan yang tetap prima.' 
-  },
+    durasi_hari: 9, 
+    fasilitas: 'Hotel Bintang 5 Ring 1, Tiket Business PP, Visa VIP, Lounge Eksklusif, Muthawwif Khusus, Makan 3x Menu Internasional, City Tour Thaif, Kereta Cepat Haramain', 
+    foto: '/images/Paket%209%20hari%20bintang%205.png',
+    deskripsi: 'Nikmati kekhusyukan ibadah dengan akomodasi hotel bintang 5 premium (Anjum Makkah & Al Aqeeq Madinah), direct flight Saudi Arabian Airlines, plus free Kereta Cepat Haramain.' 
+  }
 ];
 
 function run(sql, params = []) {
@@ -189,7 +167,54 @@ async function main() {
     await ensureColumn('nwh_paket', 'durasi_hari', 'INTEGER');
     await ensureColumn('nwh_paket', 'fasilitas', 'TEXT');
     await ensureColumn('nwh_paket', 'foto', 'TEXT');
+
+    // === Booking Fee & Kuota (Fitur Baru) ===
+    await ensureColumn('nwh_paket', 'kuota_total', 'INTEGER DEFAULT 50');
+    await ensureColumn('nwh_paket', 'kuota_terpakai', 'INTEGER DEFAULT 0');
+    await ensureColumn('nwh_paket', 'kuota_locked', 'INTEGER DEFAULT 0');
+    await ensureColumn('nwh_pembayaran', 'booking_fee_confirmed', 'INTEGER DEFAULT 0');
+    await ensureColumn('nwh_pembayaran', 'slot_locked', 'INTEGER DEFAULT 0');
+    await ensureColumn('nwh_pembayaran', 'tipe_pembayaran', 'TEXT DEFAULT \'Reguler\'');
+
+    // === Threshold Logistik (Fitur Baru) ===
+    await ensureColumn('nwh_jamaah', 'status_logistik', "TEXT DEFAULT 'Belum Siap'");
+    await ensureColumn('nwh_jamaah', 'total_terbayar', 'REAL DEFAULT 0');
+    await ensureColumn('nwh_jamaah', 'tanggal_keberangkatan', 'DATE');
+    await ensureColumn('nwh_jamaah', 'tanggal_ambil_logistik', 'DATETIME');
+
+    // === Digital Consent (Fitur Baru) ===
+    await ensureColumn('nwh_jamaah', 'consent_syarat_ketentuan', 'INTEGER DEFAULT 0');
+    await ensureColumn('nwh_jamaah', 'consent_kebijakan_refund', 'INTEGER DEFAULT 0');
+    await ensureColumn('nwh_jamaah', 'consent_data_pribadi', 'INTEGER DEFAULT 0');
+    await ensureColumn('nwh_jamaah', 'consent_timestamp', 'DATETIME');
+    await ensureColumn('nwh_jamaah', 'consent_by_agent_id', 'TEXT');
+
+    // === Manifes Medis Khusus (Fitur Baru) ===
+    await ensureColumn('nwh_jamaah', 'butuh_kursi_roda', 'INTEGER DEFAULT 0');
+    await ensureColumn('nwh_jamaah', 'butuh_rawat_jalan', 'INTEGER DEFAULT 0');
+    await ensureColumn('nwh_jamaah', 'ibu_hamil', 'INTEGER DEFAULT 0');
+    await ensureColumn('nwh_jamaah', 'usia', 'INTEGER');
+    await ensureColumn('nwh_jamaah', 'golongan_darah', 'TEXT');
+    await ensureColumn('nwh_jamaah', 'catatan_medis_khusus', 'TEXT');
+
+    // === Extended Refund (Fitur Baru) ===
+    await ensureColumn('refund_requests', 'tanggal_keberangkatan', 'DATE');
+    await ensureColumn('refund_requests', 'total_terbayar', 'REAL DEFAULT 0');
+    await ensureColumn('refund_requests', 'jumlah_dihitung', 'REAL DEFAULT 0');
+    await ensureColumn('refund_requests', 'persentase_refund', 'REAL DEFAULT 0');
+    await ensureColumn('refund_requests', 'alasan_potongan', 'TEXT');
+    await ensureColumn('refund_requests', 'nama_rekening_tujuan', 'TEXT');
+    await ensureColumn('refund_requests', 'no_rekening_tujuan', 'TEXT');
+    await ensureColumn('refund_requests', 'nama_bank_tujuan', 'TEXT');
+    await ensureColumn('refund_requests', 'fraud_check_passed', 'INTEGER DEFAULT 0');
+    await ensureColumn('refund_requests', 'fraud_check_notes', 'TEXT');
+    await ensureColumn('refund_requests', 'sla_deadline', 'DATE');
+    await ensureColumn('refund_requests', 'tanggal_diproses', 'DATE');
+
+    // === Kesehatan label (rename Kritis) ===
+    await ensureColumn('nwh_jamaah_kesehatan', 'label_perhatian', "TEXT DEFAULT 'Normal'");
   };
+
 
   await ensureAll();
 

@@ -31,7 +31,16 @@ const ManajemenJamaahPage = () => {
     email: '', 
     telepon: '', 
     paket: 'Umrah Standar', 
-    tanggal_pendaftaran: ''
+    tanggal_pendaftaran: '',
+    consent_syarat_ketentuan: 0,
+    consent_kebijakan_refund: 0,
+    consent_data_pribadi: 0,
+    butuh_kursi_roda: 0,
+    butuh_rawat_jalan: 0,
+    ibu_hamil: 0,
+    usia: '',
+    golongan_darah: 'A',
+    catatan_medis_khusus: ''
   });
   const [errors, setErrors] = useState({});
 
@@ -84,7 +93,16 @@ const ManajemenJamaahPage = () => {
         email: jamaah.email || '',
         telepon: jamaah.telepon || '',
         paket: jamaah.paket || 'Umrah Standar',
-        tanggal_pendaftaran: jamaah.tanggal_pendaftaran ? jamaah.tanggal_pendaftaran.split(' ')[0] : new Date().toISOString().split('T')[0]
+        tanggal_pendaftaran: jamaah.tanggal_pendaftaran ? jamaah.tanggal_pendaftaran.split(' ')[0] : new Date().toISOString().split('T')[0],
+        consent_syarat_ketentuan: jamaah.consent_syarat_ketentuan || 0,
+        consent_kebijakan_refund: jamaah.consent_kebijakan_refund || 0,
+        consent_data_pribadi: jamaah.consent_data_pribadi || 0,
+        butuh_kursi_roda: jamaah.butuh_kursi_roda || 0,
+        butuh_rawat_jalan: jamaah.butuh_rawat_jalan || 0,
+        ibu_hamil: jamaah.ibu_hamil || 0,
+        usia: jamaah.usia || '',
+        golongan_darah: jamaah.golongan_darah || 'A',
+        catatan_medis_khusus: jamaah.catatan_medis_khusus || ''
       });
     } else {
       setEditingId(null);
@@ -93,7 +111,16 @@ const ManajemenJamaahPage = () => {
         email: '',
         telepon: '',
         paket: paketOptions[0] || 'Umrah Reguler 9 Hari',
-        tanggal_pendaftaran: new Date().toISOString().split('T')[0]
+        tanggal_pendaftaran: new Date().toISOString().split('T')[0],
+        consent_syarat_ketentuan: 0,
+        consent_kebijakan_refund: 0,
+        consent_data_pribadi: 0,
+        butuh_kursi_roda: 0,
+        butuh_rawat_jalan: 0,
+        ibu_hamil: 0,
+        usia: '',
+        golongan_darah: 'A',
+        catatan_medis_khusus: ''
       });
     }
     setIsFormOpen(true);
@@ -108,6 +135,13 @@ const ManajemenJamaahPage = () => {
     if (!formData.telepon.trim()) newErrors.telepon = 'No telepon wajib diisi';
     if (!formData.tanggal_pendaftaran) newErrors.tanggal_pendaftaran = 'Tanggal daftar wajib diisi';
     
+    // For new registrations only, enforce digital consent checklist
+    if (!editingId) {
+      if (!formData.consent_syarat_ketentuan || !formData.consent_kebijakan_refund || !formData.consent_data_pribadi) {
+        newErrors.consent = 'Semua persetujuan digital wajib dicentang sebelum submit';
+      }
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -116,26 +150,34 @@ const ManajemenJamaahPage = () => {
     if (!validateForm()) return;
 
     try {
+      const payload = {
+        nama: formData.nama,
+        email: formData.email,
+        telepon: formData.telepon,
+        paket: formData.paket,
+        tanggal_pendaftaran: `${formData.tanggal_pendaftaran} 00:00:00.000Z`,
+        butuh_kursi_roda: formData.butuh_kursi_roda ? 1 : 0,
+        butuh_rawat_jalan: formData.butuh_rawat_jalan ? 1 : 0,
+        ibu_hamil: formData.ibu_hamil ? 1 : 0,
+        usia: formData.usia ? parseInt(formData.usia) : null,
+        golongan_darah: formData.golongan_darah,
+        catatan_medis_khusus: formData.catatan_medis_khusus
+      };
+
       if (editingId) {
-        await pb.collection('nwh_jamaah').update(editingId, {
-          nama: formData.nama,
-          email: formData.email,
-          telepon: formData.telepon,
-          paket: formData.paket,
-          tanggal_pendaftaran: `${formData.tanggal_pendaftaran} 00:00:00.000Z`
-        }, { $autoCancel: false });
+        await pb.collection('nwh_jamaah').update(editingId, payload, { $autoCancel: false });
         toast.success('Data jamaah berhasil diperbarui');
       } else {
         await pb.collection('nwh_jamaah').create({
-          nama: formData.nama,
-          email: formData.email,
-          telepon: formData.telepon,
-          paket: formData.paket,
-          tanggal_pendaftaran: `${formData.tanggal_pendaftaran} 00:00:00.000Z`,
+          ...payload,
           nup: `NUP-${Date.now()}`,
           status: 'proses',
           status_pembayaran: 'Pending',
-          agen_id: agentId || currentUser?.id || ''
+          status_logistik: 'Belum Siap',
+          agen_id: agentId || currentUser?.id || '',
+          consent_syarat_ketentuan: formData.consent_syarat_ketentuan ? 1 : 0,
+          consent_kebijakan_refund: formData.consent_kebijakan_refund ? 1 : 0,
+          consent_data_pribadi: formData.consent_data_pribadi ? 1 : 0
         }, { $autoCancel: false });
         toast.success('Jamaah baru berhasil ditambahkan');
       }
@@ -143,7 +185,7 @@ const ManajemenJamaahPage = () => {
       fetchJamaah();
     } catch (error) {
       console.error(error);
-      toast.error('Terjadi kesalahan saat menyimpan data.');
+      toast.error(error.message || 'Terjadi kesalahan saat menyimpan data.');
     }
   };
 
@@ -172,7 +214,7 @@ const ManajemenJamaahPage = () => {
       <div className="bg-gradient-to-b from-[hsl(var(--header-bg-light))] to-[hsl(var(--header-bg-white))] rounded-lg border border-[hsl(var(--header-border-color))] p-8 mb-6 flex flex-col md:flex-row gap-6 justify-between items-start md:items-center animate-fade-in">
         <div className="flex-1">
           <h1 className="text-3xl font-bold text-gray-900">Manajemen Jamaah</h1>
-          <p className="text-sm text-gray-600 mt-2">Kelola data jamaah, pendaftaran, dan informasi kontak.</p>
+          <p className="text-sm text-gray-600 mt-2">Kelola data jamaah, pendaftaran, dan kebutuhan medis khusus.</p>
         </div>
 
         <div className="flex flex-col md:flex-row gap-3 w-full md:w-auto">
@@ -252,6 +294,7 @@ const ManajemenJamaahPage = () => {
                   <th className="px-6 py-4 font-bold">Paket</th>
                   <th className="px-6 py-4 font-bold">Tanggal Daftar</th>
                   <th className="px-6 py-4 font-bold">Status</th>
+                  <th className="px-6 py-4 font-bold">Logistik</th>
                   <th className="px-6 py-4 font-bold text-center">Aksi</th>
                 </tr>
               </thead>
@@ -263,6 +306,18 @@ const ManajemenJamaahPage = () => {
                       <td className="px-6 py-4">
                         <p className="font-bold text-gray-900">{item.nama}</p>
                         <p className="text-xs text-gray-500">{item.telepon} {item.email ? `• ${item.email}` : ''}</p>
+                        {/* Ikon penanda kebutuhan medis khusus */}
+                        <div className="flex gap-1.5 mt-1">
+                          {item.butuh_kursi_roda === 1 && (
+                            <span className="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.2 rounded font-medium">Kursi Roda</span>
+                          )}
+                          {item.butuh_rawat_jalan === 1 && (
+                            <span className="text-[10px] bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.2 rounded font-medium">Rawat Jalan</span>
+                          )}
+                          {item.ibu_hamil === 1 && (
+                            <span className="text-[10px] bg-pink-50 text-pink-700 border border-pink-200 px-1.5 py-0.2 rounded font-medium">Ibu Hamil</span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-6 py-4 text-sm font-medium text-gray-900">{item.paket}</td>
                       <td className="px-6 py-4 text-sm text-gray-500">
@@ -277,6 +332,15 @@ const ManajemenJamaahPage = () => {
                             : st === 'Cicilan' ? 'badge-info'
                             : st === 'Pending' ? 'badge-warning' : 'badge-danger';
                           return <span className={cls}>{st}</span>;
+                        })()}
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        {(() => {
+                          const log = item.status_logistik || 'Belum Siap';
+                          const cls = log === 'Siap Diambil' ? 'text-green-700 font-bold bg-green-50 px-2.5 py-1 rounded-full'
+                            : log === 'Sudah Diambil' ? 'text-gray-500 bg-gray-50 px-2.5 py-1 rounded-full'
+                            : 'text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full';
+                          return <span className={cls}>{log}</span>;
                         })()}
                       </td>
                       <td className="px-6 py-4 text-center">
@@ -301,7 +365,7 @@ const ManajemenJamaahPage = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="6" className="px-6 py-16 text-center">
+                    <td colSpan="7" className="px-6 py-16 text-center">
                       <div className="flex flex-col items-center justify-center text-gray-500">
                         <Search className="w-12 h-12 mb-4 text-gray-300" />
                         <p className="font-medium text-lg text-gray-900">Tidak ada jamaah ditemukan</p>
@@ -318,7 +382,7 @@ const ManajemenJamaahPage = () => {
 
       {/* Add/Edit Form Modal */}
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-md bg-white border-0 shadow-2xl rounded-2xl p-0 overflow-hidden">
+        <DialogContent className="sm:max-w-lg bg-white border-0 shadow-2xl rounded-2xl p-0 overflow-hidden max-h-[90vh] overflow-y-auto">
           <DialogHeader className="p-6 border-b border-gray-100 bg-gray-50/50">
             <DialogTitle className="text-xl font-bold text-gray-900">
               {editingId ? 'Edit Data Jamaah' : 'Tambah Jamaah Baru'}
@@ -362,29 +426,144 @@ const ManajemenJamaahPage = () => {
               </div>
             </div>
 
-            <div>
-              <label className="text-sm font-medium text-gray-900 mb-1.5 block">Pilihan Paket <span className="text-red-500">*</span></label>
-              <select 
-                className="w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 header-transition header-focus-state"
-                value={formData.paket}
-                onChange={e => setFormData({...formData, paket: e.target.value})}
-              >
-                {(paketOptions.length ? paketOptions : [formData.paket]).map(nama => (
-                  <option key={nama} value={nama}>{nama}</option>
-                ))}
-              </select>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-gray-900 mb-1.5 block">Pilihan Paket <span className="text-red-500">*</span></label>
+                <select 
+                  className="w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 header-transition header-focus-state"
+                  value={formData.paket}
+                  onChange={e => setFormData({...formData, paket: e.target.value})}
+                >
+                  {(paketOptions.length ? paketOptions : [formData.paket]).map(nama => (
+                    <option key={nama} value={nama}>{nama}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-gray-900 mb-1.5 block">Tanggal Daftar <span className="text-red-500">*</span></label>
+                <input 
+                  type="date" 
+                  className="w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 header-transition header-focus-state" 
+                  value={formData.tanggal_pendaftaran}
+                  onChange={e => setFormData({...formData, tanggal_pendaftaran: e.target.value})}
+                />
+                {errors.tanggal_pendaftaran && <p className="text-sm text-red-500 mt-1.5">{errors.tanggal_pendaftaran}</p>}
+              </div>
             </div>
 
-            <div>
-              <label className="text-sm font-medium text-gray-900 mb-1.5 block">Tanggal Daftar <span className="text-red-500">*</span></label>
-              <input 
-                type="date" 
-                className="w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 header-transition header-focus-state" 
-                value={formData.tanggal_pendaftaran}
-                onChange={e => setFormData({...formData, tanggal_pendaftaran: e.target.value})}
-              />
-              {errors.tanggal_pendaftaran && <p className="text-sm text-red-500 mt-1.5">{errors.tanggal_pendaftaran}</p>}
+            {/* SECTION MEDIS */}
+            <div className="border-t border-gray-100 pt-4 space-y-4">
+              <h4 className="text-sm font-bold text-gray-800">Manifes Medis & Kebutuhan Khusus</h4>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium text-gray-900 mb-1.5 block">Usia</label>
+                  <input 
+                    type="number" 
+                    className="w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 header-transition header-focus-state" 
+                    placeholder="Contoh: 45"
+                    value={formData.usia}
+                    onChange={e => setFormData({...formData, usia: e.target.value})}
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-900 mb-1.5 block">Golongan Darah</label>
+                  <select 
+                    className="w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 header-transition header-focus-state"
+                    value={formData.golongan_darah}
+                    onChange={e => setFormData({...formData, golongan_darah: e.target.value})}
+                  >
+                    <option value="A">A</option>
+                    <option value="B">B</option>
+                    <option value="AB">AB</option>
+                    <option value="O">O</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-4 pt-2">
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" 
+                    checked={formData.butuh_kursi_roda === 1}
+                    onChange={e => setFormData({...formData, butuh_kursi_roda: e.target.checked ? 1 : 0})}
+                  />
+                  Memerlukan Kursi Roda
+                </label>
+
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" 
+                    checked={formData.butuh_rawat_jalan === 1}
+                    onChange={e => setFormData({...formData, butuh_rawat_jalan: e.target.checked ? 1 : 0})}
+                  />
+                  Rawat Jalan Aktif
+                </label>
+
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" 
+                    checked={formData.ibu_hamil === 1}
+                    onChange={e => setFormData({...formData, ibu_hamil: e.target.checked ? 1 : 0})}
+                  />
+                  Ibu Hamil
+                </label>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-gray-900 mb-1.5 block">Catatan Medis Khusus</label>
+                <textarea 
+                  className="w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 header-transition header-focus-state h-20 resize-none" 
+                  placeholder="Riwayat penyakit, alergi obat/makanan, atau detail medis lainnya..."
+                  value={formData.catatan_medis_khusus}
+                  onChange={e => setFormData({...formData, catatan_medis_khusus: e.target.value})}
+                />
+              </div>
             </div>
+
+            {/* SECTION CONSENT (Only visible for new records) */}
+            {!editingId && (
+              <div className="border-t border-amber-100 bg-amber-50/50 p-4 rounded-xl space-y-3">
+                <h4 className="text-xs font-bold text-amber-800 uppercase tracking-wider">Digital Consent & Persetujuan</h4>
+                
+                <label className="flex items-start gap-2.5 text-xs text-gray-600 cursor-pointer leading-normal">
+                  <input 
+                    type="checkbox" 
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 mt-0.5" 
+                    checked={formData.consent_syarat_ketentuan === 1}
+                    onChange={e => setFormData({...formData, consent_syarat_ketentuan: e.target.checked ? 1 : 0})}
+                  />
+                  <span>Jamaah menyatakan menyetujui seluruh <strong>Syarat & Ketentuan</strong> perjalanan NWH. <span className="text-red-500">*</span></span>
+                </label>
+
+                <label className="flex items-start gap-2.5 text-xs text-gray-600 cursor-pointer leading-normal">
+                  <input 
+                    type="checkbox" 
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 mt-0.5" 
+                    checked={formData.consent_kebijakan_refund === 1}
+                    onChange={e => setFormData({...formData, consent_kebijakan_refund: e.target.checked ? 1 : 0})}
+                  />
+                  <span>Jamaah menyatakan mengerti dan menyetujui <strong>Kebijakan Refund</strong>/pembatalan. <span className="text-red-500">*</span></span>
+                </label>
+
+                <label className="flex items-start gap-2.5 text-xs text-gray-600 cursor-pointer leading-normal">
+                  <input 
+                    type="checkbox" 
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 mt-0.5" 
+                    checked={formData.consent_data_pribadi === 1}
+                    onChange={e => setFormData({...formData, consent_data_pribadi: e.target.checked ? 1 : 0})}
+                  />
+                  <span>Jamaah memberikan consent pemrosesan <strong>data pribadi</strong> untuk kelengkapan manifest penerbangan & visa. <span className="text-red-500">*</span></span>
+                </label>
+
+                {errors.consent && <p className="text-xs text-red-500 font-medium">{errors.consent}</p>}
+              </div>
+            )}
+
           </div>
           <DialogFooter className="p-6 border-t border-gray-100 bg-gray-50 flex gap-3 sm:justify-end">
             <button className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors" onClick={() => setIsFormOpen(false)}>Batal</button>

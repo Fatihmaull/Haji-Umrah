@@ -22,14 +22,20 @@ const AdminSettingsPage = () => {
     pencairan_komisi: true, 
     pendaftaran_agen: true 
   });
-  
+
+  const [companyNameId, setCompanyNameId] = useState(null);
+  const [phoneId, setPhoneId] = useState(null);
+  const [emailNotifId, setEmailNotifId] = useState(null);
+  const [addressId, setAddressId] = useState(null);
+  const [komisiRateId, setKomisiRateId] = useState(null);
+
   const [formData, setFormData] = useState({
-    nama_perusahaan: 'Nur Wisata Haramain',
+    nama_perusahaan: 'PT Bahana Optimal Mandiri',
     alamat: 'Jl. H. Djairy, RT.4/RW.2, Rw. Buaya, Kecamatan Cengkareng, Kota Jakarta Barat, Daerah Khusus Ibukota Jakarta 11740',
     telepon: '0813-9612-3988',
     email_notif: 'Nurrwisataharamain@gmail.com',
     komisi_rate: 10,
-    admin_whatsapp: '+62 813-9612-3988',
+    admin_whatsapp: '+6281396123988',
     tanggal_pencairan_komisi: 20,
     current_pass: '',
     new_pass: '',
@@ -65,6 +71,36 @@ const AdminSettingsPage = () => {
         if (pcRec) {
           setPencairanSettingId(pcRec.id);
           setFormData(prev => ({ ...prev, tanggal_pencairan_komisi: parseInt(pcRec.setting_value || pcRec.value) || 20 }));
+        }
+
+        const compRec = records.find(r => r.setting_key === 'nama_perusahaan' || r.key === 'nama_perusahaan');
+        if (compRec) {
+          setCompanyNameId(compRec.id);
+          setFormData(prev => ({ ...prev, nama_perusahaan: compRec.setting_value || compRec.value }));
+        }
+
+        const telRec = records.find(r => r.setting_key === 'telepon' || r.key === 'telepon');
+        if (telRec) {
+          setPhoneId(telRec.id);
+          setFormData(prev => ({ ...prev, telepon: telRec.setting_value || telRec.value }));
+        }
+
+        const mailRec = records.find(r => r.setting_key === 'email_notif' || r.key === 'email_notif');
+        if (mailRec) {
+          setEmailNotifId(mailRec.id);
+          setFormData(prev => ({ ...prev, email_notif: mailRec.setting_value || mailRec.value }));
+        }
+
+        const addrRec = records.find(r => r.setting_key === 'alamat' || r.key === 'alamat');
+        if (addrRec) {
+          setAddressId(addrRec.id);
+          setFormData(prev => ({ ...prev, alamat: addrRec.setting_value || addrRec.value }));
+        }
+
+        const komRec = records.find(r => r.setting_key === 'komisi_rate' || r.key === 'komisi_rate');
+        if (komRec) {
+          setKomisiRateId(komRec.id);
+          setFormData(prev => ({ ...prev, komisi_rate: parseFloat(komRec.setting_value || komRec.value) || 10 }));
         }
       } catch (err) {
         console.log("Settings fetch err", err);
@@ -108,25 +144,48 @@ const AdminSettingsPage = () => {
     }
   };
 
+  const saveSetting = async (id, key, value, desc) => {
+    if (id) {
+      await pb.collection('nwh_settings').update(id, {
+        setting_value: String(value),
+        updated_date: new Date().toISOString()
+      }, { $autoCancel: false });
+      return id;
+    } else {
+      const res = await pb.collection('nwh_settings').create({
+        setting_key: key,
+        setting_value: String(value),
+        description: desc
+      }, { $autoCancel: false });
+      return res.id;
+    }
+  };
+
   const handleSaveGeneral = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
-      if (pencairanSettingId) {
-        await pb.collection('nwh_settings').update(pencairanSettingId, {
-          setting_value: String(formData.tanggal_pencairan_komisi),
-          updated_date: new Date().toISOString()
-        }, { $autoCancel: false });
-      } else {
-        const res = await pb.collection('nwh_settings').create({
-          setting_key: 'tanggal_pencairan_komisi',
-          setting_value: String(formData.tanggal_pencairan_komisi),
-          description: 'Tanggal pencairan rutin komisi bulanan'
-        }, { $autoCancel: false });
-        setPencairanSettingId(res.id);
-      }
+      const pId = await saveSetting(pencairanSettingId, 'tanggal_pencairan_komisi', formData.tanggal_pencairan_komisi, 'Tanggal pencairan rutin komisi bulanan');
+      setPencairanSettingId(pId);
+
+      const cId = await saveSetting(companyNameId, 'nama_perusahaan', formData.nama_perusahaan, 'Nama Perusahaan');
+      setCompanyNameId(cId);
+
+      const phId = await saveSetting(phoneId, 'telepon', formData.telepon, 'Telepon CS');
+      setPhoneId(phId);
+
+      const emId = await saveSetting(emailNotifId, 'email_notif', formData.email_notif, 'Email Notifikasi Sistem');
+      setEmailNotifId(emId);
+
+      const adId = await saveSetting(addressId, 'alamat', formData.alamat, 'Alamat Kantor');
+      setAddressId(adId);
+
+      const koId = await saveSetting(komisiRateId, 'komisi_rate', formData.komisi_rate, 'Default Komisi Rate (%)');
+      setKomisiRateId(koId);
+
       toast.success('Pengaturan umum berhasil disimpan');
     } catch (err) {
+      console.error(err);
       toast.error('Gagal menyimpan pengaturan umum');
     } finally {
       setLoading(false);

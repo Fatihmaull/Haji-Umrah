@@ -70,7 +70,8 @@ const HealthGauge = ({ score, size = 160 }) => (
 const payScore = (s) => (s === 'Lunas' ? 100 : s === 'Cicilan' ? 55 : 20);
 const docFromKesiapan = (s) => (s === 'Siap Berangkat' ? { status: 'Lengkap', score: 100 } : s === 'Dalam Proses' ? { status: 'Dalam Proses', score: 60 } : { status: 'Belum Lengkap', score: 25 });
 const medScore = (s) => (s === 'Sehat' ? 100 : s === 'warning' ? 60 : 30);
-const healthLabel = (s) => (s === 'Sehat' ? 'Sehat' : s === 'warning' ? 'Perlu konsultasi' : 'Ada keluhan');
+const healthLabel = (s) => (s === 'Sehat' ? 'Sehat' : s === 'warning' ? 'Perlu Perhatian' : 'Sangat Perlu Perhatian');
+
 
 const mapJamaah = (j) => {
   const doc = docFromKesiapan(j.status_kesiapan);
@@ -257,9 +258,16 @@ const MonitoringJamaahPage = () => {
                       <span className="text-sm font-medium">{item.health_status}</span>
                     </div>
                     <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-rose-500 rounded-full" style={{ width: `${item.med_score}%` }}></div>
+                      <div 
+                        className={`h-full rounded-full ${
+                          item.health_status === 'Sangat Perlu Perhatian' ? 'bg-rose-500' :
+                          item.health_status === 'Perlu Perhatian' ? 'bg-amber-500' : 'bg-emerald-500'
+                        }`} 
+                        style={{ width: `${item.med_score}%` }}
+                      ></div>
                     </div>
                   </td>
+
                   <td className="p-4">
                     {item.issues.length > 0 ? (
                       <div className="flex flex-col gap-1">

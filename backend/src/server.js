@@ -69,6 +69,10 @@ app.use('/api/pencairan', pencairanRoutes);
 // Notifications API
 app.use('/api/notifications', notificationsRoutes);
 
+// Refund Engine API
+const refundRoutes = require('./routes/refund');
+app.use('/api/refund', refundRoutes);
+
 // Temporary Diagnostic API
 app.get('/api/diag-files', (req, res) => {
   const fs = require('fs');

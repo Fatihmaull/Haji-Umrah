@@ -40,6 +40,10 @@ import AdminProspekPage from '@/pages/AdminProspekPage.jsx';
 import AdminKomisiLaporanPage from '@/pages/AdminKomisiLaporanPage.jsx';
 import AdminReviewPage from '@/pages/AdminReviewPage.jsx';
 import AdminSettingsPage from '@/pages/AdminSettingsPage.jsx';
+import AdminRefundManagementPage from '@/pages/AdminRefundManagementPage.jsx';
+import LogistikManifesPage from '@/pages/LogistikManifesPage.jsx';
+import ManifesMedisPage from '@/pages/ManifesMedisPage.jsx';
+
 
 // New Admin Monitoring Pages
 import AdminAgentMonitoringPage from '@/pages/AdminAgentMonitoringPage.jsx';
@@ -98,6 +102,10 @@ const AppContent = () => {
         <Route path="/admin/komisi-laporan" element={<ProtectedAdminRoute><AdminKomisiLaporanPage /></ProtectedAdminRoute>} />
         <Route path="/admin/review" element={<ProtectedAdminRoute><AdminReviewPage /></ProtectedAdminRoute>} />
         <Route path="/admin/settings" element={<ProtectedAdminRoute><AdminSettingsPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/refund" element={<ProtectedAdminRoute><AdminRefundManagementPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/logistik-manifes" element={<ProtectedAdminRoute><LogistikManifesPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/manifes-medis" element={<ProtectedAdminRoute><ManifesMedisPage /></ProtectedAdminRoute>} />
+
         
         {/* New Admin Monitoring Routes */}
         <Route path="/admin/agents" element={<ProtectedAdminRoute><AdminAgentMonitoringPage /></ProtectedAdminRoute>} />
