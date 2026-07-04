@@ -14,7 +14,6 @@ const ModernSidebar = ({ isOpen, setIsOpen }) => {
     { name: 'Manajemen Pembayaran', path: '/manajemen-pembayaran', icon: CreditCard },
     { name: 'Komisi & Finance', path: '/komisi-finance', icon: DollarSign },
     { name: 'Dokumen', path: '/dokumen', icon: FileText },
-    { name: 'Manajemen Paket', path: '/manajemen-paket', icon: Package },
     { name: 'Profil Agen', path: '/profil-agen', icon: User },
   ];
 

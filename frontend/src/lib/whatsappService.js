@@ -23,8 +23,12 @@ export const getAdminWhatsappNumber = async () => {
  * @returns {string} - WhatsApp URL
  */
 export const generateWhatsappLink = (phone, message) => {
-  // Clean phone number (remove +, spaces, dashes)
-  const cleanPhone = phone.replace(/[\s\-\+]/g, '');
+  if (!phone) return '#';
+  // Clean phone number (remove +, spaces, dashes, parentheses)
+  let cleanPhone = phone.replace(/[\s\-\+\(\)]/g, '');
+  if (cleanPhone.startsWith('0')) {
+    cleanPhone = '62' + cleanPhone.slice(1);
+  }
   const encodedMessage = encodeURIComponent(message);
   return `https://wa.me/${cleanPhone}?text=${encodedMessage}`;
 };

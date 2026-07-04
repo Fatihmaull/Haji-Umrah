@@ -4,6 +4,7 @@ import PublicLayout from '@/components/PublicLayout.jsx';
 import { motion } from 'framer-motion';
 import { ArrowRight, MapPin, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useSettings } from '@/hooks/useSettings.js';
 
 const catalogItems = [
   {
@@ -29,10 +30,10 @@ const catalogItems = [
   },
   {
     id: 4,
-    title: 'City Tour Bersejarah',
-    description: 'Menelusuri jejak sejarah Islam dengan armada eksklusif.',
-    image: 'https://horizons-cdn.hostinger.com/a8baaf03-3808-4912-83f4-5cdb9f3cace8/1ad61294a1153b0c37605c8f1ecd0036.jpg',
-    span: 'col-span-1 row-span-1'
+    title: 'Ziarah Sejarah Islam',
+    description: 'Mengunjungi Jabal Nur, Jabal Tsur, Arafah, Muzdalifah, dan Mina.',
+    image: 'https://horizons-cdn.hostinger.com/a8baaf03-3808-4912-83f4-5cdb9f3cace8/22f18f1f50a80e14dbcb4ad624ef84a6.jpg',
+    span: 'col-span-1 md:col-span-2 row-span-1'
   },
   {
     id: 5,
@@ -51,6 +52,18 @@ const catalogItems = [
 ];
 
 const PaketKatalogPage = () => {
+  const { settings } = useSettings();
+
+  const getWaLink = (num, text = '') => {
+    if (!num) return '#';
+    let clean = num.replace(/[\s\-\(\)\+]/g, '');
+    if (clean.startsWith('0')) {
+      clean = '62' + clean.slice(1);
+    }
+    const query = text ? `?text=${encodeURIComponent(text)}` : '';
+    return `https://wa.me/${clean}${query}`;
+  };
+
   return (
     <PublicLayout>
       <Helmet>
@@ -91,7 +104,7 @@ const PaketKatalogPage = () => {
                     <Link to="/paket" className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] rounded-lg hover:brightness-110 transition-all">
                       Lihat Detail
                     </Link>
-                    <a href="https://wa.me/6281396123988" className="inline-flex items-center justify-center w-10 h-10 bg-white/20 text-white rounded-lg hover:bg-white/30 transition-all backdrop-blur-sm" aria-label="Hubungi Kami">
+                    <a href={getWaLink(settings.admin_whatsapp || settings.telepon, "Halo BOM, saya ingin bertanya mengenai paket perjalanan")} className="inline-flex items-center justify-center w-10 h-10 bg-white/20 text-white rounded-lg hover:bg-white/30 transition-all backdrop-blur-sm" aria-label="Hubungi Kami">
                       <Phone className="w-4 h-4" />
                     </a>
                   </div>
@@ -108,7 +121,7 @@ const PaketKatalogPage = () => {
               </p>
             </div>
             <div className="flex-shrink-0">
-              <a href="https://wa.me/6281396123988" className="bom-btn-primary text-lg px-8">
+              <a href={getWaLink(settings.admin_whatsapp || settings.telepon, "Halo BOM, saya ingin konsultasi mengenai rencana ibadah")} className="bom-btn-primary text-lg px-8">
                 Konsultasi Sekarang <ArrowRight className="w-5 h-5 ml-2 inline" />
               </a>
             </div>

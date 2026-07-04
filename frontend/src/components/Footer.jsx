@@ -8,6 +8,16 @@ import { useSettings } from '@/hooks/useSettings.js';
 const Footer = () => {
   const { settings } = useSettings();
 
+  const getWaLink = (num, text = '') => {
+    if (!num) return '#';
+    let clean = num.replace(/[\s\-\(\)\+]/g, '');
+    if (clean.startsWith('0')) {
+      clean = '62' + clean.slice(1);
+    }
+    const query = text ? `?text=${encodeURIComponent(text)}` : '';
+    return `https://wa.me/${clean}${query}`;
+  };
+
   return (
     <footer className="bg-[hsl(var(--secondary))] text-white pt-20 pb-10 border-t border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -58,7 +68,7 @@ const Footer = () => {
               </li>
               <li className="flex items-center gap-3 text-sm text-white/70">
                 <Phone className="w-5 h-5 text-[hsl(var(--primary))] shrink-0" />
-                <a href={`https://wa.me/${settings.admin_whatsapp?.replace(/[\s\+\-]/g, '')}`} className="hover:text-[hsl(var(--primary))] transition-colors">{settings.telepon}</a>
+                <a href={getWaLink(settings.admin_whatsapp || settings.telepon, "Assalamualaikum Admin BOM")} className="hover:text-[hsl(var(--primary))] transition-colors">{settings.telepon}</a>
               </li>
               <li className="flex items-center gap-3 text-sm text-white/70">
                 <Mail className="w-5 h-5 text-[hsl(var(--primary))] shrink-0" />

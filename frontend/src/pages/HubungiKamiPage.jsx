@@ -8,6 +8,17 @@ import { useSettings } from '@/hooks/useSettings.js';
 
 const HubungiKamiPage = () => {
   const { settings } = useSettings();
+
+  const getWaLink = (num, text = '') => {
+    if (!num) return '#';
+    let clean = num.replace(/[\s\-\(\)\+]/g, '');
+    if (clean.startsWith('0')) {
+      clean = '62' + clean.slice(1);
+    }
+    const query = text ? `?text=${encodeURIComponent(text)}` : '';
+    return `https://wa.me/${clean}${query}`;
+  };
+
   const [formData, setFormData] = useState({
     nama: '',
     email: '',
@@ -76,7 +87,7 @@ const HubungiKamiPage = () => {
                   </div>
                   <div>
                     <h4 className="text-xl font-bold text-[hsl(var(--secondary))] mb-2">WhatsApp Konsultan</h4>
-                    <a href={`https://wa.me/${settings.admin_whatsapp?.replace(/[\s\+\-]/g, '')}`} target="_blank" rel="noreferrer" className="text-lg font-semibold text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors block">
+                    <a href={getWaLink(settings.admin_whatsapp || settings.telepon, "Halo BOM, saya ingin menghubungi konsultan")} target="_blank" rel="noreferrer" className="text-lg font-semibold text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors block">
                       {settings.telepon}
                     </a>
                   </div>

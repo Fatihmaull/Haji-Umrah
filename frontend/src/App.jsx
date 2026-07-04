@@ -128,7 +128,6 @@ const AppContent = () => {
         <Route path="/komisi-finance" element={<ProtectedRoute><KomisiPage /></ProtectedRoute>} />
         <Route path="/dokumen" element={<ProtectedRoute><DocumentUploadPage /></ProtectedRoute>} />
         <Route path="/profil-agen" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-        <Route path="/manajemen-paket" element={<ProtectedRoute><ManajemenPaketPage /></ProtectedRoute>} />
         
         {/* Phase 1 Growth Routes */}
         <Route path="/pipeline-penjualan" element={<ProtectedRoute><PipelinePenjualanPage /></ProtectedRoute>} />

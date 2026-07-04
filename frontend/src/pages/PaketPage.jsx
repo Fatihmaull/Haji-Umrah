@@ -5,14 +5,26 @@ import pb from '@/lib/pocketbaseClient.js';
 import { Phone, Calendar, Clock, CheckCircle2, Search, SlidersHorizontal } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { useSettings } from '@/hooks/useSettings.js';
 
 const formatRp = (value) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(value);
 
 const PaketPage = () => {
+  const { settings } = useSettings();
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [brandFilter, setBrandFilter] = useState('ALL');
+
+  const getWaLink = (num, text = '') => {
+    if (!num) return '#';
+    let clean = num.replace(/[\s\-\(\)\+]/g, '');
+    if (clean.startsWith('0')) {
+      clean = '62' + clean.slice(1);
+    }
+    const query = text ? `?text=${encodeURIComponent(text)}` : '';
+    return `https://wa.me/${clean}${query}`;
+  };
 
   useEffect(() => {
     const fetchPackages = async () => {
@@ -157,7 +169,7 @@ const PaketPage = () => {
                             </button>
                           </DialogTrigger>
                           <a 
-                            href={`https://wa.me/6281396123988?text=Halo%20BOM,%20saya%20tertarik%20dengan%20${encodeURIComponent(pkg.nama_paket)}`} 
+                            href={getWaLink(settings.admin_whatsapp || settings.telepon, `Halo BOM, saya tertarik dengan ${pkg.nama_paket}`)} 
                             target="_blank" 
                             rel="noreferrer" 
                             className="flex-1 bom-btn-primary py-3"
@@ -210,7 +222,7 @@ const PaketPage = () => {
                       </div>
 
                       <a 
-                        href={`https://wa.me/6281396123988?text=Halo%20BOM,%20saya%20ingin%20mendaftar%20${encodeURIComponent(pkg.nama_paket)}`} 
+                        href={getWaLink(settings.admin_whatsapp || settings.telepon, `Halo BOM, saya ingin mendaftar ${pkg.nama_paket}`)} 
                         target="_blank" 
                         rel="noreferrer" 
                         className="w-full bom-btn-primary py-4 text-lg justify-center shadow-xl shadow-[hsl(var(--primary))]/20"
