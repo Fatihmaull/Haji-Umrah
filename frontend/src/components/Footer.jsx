@@ -68,7 +68,7 @@ const Footer = () => {
               </li>
               <li className="flex items-center gap-3 text-sm text-white/70">
                 <Phone className="w-5 h-5 text-[hsl(var(--primary))] shrink-0" />
-                <a href={getWaLink(settings.admin_whatsapp || settings.telepon, "Assalamualaikum Admin BOM")} className="hover:text-[hsl(var(--primary))] transition-colors">{settings.telepon}</a>
+                <a href={getWaLink(settings.admin_whatsapp || settings.telepon, "Assalamualaikum Admin BOM")} className="hover:text-[hsl(var(--primary))] transition-colors">{settings.admin_whatsapp || settings.telepon}</a>
               </li>
               <li className="flex items-center gap-3 text-sm text-white/70">
                 <Mail className="w-5 h-5 text-[hsl(var(--primary))] shrink-0" />

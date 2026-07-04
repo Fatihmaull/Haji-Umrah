@@ -88,7 +88,7 @@ const HubungiKamiPage = () => {
                   <div>
                     <h4 className="text-xl font-bold text-[hsl(var(--secondary))] mb-2">WhatsApp Konsultan</h4>
                     <a href={getWaLink(settings.admin_whatsapp || settings.telepon, "Halo BOM, saya ingin menghubungi konsultan")} target="_blank" rel="noreferrer" className="text-lg font-semibold text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors block">
-                      {settings.telepon}
+                      {settings.admin_whatsapp || settings.telepon}
                     </a>
                   </div>
                 </div>
