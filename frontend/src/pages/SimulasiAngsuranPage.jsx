@@ -26,9 +26,10 @@ const SimulasiAngsuranPage = () => {
     const fetchPaket = async () => {
       try {
         const records = await pb.collection('nwh_paket').getFullList({ $autoCancel: false });
-        setPaketList(records);
-        if (records.length > 0) {
-          setForm(f => ({ ...f, paketId: records[0].id, harga: records[0].harga_base }));
+        const activeRecords = records.filter(r => r.status !== 'suspended' && r.status !== 'nonactive');
+        setPaketList(activeRecords);
+        if (activeRecords.length > 0) {
+          setForm(f => ({ ...f, paketId: activeRecords[0].id, harga: activeRecords[0].harga_base }));
         }
       } catch (error) {
         console.error(error);

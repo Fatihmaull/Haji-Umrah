@@ -4,6 +4,45 @@ const db = require('../db');
 const { authenticateToken } = require('../middleware/auth');
 const { sendNotification } = require('../utils/emailService');
 
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+
+// Ensure uploads folder exists in backend root
+const uploadsDir = path.join(__dirname, '../../uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+    cb(null, uniqueSuffix + path.extname(file.originalname));
+  }
+});
+
+const upload = multer({ storage });
+
+const uploadMiddleware = (req, res, next) => {
+  const contentType = req.headers['content-type'] || '';
+  if (contentType.includes('multipart/form-data')) {
+    upload.any()(req, res, (err) => {
+      if (err) return res.status(400).json({ message: 'Gagal memproses upload file', error: err.message });
+      if (req.files) {
+        req.files.forEach(file => {
+          req.body[file.fieldname] = `/uploads/${file.filename}`;
+        });
+      }
+      next();
+    });
+  } else {
+    next();
+  }
+};
+
 // ------------------------------------------------------------------
 // Helpers: table & column introspection (cached)
 // ------------------------------------------------------------------
@@ -180,6 +219,7 @@ function toRecord(row, col) {
     record.durasi_hari = (row.durasi_hari !== undefined && row.durasi_hari !== null) ? row.durasi_hari : (row.nama ? parseInt(row.nama.match(/(\d+)\s*Hari/i)?.[1] || 9) : 9);
     record.fasilitas = row.fasilitas || 'Hotel Bintang, Tiket Pesawat, Visa, Pemandu';
     record.foto = row.foto || '';
+    record.flyer = row.flyer || '';
   }
 
   return record;
@@ -417,7 +457,7 @@ router.get('/:col/records/:id', (req, res) => {
 });
 
 // POST create
-router.post('/:col/records', (req, res) => {
+router.post('/:col/records', uploadMiddleware, (req, res) => {
   const { col } = req.params;
   const data = req.body || {};
 
@@ -561,7 +601,7 @@ function afterAgentApproved(agentId, cb) {
 }
 
 // PATCH update
-router.patch('/:col/records/:id', authenticateToken, (req, res) => {
+router.patch('/:col/records/:id', authenticateToken, uploadMiddleware, (req, res) => {
   const { col, id } = req.params;
   const updates = req.body || {};
 
@@ -731,6 +771,10 @@ router.delete('/:col/records/:id', authenticateToken, (req, res) => {
   const { col, id } = req.params;
   isAllowed(col, (ok) => {
     if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
+
+    if (col === 'nwh_paket') {
+      return res.status(400).json({ message: 'Paket tidak dapat dihapus untuk menjaga data audit, silakan ubah status paket menjadi suspended.' });
+    }
 
     db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (err, row) => {
       if (err || !row) return res.status(404).json({ message: 'Record tidak ditemukan' });

@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS nwh_paket (
     durasi_hari INTEGER,
     fasilitas TEXT,
     foto TEXT,
+    flyer TEXT,
     status TEXT DEFAULT 'active',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP

@@ -49,7 +49,8 @@ const ManajemenJamaahPage = () => {
     (async () => {
       try {
         const paket = await pb.collection('nwh_paket').getFullList({ $autoCancel: false });
-        setPaketOptions(paket.map(p => p.nama).filter(Boolean));
+        const activePakets = paket.filter(p => p.status !== 'suspended' && p.status !== 'nonactive');
+        setPaketOptions(activePakets.map(p => p.nama_paket || p.nama).filter(Boolean));
       } catch (e) { /* opsi paket opsional */ }
     })();
   }, []);

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Users, ShoppingCart, CreditCard, DollarSign, FileText, User, Cone as Funnel, Trophy, MapPin, Heart, LogOut, X, ShieldAlert } from 'lucide-react';
+import { BarChart3, Users, ShoppingCart, CreditCard, DollarSign, FileText, User, Cone as Funnel, Trophy, MapPin, Heart, LogOut, X, ShieldAlert, Package } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 
 const ModernSidebar = ({ isOpen, setIsOpen }) => {
@@ -14,6 +14,7 @@ const ModernSidebar = ({ isOpen, setIsOpen }) => {
     { name: 'Manajemen Pembayaran', path: '/manajemen-pembayaran', icon: CreditCard },
     { name: 'Komisi & Finance', path: '/komisi-finance', icon: DollarSign },
     { name: 'Dokumen', path: '/dokumen', icon: FileText },
+    { name: 'Manajemen Paket', path: '/manajemen-paket', icon: Package },
     { name: 'Profil Agen', path: '/profil-agen', icon: User },
   ];
 

@@ -22,6 +22,7 @@ const AdminLayout = ({ children }) => {
     { name: 'Refund & Pembatalan', path: '/admin/refund', icon: RotateCcw },
     { name: 'Logistik Manifes', path: '/admin/logistik-manifes', icon: Package },
     { name: 'Manifes Medis', path: '/admin/manifes-medis', icon: Stethoscope },
+    { name: 'Master Paket', path: '/admin/paket', icon: Package },
     { name: 'Settings Admin', path: '/admin/settings', icon: Settings },
   ];
 

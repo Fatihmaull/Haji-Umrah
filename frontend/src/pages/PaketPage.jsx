@@ -32,6 +32,7 @@ const PaketPage = () => {
   }, []);
 
   const filteredPackages = packages.filter(pkg => {
+    if (pkg.status === 'suspended' || pkg.status === 'nonactive') return false;
     const matchesSearch = (pkg.nama_paket || pkg.nama || '').toLowerCase().includes(search.toLowerCase());
     const matchesBrand = brandFilter === 'ALL' || (pkg.brand || '').toLowerCase() === brandFilter.toLowerCase();
     return matchesSearch && matchesBrand;

@@ -110,12 +110,13 @@ app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   next();
 });
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 app.use(express.static(path.join(__dirname, '../../frontend/dist')));
 
 // Route fallback to React app (Single Page Application routing)
 // IMPORTANT: must NOT intercept /assets/ or static files will serve index.html
 app.get('*', (req, res, next) => {
-  if (req.path.startsWith('/api') || req.path.startsWith('/assets/')) {
+  if (req.path.startsWith('/api') || req.path.startsWith('/assets/') || req.path.startsWith('/uploads/')) {
     return next();
   }
   res.sendFile(path.join(__dirname, '../../frontend/dist/index.html'));

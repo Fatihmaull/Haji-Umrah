@@ -17,7 +17,8 @@ const StokUnitPage = () => {
       setLoading(true);
       try {
         const records = await pb.collection('nwh_paket').getFullList({ $autoCancel: false });
-        const enhancedData = records.map((p, i) => {
+        const activeRecords = records.filter(r => r.status !== 'suspended' && r.status !== 'nonactive');
+        const enhancedData = activeRecords.map((p, i) => {
           const totalQuota = 45 * (i+1); 
           const terjual = Math.floor(totalQuota * (Math.random() * 0.8 + 0.1));
           return {

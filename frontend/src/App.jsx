@@ -43,6 +43,7 @@ import AdminSettingsPage from '@/pages/AdminSettingsPage.jsx';
 import AdminRefundManagementPage from '@/pages/AdminRefundManagementPage.jsx';
 import LogistikManifesPage from '@/pages/LogistikManifesPage.jsx';
 import ManifesMedisPage from '@/pages/ManifesMedisPage.jsx';
+import ManajemenPaketPage from '@/pages/ManajemenPaketPage.jsx';
 
 
 // New Admin Monitoring Pages
@@ -105,6 +106,7 @@ const AppContent = () => {
         <Route path="/admin/refund" element={<ProtectedAdminRoute><AdminRefundManagementPage /></ProtectedAdminRoute>} />
         <Route path="/admin/logistik-manifes" element={<ProtectedAdminRoute><LogistikManifesPage /></ProtectedAdminRoute>} />
         <Route path="/admin/manifes-medis" element={<ProtectedAdminRoute><ManifesMedisPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/paket" element={<ProtectedAdminRoute><ManajemenPaketPage /></ProtectedAdminRoute>} />
 
         
         {/* New Admin Monitoring Routes */}
@@ -126,6 +128,7 @@ const AppContent = () => {
         <Route path="/komisi-finance" element={<ProtectedRoute><KomisiPage /></ProtectedRoute>} />
         <Route path="/dokumen" element={<ProtectedRoute><DocumentUploadPage /></ProtectedRoute>} />
         <Route path="/profil-agen" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+        <Route path="/manajemen-paket" element={<ProtectedRoute><ManajemenPaketPage /></ProtectedRoute>} />
         
         {/* Phase 1 Growth Routes */}
         <Route path="/pipeline-penjualan" element={<ProtectedRoute><PipelinePenjualanPage /></ProtectedRoute>} />

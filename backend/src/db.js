@@ -41,6 +41,7 @@ function ensureNewColumnsExist(cb) {
     { table: 'nwh_paket', column: 'durasi_hari', type: 'INTEGER' },
     { table: 'nwh_paket', column: 'fasilitas', type: 'TEXT' },
     { table: 'nwh_paket', column: 'foto', type: 'TEXT' },
+    { table: 'nwh_paket', column: 'flyer', type: 'TEXT' },
     { table: 'nwh_agents', column: 'temp_password', type: 'TEXT' }
   ];
   
