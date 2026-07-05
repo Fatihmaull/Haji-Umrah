@@ -284,7 +284,8 @@ router.post('/users/auth-with-password', (req, res) => {
               collectionId: 'users',
               collectionName: 'users',
               nama: user.full_name,
-              role: user.role
+              role: user.role,
+              referral_code: agent.referral_code
             },
             token
           });
@@ -326,25 +327,50 @@ router.post('/users/auth-refresh', authenticateToken, (req, res) => {
     (err, user) => {
       if (err || !user) return res.status(401).json({ message: 'User tidak ditemukan' });
 
-      const newToken = jwt.sign(
-        { userId: user.id, email: user.email, role: user.role },
-        process.env.JWT_SECRET || 'haji-umrah-jwt-secret-98765',
-        { expiresIn: '7d' }
-      );
+      if (user.role === 'agent') {
+        db.get('SELECT referral_code FROM nwh_agents WHERE user_id = ?', [user.id], (err, agent) => {
+          const newToken = jwt.sign(
+            { userId: user.id, email: user.email, role: user.role },
+            process.env.JWT_SECRET || 'haji-umrah-jwt-secret-98765',
+            { expiresIn: '7d' }
+          );
 
-      res.json({
-        record: {
-          id: user.id,
-          email: user.email,
-          created: new Date().toISOString(),
-          updated: new Date().toISOString(),
-          collectionId: 'users',
-          collectionName: 'users',
-          nama: user.full_name,
-          role: user.role
-        },
-        token: newToken
-      });
+          res.json({
+            record: {
+              id: user.id,
+              email: user.email,
+              created: new Date().toISOString(),
+              updated: new Date().toISOString(),
+              collectionId: 'users',
+              collectionName: 'users',
+              nama: user.full_name,
+              role: user.role,
+              referral_code: agent ? agent.referral_code : null
+            },
+            token: newToken
+          });
+        });
+      } else {
+        const newToken = jwt.sign(
+          { userId: user.id, email: user.email, role: user.role },
+          process.env.JWT_SECRET || 'haji-umrah-jwt-secret-98765',
+          { expiresIn: '7d' }
+        );
+
+        res.json({
+          record: {
+            id: user.id,
+            email: user.email,
+            created: new Date().toISOString(),
+            updated: new Date().toISOString(),
+            collectionId: 'users',
+            collectionName: 'users',
+            nama: user.full_name,
+            role: user.role
+          },
+          token: newToken
+        });
+      }
     }
   );
 });
