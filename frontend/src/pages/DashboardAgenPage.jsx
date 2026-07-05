@@ -29,25 +29,32 @@ const DashboardAgenPage = () => {
   const [stats, setStats] = useState(null);
   const [recentJamaah, setRecentJamaah] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [referralCode, setReferralCode] = useState(currentUser?.referral_code || '');
 
   useEffect(() => {
     const headers = { Authorization: `Bearer ${token}` };
 
     const fetchData = async () => {
       try {
-        const [jamaahRes, komisiRes, prospekRes] = await Promise.all([
+        const [jamaahRes, komisiRes, prospekRes, agentRes] = await Promise.all([
           fetch(`${API}/api/collections/nwh_jamaah/records?perPage=5&sort=-created`, { headers }),
           fetch(`${API}/api/collections/nwh_komisi/records?perPage=100`, { headers }),
           fetch(`${API}/api/collections/prospek_akad/records?perPage=100`, { headers }),
+          fetch(`${API}/api/collections/nwh_agents/records?filter=(user_id="${currentUser?.id}")`, { headers }),
         ]);
 
         const jamaahData = jamaahRes.ok ? await jamaahRes.json() : { items: [] };
         const komisiData = komisiRes.ok ? await komisiRes.json() : { items: [] };
         const prospekData = prospekRes.ok ? await prospekRes.json() : { items: [] };
+        const agentData = agentRes.ok ? await agentRes.json() : { items: [] };
 
         const jamaahItems = jamaahData.items || [];
         const komisiItems = komisiData.items || [];
         const prospekItems = prospekData.items || [];
+        
+        if (agentData.items && agentData.items.length > 0) {
+          setReferralCode(agentData.items[0].referral_code);
+        }
 
         const totalKomisi = komisiItems.reduce((s, k) => s + (k.jumlah_komisi || k.estimated_komisi || 0), 0);
         const komisiCair = komisiItems
@@ -103,8 +110,8 @@ const DashboardAgenPage = () => {
   };
 
   const handleCopyReferral = () => {
-    if (currentUser?.referral_code) {
-      const link = `${window.location.origin}/daftar?ref=${currentUser.referral_code}`;
+    if (referralCode) {
+      const link = `${window.location.origin}/daftar?ref=${referralCode}`;
       navigator.clipboard.writeText(link);
       toast.success('Link referral berhasil disalin!');
     } else {
@@ -132,10 +139,10 @@ const DashboardAgenPage = () => {
               </p>
             </div>
           </div>
-          {currentUser?.referral_code && (
+          {referralCode && (
             <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl border shadow-sm">
               <span className="text-sm text-[hsl(var(--muted-foreground))]">Referral Anda:</span>
-              <code className="font-bold text-[hsl(var(--primary))]">{currentUser.referral_code}</code>
+              <code className="font-bold text-[hsl(var(--primary))]">{referralCode}</code>
               <button 
                 onClick={handleCopyReferral}
                 className="ml-2 p-1.5 bg-gray-50 hover:bg-gray-100 text-gray-600 rounded-lg transition-colors"
