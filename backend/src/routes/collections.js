@@ -515,22 +515,31 @@ router.post('/:col/records', uploadMiddleware, (req, res) => {
               runPaymentSideEffects(data.jamaah_id, data.jumlah || 0, id);
             }
 
-            // Kirim Notifikasi jika Agen Baru mendaftar
+            // Kirim Notifikasi jika Agen Baru mendaftar atau auto-approve
             if (col === 'nwh_agents') {
-              sendNotification(
-                'pendaftaran_agen',
-                'Pendaftaran Kemitraan Agen Baru',
-                `<h3>Pendaftaran Agen Baru</h3>
-                 <p>Telah mendaftar calon agen kemitraan baru:</p>
-                 <ul>
-                   <li><strong>Nama Lengkap:</strong> ${record.nama}</li>
-                   <li><strong>Email:</strong> ${record.email}</li>
-                   <li><strong>Nomor Telepon:</strong> ${record.phone}</li>
-                   <li><strong>Alamat/Kota:</strong> ${record.alamat}, ${record.kota}</li>
-                   <li><strong>Waktu:</strong> ${new Date().toLocaleString('id-ID')}</li>
-                 </ul>
-                 <p>Silakan masuk ke halaman admin untuk meninjau dan melakukan persetujuan (approval).</p>`
-              );
+              if (record.approval_status === 'Approved') {
+                afterAgentApproved(id, () => {
+                  db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (uErr, upRow) => {
+                    res.status(201).json(toRecord(upRow, col));
+                  });
+                });
+                return; // Tunggu callback selesai
+              } else {
+                sendNotification(
+                  'pendaftaran_agen',
+                  'Pendaftaran Kemitraan Agen Baru',
+                  `<h3>Pendaftaran Agen Baru</h3>
+                   <p>Telah mendaftar calon agen kemitraan baru:</p>
+                   <ul>
+                     <li><strong>Nama Lengkap:</strong> ${record.nama}</li>
+                     <li><strong>Email:</strong> ${record.email}</li>
+                     <li><strong>Nomor Telepon:</strong> ${record.phone}</li>
+                     <li><strong>Alamat/Kota:</strong> ${record.alamat}, ${record.kota}</li>
+                     <li><strong>Waktu:</strong> ${new Date().toLocaleString('id-ID')}</li>
+                   </ul>
+                   <p>Silakan masuk ke halaman admin untuk meninjau dan melakukan persetujuan (approval).</p>`
+                );
+              }
             }
 
             res.status(201).json(record);

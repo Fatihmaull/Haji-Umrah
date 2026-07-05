@@ -3,7 +3,9 @@ import { Helmet } from 'react-helmet';
 import PublicLayout from '@/components/PublicLayout.jsx';
 import pb from '@/lib/pocketbaseClient.js';
 import { toast } from 'sonner';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Copy } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 
 const KemitraanAgenPage = () => {
   const [formData, setFormData] = useState({
@@ -18,6 +20,7 @@ const KemitraanAgenPage = () => {
     atas_nama: '',
     pengalaman: ''
   });
+  const [credentials, setCredentials] = useState(null);
   const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
@@ -28,13 +31,16 @@ const KemitraanAgenPage = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      // Create agent with Inactive status pending approval
-      await pb.collection('nwh_agents').create({
+      // Create agent with Active status auto-approved
+      const res = await pb.collection('nwh_agents').create({
         ...formData,
-        status: 'Inactive'
+        status: 'Active',
+        approval_status: 'Approved',
+        tanggal_approval: new Date().toISOString()
       }, { $autoCancel: false });
       
-      toast.success('Pendaftaran berhasil! Setelah disetujui admin, username dan password Anda akan dikirimkan via WhatsApp/Email.');
+      toast.success('Pendaftaran berhasil! Akun Anda langsung aktif.');
+      setCredentials({ email: res.email, password: res.temp_password });
       setFormData({
         nama: '', email: '', phone: '', ktp: '', alamat: '', kota: '', rekening: '', nama_bank: '', atas_nama: '', pengalaman: ''
       });
@@ -209,6 +215,51 @@ const KemitraanAgenPage = () => {
           </div>
         </div>
       </section>
+
+      <Dialog open={!!credentials} onOpenChange={(val) => { if(!val) setCredentials(null); }}>
+        <DialogContent className="max-w-md bg-white p-8 rounded-3xl shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-serif text-[hsl(var(--secondary))] text-center">Pendaftaran Berhasil</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-6 mt-4">
+            <div className="bg-green-50 text-green-700 p-4 rounded-xl text-center border border-green-200">
+              <CheckCircle2 className="w-12 h-12 mx-auto mb-2 text-green-600" />
+              <p className="font-medium">Akun Agen Anda telah aktif dan siap digunakan!</p>
+            </div>
+            
+            <div className="bg-[hsl(var(--muted))] p-6 rounded-2xl border border-[hsl(var(--border))] space-y-4">
+              <p className="text-sm text-center text-[hsl(var(--muted-foreground))]">Gunakan detail berikut untuk login ke Dashboard Agen Anda:</p>
+              
+              <div>
+                <label className="text-xs font-bold text-[hsl(var(--secondary))] uppercase tracking-wider">Email Login</label>
+                <div className="mt-1 flex items-center justify-between bg-white p-3 rounded-lg border">
+                  <span className="font-medium text-sm">{credentials?.email}</span>
+                </div>
+              </div>
+              
+              <div>
+                <label className="text-xs font-bold text-[hsl(var(--secondary))] uppercase tracking-wider">Password Sementara</label>
+                <div className="mt-1 flex items-center justify-between bg-white p-3 rounded-lg border">
+                  <span className="font-mono font-bold text-lg text-[hsl(var(--primary))]">{credentials?.password}</span>
+                  <button 
+                    onClick={() => {
+                      navigator.clipboard.writeText(credentials?.password);
+                      toast.success('Password disalin ke clipboard');
+                    }}
+                    className="p-2 hover:bg-[hsl(var(--muted))] rounded-md text-[hsl(var(--muted-foreground))] transition-colors"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <Button onClick={() => setCredentials(null)} className="w-full py-6 rounded-xl text-md font-bold bom-btn-primary">
+              Saya Sudah Menyimpan Password Ini
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </PublicLayout>
   );
 };
