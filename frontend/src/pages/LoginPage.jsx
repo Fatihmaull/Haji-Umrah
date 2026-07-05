@@ -32,12 +32,14 @@ const LoginPage = () => {
       <div className="w-full lg:w-1/2 flex flex-col justify-between p-8 sm:p-12 md:p-20">
         {/* Top Branding */}
         <div className="flex items-center gap-3">
-          <Link to="/">
+          <Link to="/" className="flex items-center gap-4">
             <img 
               src="https://horizons-cdn.hostinger.com/a8baaf03-3808-4912-83f4-5cdb9f3cace8/ce980975cd1b879b5f1ba6e09a5dfd47.png" 
               alt="Nur Wisata" 
               className="h-[45px] w-auto object-contain"
             />
+            <div className="h-8 w-px bg-gray-300 hidden sm:block"></div>
+            <span className="text-lg sm:text-xl font-serif font-bold text-[hsl(var(--secondary))] leading-tight">Badar<br/>Tour & Travel</span>
           </Link>
         </div>
 

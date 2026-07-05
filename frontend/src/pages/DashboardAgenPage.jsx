@@ -16,7 +16,9 @@ import {
   Clock,
   ChevronRight,
   Star,
+  Copy
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 
 const API = import.meta.env.VITE_API_URL || '';
@@ -100,24 +102,49 @@ const DashboardAgenPage = () => {
     return m[status] || 'bg-gray-100 text-gray-600';
   };
 
+  const handleCopyReferral = () => {
+    if (currentUser?.referral_code) {
+      const link = `${window.location.origin}/daftar?ref=${currentUser.referral_code}`;
+      navigator.clipboard.writeText(link);
+      toast.success('Link referral berhasil disalin!');
+    } else {
+      toast.error('Kode referral tidak ditemukan.');
+    }
+  };
+
   return (
     <Layout>
       <Helmet><title>Dashboard Agen - NWH</title></Helmet>
 
       {/* Header */}
       <div className="mb-8 animate-fade-in">
-        <div className="flex items-center gap-3 mb-1">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[hsl(var(--primary))] to-[hsl(var(--secondary))] flex items-center justify-center text-white font-bold text-lg">
-            {(currentUser?.nama || currentUser?.name || 'A')[0].toUpperCase()}
+        <div className="flex items-center justify-between flex-wrap gap-4 mb-1">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[hsl(var(--primary))] to-[hsl(var(--secondary))] flex items-center justify-center text-white font-bold text-lg">
+              {(currentUser?.nama || currentUser?.name || 'A')[0].toUpperCase()}
+            </div>
+            <div>
+              <h1 className="text-2xl font-serif font-bold text-[hsl(var(--secondary))]">
+                Selamat datang, {currentUser?.nama || currentUser?.name || 'Agen'}!
+              </h1>
+              <p className="text-[hsl(var(--muted-foreground))] text-sm">
+                {new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-serif font-bold text-[hsl(var(--secondary))]">
-              Selamat datang, {currentUser?.nama || currentUser?.name || 'Agen'}!
-            </h1>
-            <p className="text-[hsl(var(--muted-foreground))] text-sm">
-              {new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-            </p>
-          </div>
+          {currentUser?.referral_code && (
+            <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl border shadow-sm">
+              <span className="text-sm text-[hsl(var(--muted-foreground))]">Referral Anda:</span>
+              <code className="font-bold text-[hsl(var(--primary))]">{currentUser.referral_code}</code>
+              <button 
+                onClick={handleCopyReferral}
+                className="ml-2 p-1.5 bg-gray-50 hover:bg-gray-100 text-gray-600 rounded-lg transition-colors"
+                title="Salin Link Referral"
+              >
+                <Copy className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

@@ -19,6 +19,7 @@ import TentangKamiPage from '@/pages/TentangKamiPage.jsx';
 import HubungiKamiPage from '@/pages/HubungiKamiPage.jsx';
 import FAQPage from '@/pages/FAQPage.jsx';
 import KemitraanAgenPage from '@/pages/KemitraanAgenPage.jsx';
+import PendaftaranJamaahPage from '@/pages/PendaftaranJamaahPage.jsx';
 import LoginPage from '@/pages/LoginPage.jsx';
 import AdminLoginPage from '@/pages/AdminLoginPage.jsx';
 
@@ -93,6 +94,7 @@ const AppContent = () => {
         <Route path="/hubungi-kami" element={<HubungiKamiPage />} />
         <Route path="/faq" element={<FAQPage />} />
         <Route path="/kemitraan-agen" element={<KemitraanAgenPage />} />
+        <Route path="/daftar" element={<PendaftaranJamaahPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/admin-login" element={<AdminLoginPage />} />
         

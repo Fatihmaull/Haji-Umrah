@@ -218,10 +218,7 @@ async function main() {
 
   await ensureAll();
 
-  if (existingCount >= 50) {
-    console.log(`Database sudah berisi ${existingCount} jamaah — skip seeding (idempotency guard).`);
-    return db.close();
-  }
+  // Idempotency guard removed for reseeding
 
 
 
@@ -310,20 +307,20 @@ async function main() {
   if (jane) await addAgent({ userId: jane.id, nama: jane.full_name, email: jane.email, approval: 'Approved' });
   if (john) await addAgent({ userId: john.id, nama: john.full_name, email: john.email, approval: 'Approved' });
   // Agen standalone
-  const standaloneCount = 14;
+  const standaloneCount = 1; // 1 standalone + jane + john = 3 agents
   for (let i = 0; i < standaloneCount; i++) {
     const nama = randName();
-    const approval = i < 9 ? 'Approved' : (i < 12 ? 'Pending' : 'Rejected');
+    const approval = 'Approved';
     await addAgent({ userId: null, nama, email: `agen${i + 1}@nwh.com`, approval });
   }
   const approvedAgents = agents.filter(a => a.approval === 'Approved');
   console.log(`✓ Agen: ${agents.length} (Approved ${approvedAgents.length}, Pending/Rejected ${agents.length - approvedAgents.length})`);
 
   // --- JAMAAH: distribute evenly per approved agent (5-20 each) ---
-  // Build a list of jamaah assignments: for each approved agent, assign randInt(5, 20) jamaah
+  // Build a list of jamaah assignments: exactly 3 jamaah per approved agent
   const jamaahAssignments = [];
   for (const agen of approvedAgents) {
-    const count = randInt(5, 20);
+    const count = 3;
     for (let c = 0; c < count; c++) {
       jamaahAssignments.push(agen);
     }

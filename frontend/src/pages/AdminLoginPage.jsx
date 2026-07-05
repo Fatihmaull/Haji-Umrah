@@ -50,11 +50,14 @@ const AdminLoginPage = () => {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[hsl(var(--admin-primary))] to-blue-900 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8 bg-white p-10 rounded-3xl shadow-2xl border border-gray-100">
         <div className="text-center">
-          <img 
-            src="https://horizons-cdn.hostinger.com/a8baaf03-3808-4912-83f4-5cdb9f3cace8/ce980975cd1b879b5f1ba6e09a5dfd47.png" 
-            alt="Nur Wisata Admin" 
-            className="mx-auto h-[80px] sm:h-[100px] w-auto object-contain mb-6"
-          />
+          <div className="flex flex-col items-center justify-center mb-6">
+            <img 
+              src="https://horizons-cdn.hostinger.com/a8baaf03-3808-4912-83f4-5cdb9f3cace8/ce980975cd1b879b5f1ba6e09a5dfd47.png" 
+              alt="Nur Wisata Admin" 
+              className="h-[80px] sm:h-[100px] w-auto object-contain mb-2"
+            />
+            <span className="text-xl font-serif font-bold text-gray-900 leading-tight">Badar Tour & Travel</span>
+          </div>
           <h2 className="text-3xl font-poppins font-bold text-gray-900">Admin Portal</h2>
           <p className="mt-2 text-sm text-gray-500">
             Akses khusus administrator sistem
