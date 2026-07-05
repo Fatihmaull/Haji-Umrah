@@ -51,8 +51,8 @@ const GalleryPage = () => {
     { id: 'g28', judul: 'Voucher Diskon Kemitraan', kategori: 'Promo', file_path: '/images/Voucher%20Diskon/VOUCHER_.jpg', deskripsi: 'Potongan harga khusus untuk pendaftaran agen baru dan kelompok jamaah.' },
 
     // Sosial Media
-    { id: 'g29', judul: 'Ikuti Instagram Kami', kategori: 'Sosial Media Kita', file_path: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=800&q=80', deskripsi: 'Dapatkan update terbaru mengenai promo dan dokumentasi di Instagram.', link: 'https://www.instagram.com/nurwisataharamain?igsh=NWJ3c3BvMGF4d3o3' },
-    { id: 'g30', judul: 'Ikuti TikTok Kami', kategori: 'Sosial Media Kita', file_path: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?w=800&q=80', deskripsi: 'Tonton video-video menarik seputar manasik dan perjalanan kami di TikTok.', link: 'https://www.tiktok.com/@nurwisata.haramain?_r=1&_t=ZS-97k7a5S7WoD' }
+    { id: 'g29', judul: 'Ikuti Instagram Kami', kategori: 'Sosial Media Kita', file_path: '/images/Dokumentasi%20galeri/30JAN%20B.jpg', deskripsi: 'Dapatkan update terbaru mengenai promo dan dokumentasi di Instagram.', link: 'https://www.instagram.com/nurwisataharamain?igsh=NWJ3c3BvMGF4d3o3' },
+    { id: 'g30', judul: 'Ikuti TikTok Kami', kategori: 'Sosial Media Kita', file_path: '/images/Dokumentasi%20galeri/27JAN%20A.jpg', deskripsi: 'Tonton video-video menarik seputar manasik dan perjalanan kami di TikTok.', link: 'https://www.tiktok.com/@nurwisata.haramain?_r=1&_t=ZS-97k7a5S7WoD' }
   ];
 
   useEffect(() => {
