@@ -48,7 +48,11 @@ const GalleryPage = () => {
     { id: 'g27', judul: 'Momen Spesial Keluarga di Tanah Suci', kategori: 'Umrah Private', file_path: '/images/Umrah%20Private%20Keluarga/2JAN%20G.jpg', deskripsi: 'Mengukir kenangan indah dan berkah bersama orang-orang tercinta.' },
 
     // Voucher Diskon
-    { id: 'g28', judul: 'Voucher Diskon Kemitraan', kategori: 'Promo', file_path: '/images/Voucher%20Diskon/VOUCHER_.jpg', deskripsi: 'Potongan harga khusus untuk pendaftaran agen baru dan kelompok jamaah.' }
+    { id: 'g28', judul: 'Voucher Diskon Kemitraan', kategori: 'Promo', file_path: '/images/Voucher%20Diskon/VOUCHER_.jpg', deskripsi: 'Potongan harga khusus untuk pendaftaran agen baru dan kelompok jamaah.' },
+
+    // Sosial Media
+    { id: 'g29', judul: 'Ikuti Instagram Kami', kategori: 'Sosial Media Kita', file_path: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=800&q=80', deskripsi: 'Dapatkan update terbaru mengenai promo dan dokumentasi di Instagram.', link: 'https://www.instagram.com/nurwisataharamain?igsh=NWJ3c3BvMGF4d3o3' },
+    { id: 'g30', judul: 'Ikuti TikTok Kami', kategori: 'Sosial Media Kita', file_path: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?w=800&q=80', deskripsi: 'Tonton video-video menarik seputar manasik dan perjalanan kami di TikTok.', link: 'https://www.tiktok.com/@nurwisata.haramain?_r=1&_t=ZS-97k7a5S7WoD' }
   ];
 
   useEffect(() => {
@@ -60,7 +64,8 @@ const GalleryPage = () => {
           $autoCancel: false
         });
         if (records.length > 0) {
-          setGalleryItems(records);
+          const socialMediaItems = FALLBACK_GALLERY.filter(item => item.kategori === 'Sosial Media Kita');
+          setGalleryItems([...records, ...socialMediaItems]);
         } else {
           setGalleryItems(FALLBACK_GALLERY);
         }
@@ -79,7 +84,8 @@ const GalleryPage = () => {
     { key: 'Dokumentasi', label: 'Dokumentasi Perjalanan' },
     { key: 'Umrah Private', label: 'Umrah Private' },
     { key: 'Fasilitas', label: 'Fasilitas & Layanan' },
-    { key: 'Promo', label: 'Promo & Voucher' }
+    { key: 'Promo', label: 'Promo & Voucher' },
+    { key: 'Sosial Media Kita', label: 'Sosial Media Kita' }
   ];
 
   const filteredItems = galleryItems.filter(item => {
@@ -229,6 +235,16 @@ const GalleryPage = () => {
                 <p className="text-sm md:text-base text-white/80 leading-relaxed mb-6">
                   {activeImage.deskripsi || 'Dokumentasi perjalanan ibadah Haji & Umrah PT Bahana Optimal Mandiri.'}
                 </p>
+                {activeImage.link && (
+                  <a 
+                    href={activeImage.link} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="inline-block bg-[hsl(var(--primary))] text-[hsl(var(--secondary))] font-bold px-6 py-3 rounded-xl mb-6 hover:brightness-110 transition-all"
+                  >
+                    Buka Tautan
+                  </a>
+                )}
                 <div className="pt-6 border-t border-white/10 text-xs text-white/60">
                   Diambil pada program keberangkatan PT BOM
                 </div>

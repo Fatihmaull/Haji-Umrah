@@ -37,14 +37,13 @@ const Footer = () => {
               Penyelenggara Perjalanan Ibadah Umrah & Haji Khusus resmi yang berkomitmen memberikan pelayanan terbaik untuk tamu Allah.
             </p>
             <div className="flex gap-4">
-              <a href="#" className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center hover:bg-[hsl(var(--primary))] hover:text-[hsl(var(--secondary))] transition-colors" aria-label="Instagram">
+              <a href="https://www.instagram.com/nurwisataharamain?igsh=NWJ3c3BvMGF4d3o3" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center hover:bg-[hsl(var(--primary))] hover:text-[hsl(var(--secondary))] transition-colors" aria-label="Instagram">
                 <Instagram className="w-5 h-5" />
               </a>
-              <a href="#" className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center hover:bg-[hsl(var(--primary))] hover:text-[hsl(var(--secondary))] transition-colors" aria-label="Facebook">
-                <Facebook className="w-5 h-5" />
-              </a>
-              <a href="#" className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center hover:bg-[hsl(var(--primary))] hover:text-[hsl(var(--secondary))] transition-colors" aria-label="YouTube">
-                <Youtube className="w-5 h-5" />
+              <a href="https://www.tiktok.com/@nurwisata.haramain?_r=1&_t=ZS-97k7a5S7WoD" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center hover:bg-[hsl(var(--primary))] hover:text-[hsl(var(--secondary))] transition-colors" aria-label="TikTok">
+                <svg className="w-4 h-4" viewBox="0 0 448 512" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M448,209.91a210.06,210.06,0,0,1-122.77-39.25V349.38A162.55,162.55,0,1,1,185,188.31V278.2a74.62,74.62,0,1,0,52.23,71.18V0l88,0a121.18,121.18,0,0,0,1.86,22.17h0A122.18,122.18,0,0,0,381,102.39a121.43,121.43,0,0,0,67,20.14Z"/>
+                </svg>
               </a>
             </div>
           </div>
