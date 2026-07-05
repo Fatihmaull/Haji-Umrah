@@ -250,7 +250,7 @@ router.post('/users/auth-with-password', (req, res) => {
 
       // Gatekeep unapproved agents from logging in
       if (user.role === 'agent' || user.role === 'user') {
-        db.get('SELECT id, approval_status, status FROM nwh_agents WHERE user_id = ? OR email = ?', [user.id, user.email], (aErr, agent) => {
+        db.get('SELECT id, approval_status, status, referral_code FROM nwh_agents WHERE user_id = ? OR email = ?', [user.id, user.email], (aErr, agent) => {
           if (aErr) return res.status(500).json({ message: aErr.message });
           
           if (agent) {
