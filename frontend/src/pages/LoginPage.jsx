@@ -143,7 +143,8 @@ const LoginPage = () => {
             className="h-[120px] w-auto mx-auto object-contain mb-8 drop-shadow-2xl brightness-110"
           />
           <h3 className="text-2xl font-serif font-bold text-[hsl(var(--primary))]">Nur Wisata Haramain</h3>
-          <p className="text-sm text-gray-300 leading-relaxed font-light">
+          <h3 className="text-2xl font-serif font-bold text-[hsl(var(--primary))]">Badar Tour & Travel</h3>
+          <p className="text-sm text-gray-300 leading-relaxed font-light mt-4">
             Menemani Perjalanan Ibadah Suci Anda dengan Pelayanan Terbaik, Amanah, dan Kenyamanan Utama.
           </p>
         </div>

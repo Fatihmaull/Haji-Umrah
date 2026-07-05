@@ -112,9 +112,11 @@ const PendaftaranJamaahPage = () => {
                   <label className="block text-sm font-bold text-[hsl(var(--secondary))] mb-2">Nomor KTP (Opsional)</label>
                   <input type="text" name="identity_number" value={formData.identity_number} onChange={handleChange} className="w-full px-4 py-3 rounded-xl border border-[hsl(var(--border))] bg-white focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))] focus:border-transparent transition-all" placeholder="16 Digit NIK" />
                 </div>
-                
-                <input type="hidden" name="referral_code" value={formData.referral_code} />
-
+                <div>
+                  <label className="block text-sm font-bold text-[hsl(var(--secondary))] mb-2">Kode Referral Agen (Opsional)</label>
+                  <input type="text" name="referral_code" value={formData.referral_code} onChange={handleChange} className="w-full px-4 py-3 rounded-xl border border-[hsl(var(--border))] bg-white focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))] focus:border-transparent transition-all" placeholder="Misal: REF-ABC123" />
+                  {referralCode && <p className="text-xs text-[hsl(var(--primary))] mt-2 font-medium">Terisi otomatis dari link agen Anda.</p>}
+                </div>
                 <div className="pt-6">
                   <Button type="submit" disabled={loading} className="w-full py-6 rounded-xl text-md font-bold bom-btn-primary shadow-lg hover:shadow-xl transition-all">
                     {loading ? 'Memproses...' : 'Daftar Sekarang'}
