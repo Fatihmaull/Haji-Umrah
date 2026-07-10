@@ -339,6 +339,7 @@ CREATE TABLE IF NOT EXISTS nwh_komisi (
     status_pencairan TEXT,
     tanggal_pencairan DATETIME,
     catatan TEXT,
+    tanggal_uang_masuk DATETIME,
     current_month_omzet REAL,
     current_tier TEXT,
     estimated_komisi REAL,

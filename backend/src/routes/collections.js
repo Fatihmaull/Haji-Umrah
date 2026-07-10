@@ -217,6 +217,10 @@ function toRecord(row, col) {
     record.tagihan = row.nominal || row.harga_paket || 0;
   }
 
+  if (col === 'nwh_komisi') {
+    record.tanggal_uang_masuk = row.created_at || row.created || new Date().toISOString();
+  }
+
   if (col === 'nwh_paket') {
     record.nama_paket = row.nama_paket || row.nama;
     record.brand = row.brand || row.kategori || 'Umrah';
@@ -814,23 +818,61 @@ router.patch('/:col/records/:id', authenticateToken, uploadMiddleware, (req, res
 
 // Helper function to handle payment side effects (Booking Fee & Logistik Threshold)
 function runPaymentSideEffects(jamaahId, jumlah, pembayaranId) {
-  // 1. Calculate and update total terbayar for the jamaah
+  // 1. Fetch jamaah info to get harga_paket and agen_id
   db.get(
-    'SELECT COALESCE(SUM(jumlah), 0) as total FROM nwh_pembayaran WHERE jamaah_id = ? AND status != ?',
-    [jamaahId, 'Gagal'],
-    (err, row) => {
-      if (err || !row) return;
-      const totalTerbayar = row.total;
+    'SELECT harga_paket, nominal, agen_id FROM nwh_jamaah WHERE id = ?',
+    [jamaahId],
+    (jErr, jRow) => {
+      if (jErr || !jRow) return;
+      
+      const price = jRow.harga_paket || jRow.nominal || 30000000;
+      const agenId = jRow.agen_id;
 
-      // Update total_terbayar on jamaah
-      let statusLogistikUpdate = '';
-      if (totalTerbayar >= 2000000) {
-        statusLogistikUpdate = ", status_logistik = 'Siap Diambil'";
-      }
+      // Calculate total terbayar for the jamaah
+      db.get(
+        'SELECT COALESCE(SUM(jumlah), 0) as total FROM nwh_pembayaran WHERE jamaah_id = ? AND status != ?',
+        [jamaahId, 'Gagal'],
+        (err, row) => {
+          if (err || !row) return;
+          const totalTerbayar = row.total;
 
-      db.run(
-        `UPDATE nwh_jamaah SET total_terbayar = ? ${statusLogistikUpdate} WHERE id = ?`,
-        [totalTerbayar, jamaahId]
+          // Determine status_pembayaran, status, and status_jamaah
+          let statusPembayaran = 'Pending';
+          let statusJamaah = 'Baru';
+          
+          if (totalTerbayar >= price) {
+            statusPembayaran = 'Lunas';
+            statusJamaah = 'Aktif';
+          } else if (totalTerbayar > 0) {
+            statusPembayaran = 'Cicilan';
+            statusJamaah = 'Proses';
+          }
+
+          let statusLogistikUpdate = '';
+          if (totalTerbayar >= 2000000) {
+            statusLogistikUpdate = ", status_logistik = 'Siap Diambil'";
+          }
+
+          // Update total_terbayar, status_pembayaran, status, and status_jamaah on nwh_jamaah
+          db.run(
+            `UPDATE nwh_jamaah SET 
+               total_terbayar = ?, 
+               status_pembayaran = ?, 
+               status = ?, 
+               status_jamaah = ? 
+               ${statusLogistikUpdate} 
+             WHERE id = ?`,
+            [totalTerbayar, statusPembayaran, statusJamaah, statusJamaah, jamaahId],
+            (updErr) => {
+              if (updErr) console.error('Error updating jamaah status:', updErr);
+            }
+          );
+
+          // Calculate and save commission if the jamaah is registered under an agent
+          if (agenId) {
+            calculateAndSaveCommission(agenId, jamaahId, jumlah, pembayaranId, price);
+          }
+        }
       );
     }
   );
@@ -876,6 +918,108 @@ function runPaymentSideEffects(jamaahId, jumlah, pembayaranId) {
       }
     );
   }
+}
+
+// Helper to calculate and save commission based on monthly omzet tiers
+function calculateAndSaveCommission(agenId, jamaahId, paymentAmount, pembayaranId, price) {
+  const { start, end } = getBillingPeriod();
+  const startISO = start.toISOString().replace('T', ' ').substring(0, 19);
+  const endISO = end.toISOString().replace('T', ' ').substring(0, 19);
+
+  // Sum all payments in this period for this agent
+  db.get(
+    `SELECT COALESCE(SUM(jumlah), 0) as total_omzet FROM nwh_pembayaran 
+     WHERE agen_id = ? 
+       AND status != 'Gagal' 
+       AND (
+         (tanggal_pembayaran >= ? AND tanggal_pembayaran <= ?)
+         OR 
+         (tanggal_pembayaran IS NULL AND created_at >= ? AND created_at <= ?)
+       )`,
+    [agenId, startISO, endISO, startISO, endISO],
+    (oErr, oRow) => {
+      if (oErr) return;
+      const totalOmzet = oRow ? oRow.total_omzet : 0;
+
+      // Determine Tier
+      let rate = 0.02; // default Tier 1
+      let tierName = 'Tier 1';
+      if (totalOmzet > 1500000000) {
+        rate = 0.03;
+        tierName = 'Tier 4';
+      } else if (totalOmzet > 550000000) {
+        rate = 0.028;
+        tierName = 'Tier 3';
+      } else if (totalOmzet > 300000000) {
+        rate = 0.025;
+        tierName = 'Tier 2';
+      }
+
+      const nominalKomisi = Math.round(paymentAmount * rate);
+
+      // Fetch agent details
+      db.get(
+        'SELECT nama, rekening, nama_bank, atas_nama FROM nwh_agents WHERE id = ?',
+        [agenId],
+        (aErr, agent) => {
+          if (aErr || !agent) return;
+
+          // Insert or update commission record
+          const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+          db.get('SELECT id FROM nwh_komisi WHERE id = ?', [pembayaranId], (kErr, kRow) => {
+            if (kRow) {
+              // Update
+              db.run(
+                `UPDATE nwh_komisi SET 
+                   nominal_komisi = ?, persentase_komisi = ?, nilai_paket = ?, 
+                   nama_agent = ?, no_rekening = ?, nama_bank = ?, atas_nama = ?, 
+                   current_month_omzet = ?, current_tier = ?, estimated_komisi = ?, updated_at = ?
+                 WHERE id = ?`,
+                [
+                  nominalKomisi, rate, price, 
+                  agent.nama, agent.rekening, agent.nama_bank, agent.atas_nama, 
+                  totalOmzet, tierName, nominalKomisi, now, pembayaranId
+                ]
+              );
+            } else {
+              // Insert
+              db.run(
+                `INSERT INTO nwh_komisi (
+                   id, agen_id, jamaah_id, nominal_komisi, persentase_komisi, nilai_paket, 
+                   nama_agent, no_rekening, nama_bank, atas_nama, status, status_pencairan, 
+                   current_month_omzet, current_tier, estimated_komisi, created_at, updated_at
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'Belum Dicairkan', ?, ?, ?, ?, ?)`,
+                [
+                  pembayaranId, agenId, jamaahId, nominalKomisi, rate, price, 
+                  agent.nama, agent.rekening, agent.nama_bank, agent.atas_nama, 
+                  totalOmzet, tierName, nominalKomisi, now, now
+                ]
+              );
+            }
+          });
+        }
+      );
+    }
+  );
+}
+
+function getBillingPeriod() {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = d.getMonth();
+  const date = d.getDate();
+  
+  let start, end;
+  if (date <= 20) {
+    // 21st of previous month to 20th of this month
+    start = new Date(year, month - 1, 21, 0, 0, 0, 0);
+    end = new Date(year, month, 20, 23, 59, 59, 999);
+  } else {
+    // 21st of this month to 20th of next month
+    start = new Date(year, month, 21, 0, 0, 0, 0);
+    end = new Date(year, month + 1, 20, 23, 59, 59, 999);
+  }
+  return { start, end };
 }
 
 // DELETE

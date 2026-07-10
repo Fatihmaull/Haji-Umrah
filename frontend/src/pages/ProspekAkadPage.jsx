@@ -9,19 +9,28 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recha
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Plus, Users, Target, PhoneForwarded, CheckCircle2 } from 'lucide-react';
+import useAgentId from '@/hooks/useAgentId.js';
 
 const ProspekAkadPage = () => {
+  const { agentId, loading: agentLoading } = useAgentId();
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formData, setFormData] = useState({ nama: '', email: '', telepon: '', paket: '', catatan: '', status: 'Prospek baru' });
+  const [packages, setPackages] = useState([]);
 
   const fetchData = async () => {
+    if (agentLoading) return;
     setLoading(true);
     try {
+      const user = pb.authStore.model;
+      const isAdmin = ['admin', 'super_admin', 'operasional', 'finance'].includes(user?.role);
+      const filter = isAdmin ? '' : (agentId ? `agen_id = "${agentId}"` : 'id = "none"');
+
       const records = await pb.collection('prospek_akad').getFullList({
+        filter,
         sort: '-created',
         $autoCancel: false
       });
@@ -34,17 +43,32 @@ const ProspekAkadPage = () => {
     }
   };
 
+  const fetchPackages = async () => {
+    try {
+      const records = await pb.collection('nwh_paket').getFullList({
+        filter: 'status = "active"',
+        sort: 'nama',
+        $autoCancel: false
+      });
+      setPackages(records);
+    } catch (err) {
+      console.error('Gagal mengambil data paket:', err);
+    }
+  };
+
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (!agentLoading) {
+      fetchData();
+      fetchPackages();
+    }
+  }, [agentId, agentLoading]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const user = pb.authStore.model;
       await pb.collection('prospek_akad').create({
         ...formData,
-        agen_id: user.id
+        agen_id: agentId || pb.authStore.model?.id
       }, { $autoCancel: false });
       toast.success('Prospek berhasil ditambahkan');
       setIsModalOpen(false);
@@ -57,14 +81,14 @@ const ProspekAkadPage = () => {
   };
 
   const filteredData = data.filter(item => {
-    const matchSearch = item.nama.toLowerCase().includes(search.toLowerCase());
+    const matchSearch = (item.nama || '').toLowerCase().includes(search.toLowerCase());
     const matchStatus = statusFilter ? item.status === statusFilter : true;
     return matchSearch && matchStatus;
   });
 
   const stats = {
     total: data.length,
-    baru: data.filter(d => d.status === 'Prospek baru').length,
+    baru: data.filter(d => d.status === 'Prospek baru' || d.status === 'Prospek').length,
     followUp: data.filter(d => d.status === 'Follow-up').length,
     akad: data.filter(d => d.status === 'Akad').length,
   };
@@ -165,21 +189,30 @@ const ProspekAkadPage = () => {
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4 mt-4">
                 <div>
-                  <label className="bom-label">Nama Lengkap</label>
+                  <label className="bom-label">Nama Lengkap *</label>
                   <input type="text" required value={formData.nama} onChange={e=>setFormData({...formData, nama: e.target.value})} className="bom-input" />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="bom-label">Telepon/WA</label>
-                    <input type="tel" required value={formData.telepon} onChange={e=>setFormData({...formData, telepon: e.target.value})} className="bom-input" />
+                    <label className="bom-label">Telepon/WA (Opsional)</label>
+                    <input type="tel" value={formData.telepon} onChange={e=>setFormData({...formData, telepon: e.target.value})} className="bom-input" />
                   </div>
                   <div>
-                    <label className="bom-label">Paket Diminati</label>
-                    <input type="text" required value={formData.paket} onChange={e=>setFormData({...formData, paket: e.target.value})} className="bom-input" />
+                    <label className="bom-label">Paket Diminati (Opsional)</label>
+                    <select 
+                      value={formData.paket} 
+                      onChange={e=>setFormData({...formData, paket: e.target.value})} 
+                      className="bom-input bg-white"
+                    >
+                      <option value="">Pilih Paket...</option>
+                      {packages.map(p => (
+                        <option key={p.id} value={p.nama_paket || p.nama}>{p.nama_paket || p.nama}</option>
+                      ))}
+                    </select>
                   </div>
                 </div>
                 <div>
-                  <label className="bom-label">Catatan Awal</label>
+                  <label className="bom-label">Catatan Awal (Opsional)</label>
                   <textarea rows="3" value={formData.catatan} onChange={e=>setFormData({...formData, catatan: e.target.value})} className="bom-input h-auto resize-none"></textarea>
                 </div>
                 <button type="submit" className="w-full bom-btn-primary">Simpan Prospek</button>
