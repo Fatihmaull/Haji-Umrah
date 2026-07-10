@@ -19,6 +19,7 @@ const ManajemenJamaahPage = () => {
   const [filterPaket, setFilterPaket] = useState('Semua');
   const [filterStatus, setFilterStatus] = useState('Semua');
   const [paketOptions, setPaketOptions] = useState([]);
+  const [availablePakets, setAvailablePakets] = useState([]);
   
   // Modals state
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -50,6 +51,7 @@ const ManajemenJamaahPage = () => {
       try {
         const paket = await pb.collection('nwh_paket').getFullList({ $autoCancel: false });
         const activePakets = paket.filter(p => p.status !== 'suspended' && p.status !== 'nonactive');
+        setAvailablePakets(activePakets);
         setPaketOptions(activePakets.map(p => p.nama_paket || p.nama).filter(Boolean));
       } catch (e) { /* opsi paket opsional */ }
     })();
@@ -151,11 +153,16 @@ const ManajemenJamaahPage = () => {
     if (!validateForm()) return;
 
     try {
+      const selectedPaket = availablePakets.find(p => (p.nama_paket || p.nama) === formData.paket);
+      const price = selectedPaket ? (selectedPaket.harga || selectedPaket.harga_base || 0) : 0;
+
       const payload = {
         nama: formData.nama,
         email: formData.email,
         telepon: formData.telepon,
         paket: formData.paket,
+        harga_paket: price,
+        nominal: price,
         tanggal_pendaftaran: `${formData.tanggal_pendaftaran} 00:00:00.000Z`,
         butuh_kursi_roda: formData.butuh_kursi_roda ? 1 : 0,
         butuh_rawat_jalan: formData.butuh_rawat_jalan ? 1 : 0,
@@ -171,8 +178,8 @@ const ManajemenJamaahPage = () => {
       } else {
         await pb.collection('nwh_jamaah').create({
           ...payload,
-          nup: `NUP-${Date.now()}`,
-          status: 'proses',
+          status: 'Proses',
+          status_jamaah: 'Proses',
           status_pembayaran: 'Pending',
           status_logistik: 'Belum Siap',
           agen_id: agentId || currentUser?.id || '',

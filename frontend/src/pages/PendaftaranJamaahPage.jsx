@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import PublicLayout from '@/components/PublicLayout.jsx';
@@ -17,10 +17,31 @@ const PendaftaranJamaahPage = () => {
     phone_number: '',
     email: '',
     identity_number: '',
-    referral_code: referralCode
+    referral_code: referralCode,
+    paket: ''
   });
+  const [pakets, setPakets] = useState([]);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    const fetchPakets = async () => {
+      try {
+        const res = await fetch(`${API}/api/collections/nwh_paket/records?filter=status!='suspended'`);
+        if (res.ok) {
+          const data = await res.json();
+          const list = data.items || [];
+          setPakets(list);
+          if (list.length > 0) {
+            setFormData(prev => ({ ...prev, paket: list[0].nama_paket || list[0].nama }));
+          }
+        }
+      } catch (err) {
+        console.error('Gagal mengambil paket:', err);
+      }
+    };
+    fetchPakets();
+  }, []);
 
   const handleChange = (e) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
@@ -111,6 +132,26 @@ const PendaftaranJamaahPage = () => {
                 <div>
                   <label className="block text-sm font-bold text-[hsl(var(--secondary))] mb-2">Nomor KTP (Opsional)</label>
                   <input type="text" name="identity_number" value={formData.identity_number} onChange={handleChange} className="w-full px-4 py-3 rounded-xl border border-[hsl(var(--border))] bg-white focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))] focus:border-transparent transition-all" placeholder="16 Digit NIK" />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-[hsl(var(--secondary))] mb-2">Pilihan Paket Perjalanan *</label>
+                  <select
+                    name="paket"
+                    value={formData.paket}
+                    onChange={handleChange}
+                    required
+                    className="w-full px-4 py-3 rounded-xl border border-[hsl(var(--border))] bg-white focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))] focus:border-transparent transition-all cursor-pointer text-sm text-gray-900"
+                  >
+                    {pakets.map(p => {
+                      const name = p.nama_paket || p.nama;
+                      const hargaFormatted = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(p.harga || p.harga_base || 0);
+                      return (
+                        <option key={p.id} value={name}>
+                          {name} ({hargaFormatted})
+                        </option>
+                      );
+                    })}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-[hsl(var(--secondary))] mb-2">Kode Referral Agen (Opsional)</label>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
 import AdminLayout from '@/components/AdminLayout.jsx';
-import { Search, UserCheck, XCircle, Eye, PauseCircle, PlayCircle } from 'lucide-react';
+import { Search, UserCheck, XCircle, Eye, PauseCircle, PlayCircle, Edit } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient.js';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -20,6 +20,8 @@ const AdminAgenPage = () => {
   const [rejectReason, setRejectReason] = useState('');
   const [credentials, setCredentials] = useState(null);
   const [isCredentialsOpen, setIsCredentialsOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({ email: '', password: '' });
 
   const fetchAgents = async () => {
     setLoading(true);
@@ -92,6 +94,25 @@ const AdminAgenPage = () => {
     }
   };
 
+  const handleEditSave = async () => {
+    if (!editForm.email) {
+      toast.error('Email wajib diisi');
+      return;
+    }
+    try {
+      const payload = { email: editForm.email };
+      if (editForm.password && editForm.password.trim() !== '') {
+        payload.password = editForm.password;
+      }
+      await pb.collection('nwh_agents').update(selectedAgent.id, payload, { $autoCancel: false });
+      toast.success('Akun agen berhasil diperbarui');
+      setIsEditOpen(false);
+      fetchAgents();
+    } catch (error) {
+      toast.error('Gagal memperbarui akun agen');
+    }
+  };
+
   const filteredAgents = agents.filter(a => {
     const matchFilter = filter ? (a.approval_status || '').toLowerCase() === filter.toLowerCase() : true;
     const matchSearch = (a.nama||'').toLowerCase().includes(search.toLowerCase()) || (a.email||'').toLowerCase().includes(search.toLowerCase());
@@ -146,6 +167,7 @@ const AdminAgenPage = () => {
               <tr>
                 <th>Nama</th>
                 <th>Kontak</th>
+                <th>Referral Code</th>
                 <th>Tanggal Daftar</th>
                 <th>Status Approval</th>
                 <th className="text-right">Aksi</th>
@@ -153,9 +175,9 @@ const AdminAgenPage = () => {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={5} className="text-center py-8">Memuat data...</td></tr>
+                <tr><td colSpan={6} className="text-center py-8">Memuat data...</td></tr>
               ) : filteredAgents.length === 0 ? (
-                <tr><td colSpan={5} className="text-center py-8">Tidak ada agen ditemukan</td></tr>
+                <tr><td colSpan={6} className="text-center py-8">Tidak ada agen ditemukan</td></tr>
               ) : (
                 filteredAgents.map(agen => (
                   <tr key={agen.id}>
@@ -164,11 +186,17 @@ const AdminAgenPage = () => {
                       <div className="text-sm">{agen.email}</div>
                       <div className="text-xs text-gray-500">{agen.phone}</div>
                     </td>
+                    <td>
+                      <span className="font-mono bg-gray-100 text-gray-800 px-2 py-0.5 rounded text-xs">
+                        {agen.referral_code || '-'}
+                      </span>
+                    </td>
                     <td>{new Date(agen.created).toLocaleDateString('id-ID')}</td>
                      <td>{renderBadge(agen)}</td>
                     <td className="text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button onClick={() => { setSelectedAgent(agen); setIsDetailOpen(true); }} className="p-1.5 text-gray-500 hover:bg-gray-100 rounded" title="Detail"><Eye className="w-4 h-4"/></button>
+                        <button onClick={() => { setSelectedAgent(agen); setEditForm({email: agen.email, password: ''}); setIsEditOpen(true); }} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded" title="Edit Akun"><Edit className="w-4 h-4"/></button>
                         
                         {((agen.approval_status || '').toLowerCase() !== 'approved') ? (
                           <>
@@ -310,6 +338,45 @@ const AdminAgenPage = () => {
             >
               Salin Kredensial & Tutup
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Agent Modal */}
+      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+        <DialogContent className="sm:max-w-md bg-white p-6 rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold text-gray-900">Edit Akun Agen</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 my-4">
+            <div className="admin-form-group">
+              <label className="admin-label text-xs font-semibold text-gray-700">Nama Agen</label>
+              <p className="text-sm font-medium text-gray-900 bg-gray-50 p-3 rounded-lg border">{selectedAgent?.nama}</p>
+            </div>
+            <div className="admin-form-group">
+              <label className="admin-label text-xs font-semibold text-gray-700">Email Agen *</label>
+              <input 
+                type="email" 
+                className="admin-input w-full p-3 rounded-lg border mt-1" 
+                value={editForm.email} 
+                onChange={e => setEditForm({ ...editForm, email: e.target.value })} 
+              />
+            </div>
+            <div className="admin-form-group">
+              <label className="admin-label text-xs font-semibold text-gray-700">Password Baru (Isi jika ingin reset)</label>
+              <input 
+                type="text" 
+                placeholder="Masukkan password baru..." 
+                className="admin-input w-full p-3 rounded-lg border mt-1" 
+                value={editForm.password} 
+                onChange={e => setEditForm({ ...editForm, password: e.target.value })} 
+              />
+              <p className="text-[10px] text-gray-400 mt-1">Kosongkan jika tidak ingin mengubah password.</p>
+            </div>
+          </div>
+          <DialogFooter className="flex gap-2">
+            <Button variant="outline" onClick={() => setIsEditOpen(false)}>Batal</Button>
+            <Button onClick={handleEditSave} className="bg-blue-600 hover:bg-blue-700 text-white">Simpan Perubahan</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

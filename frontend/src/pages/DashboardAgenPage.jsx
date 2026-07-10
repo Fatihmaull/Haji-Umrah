@@ -140,7 +140,7 @@ const DashboardAgenPage = () => {
             </div>
           </div>
           {referralCode && (
-            <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl border shadow-sm">
+            <div className="flex items-center justify-between sm:justify-start gap-2 bg-white px-4 py-2 rounded-xl border shadow-sm w-full sm:w-auto">
               <span className="text-sm text-[hsl(var(--muted-foreground))]">Referral Anda:</span>
               <code className="font-bold text-[hsl(var(--primary))]">{referralCode}</code>
               <button 

@@ -56,7 +56,8 @@ const AdminJamaahPage = () => {
   };
 
   const filtered = jamaahs.filter(j => {
-    const matchFilter = filter ? j.status_jamaah === filter : true;
+    const statusVal = j.status_jamaah || j.status || 'Baru';
+    const matchFilter = filter ? statusVal.toLowerCase() === filter.toLowerCase() : true;
     const matchSearch = (j.nama||'').toLowerCase().includes(search.toLowerCase()) || (j.nup||'').toLowerCase().includes(search.toLowerCase());
     return matchFilter && matchSearch;
   });
@@ -66,7 +67,9 @@ const AdminJamaahPage = () => {
     if (s === 'aktif') return <span className="admin-badge-green">Aktif</span>;
     if (s === 'batal') return <span className="admin-badge-red">Batal</span>;
     if (s === 'selesai') return <span className="admin-badge-gray">Selesai</span>;
-    return <span className="admin-badge-orange">{status || 'Pending'}</span>;
+    if (s === 'proses') return <span className="admin-badge-orange">Proses</span>;
+    if (s === 'baru' || s === 'new') return <span className="admin-badge-gray">Baru</span>;
+    return <span className="admin-badge-orange">{status || 'Baru'}</span>;
   };
 
   return (
@@ -87,6 +90,8 @@ const AdminJamaahPage = () => {
         </div>
         <select value={filter} onChange={e => setFilter(e.target.value)} className="admin-input md:w-[200px]">
           <option value="">Semua Status</option>
+          <option value="Baru">Baru</option>
+          <option value="Proses">Proses</option>
           <option value="aktif">Aktif</option>
           <option value="selesai">Selesai</option>
           <option value="batal">Batal</option>
@@ -122,7 +127,7 @@ const AdminJamaahPage = () => {
                     <td className="text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button onClick={() => { setSelectedJamaah(j); setIsDetailOpen(true); }} className="p-1.5 text-gray-500 hover:bg-gray-100 rounded"><Eye className="w-4 h-4"/></button>
-                        <button onClick={() => { setSelectedJamaah(j); setEditForm({nama: j.nama, paket: j.paket, status_jamaah: j.status_jamaah || 'aktif'}); setIsEditOpen(true); }} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"><Edit className="w-4 h-4"/></button>
+                        <button onClick={() => { setSelectedJamaah(j); setEditForm({nama: j.nama, paket: j.paket, status_jamaah: j.status_jamaah || j.status || 'Baru'}); setIsEditOpen(true); }} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"><Edit className="w-4 h-4"/></button>
                         <button onClick={() => { setSelectedJamaah(j); setIsDeleteOpen(true); }} className="p-1.5 text-red-600 hover:bg-red-50 rounded"><Trash2 className="w-4 h-4"/></button>
                       </div>
                     </td>
@@ -168,7 +173,9 @@ const AdminJamaahPage = () => {
             </div>
             <div className="admin-form-group">
               <label className="admin-label">Status Jamaah</label>
-              <select className="admin-input" value={editForm.status_jamaah || 'aktif'} onChange={e => setEditForm({...editForm, status_jamaah: e.target.value})}>
+              <select className="admin-input" value={editForm.status_jamaah || 'Baru'} onChange={e => setEditForm({...editForm, status_jamaah: e.target.value, status: e.target.value})}>
+                <option value="Baru">Baru</option>
+                <option value="Proses">Proses</option>
                 <option value="aktif">Aktif</option>
                 <option value="selesai">Selesai</option>
                 <option value="batal">Batal</option>

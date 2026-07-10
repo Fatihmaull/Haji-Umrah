@@ -12,7 +12,7 @@ const { sendNotification } = require('../utils/emailService');
  * @desc Pendaftaran Jamaah baru secara mandiri (bisa via referral link agen)
  */
 router.post('/register', (req, res) => {
-  const { full_name, phone_number, email, identity_number, referral_code } = req.body;
+  const { full_name, phone_number, email, identity_number, referral_code, paket } = req.body;
   const ip = req.ip || req.connection.remoteAddress;
 
   if (!full_name || !phone_number) {
@@ -22,49 +22,79 @@ router.post('/register', (req, res) => {
   // Enkripsi data PII (Identity Number / KTP) sebelum disimpan ke DB (at rest encryption)
   const encryptedIdNum = identity_number ? encrypt(identity_number) : null;
   const jamaahId = crypto.randomUUID();
+  const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
 
   // Helper untuk melakukan pendaftaran
   const createJamaahRecord = (agentId) => {
-    db.run(
-      `INSERT INTO nwh_jamaah (id, nama, telepon, email, nik, agen_id, status) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [jamaahId, full_name, phone_number, email || null, encryptedIdNum, agentId || null, 'new'],
-      function(err) {
-        if (err) {
-          return res.status(500).json({ message: 'Gagal melakukan pendaftaran jamaah', error: err.message });
+    // Ambil harga paket
+    db.get('SELECT harga FROM nwh_paket WHERE nama_paket = ? OR nama = ?', [paket, paket], (pErr, pRow) => {
+      const hargaPaket = pRow ? pRow.harga : 0;
+
+      // Generate NUP sequential
+      const currentYear = new Date().getFullYear();
+      db.get(
+        "SELECT COUNT(*) as count FROM nwh_jamaah WHERE nup LIKE ?",
+        [`NUP-${currentYear}-%`],
+        (nupErr, nupRow) => {
+          const nextNum = (nupRow ? nupRow.count : 0) + 1;
+          const paddedNum = String(nextNum).padStart(4, '0');
+          const generatedNup = `NUP-${currentYear}-${paddedNum}`;
+
+          db.run(
+            `INSERT INTO nwh_jamaah (
+              id, nama, telepon, email, nik, agen_id, status, status_jamaah, 
+              status_pembayaran, status_kesiapan, status_logistik, 
+              paket, harga_paket, nominal, tanggal_pendaftaran, nup
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              jamaahId, full_name, phone_number, email || null, encryptedIdNum, agentId || null, 
+              'Baru', 'Baru', 'Pending', '0', 'Belum Siap', 
+              paket || 'Umrah Standar', hargaPaket, hargaPaket, now, generatedNup
+            ],
+            function(err) {
+              if (err) {
+                return res.status(500).json({ message: 'Gagal melakukan pendaftaran jamaah', error: err.message });
+              }
+
+              // Catat Audit Trail
+              const referralDetails = agentId 
+                ? `via Referral Agen ID: ${agentId} (Referral Code: ${referral_code})` 
+                : 'secara langsung (Tanpa Referral)';
+              logAudit(
+                null, 
+                'JAMAAH_REGISTER', 
+                `Pendaftaran jamaah baru: ${full_name} (${phone_number}) ${referralDetails}`, 
+                ip
+              );
+
+              // Kirim Notifikasi Email
+              sendNotification(
+                'pendaftaran_jamaah',
+                'Pendaftaran Jamaah Baru',
+                `<h3>Pendaftaran Jamaah Baru Berhasil</h3>
+                 <p>Telah terdaftar jamaah baru di sistem:</p>
+                 <ul>
+                   <li><strong>Nama Lengkap:</strong> ${full_name}</li>
+                   <li><strong>Nomor Telepon:</strong> ${phone_number}</li>
+                   <li><strong>Email:</strong> ${email || '-'}</li>
+                   <li><strong>Pilihan Paket:</strong> ${paket || 'Umrah Standar'}</li>
+                   <li><strong>Harga Paket:</strong> Rp ${new Intl.NumberFormat('id-ID').format(hargaPaket)}</li>
+                   <li><strong>NUP:</strong> ${generatedNup}</li>
+                   <li><strong>Referral Agen:</strong> ${agentId ? 'Referral Code: ' + referral_code : 'Pendaftaran Langsung'}</li>
+                   <li><strong>Waktu Pendaftaran:</strong> ${new Date().toLocaleString('id-ID')}</li>
+                 </ul>`
+              );
+
+              return res.status(201).json({
+                message: 'Pendaftaran Anda berhasil disimpan! Tim operasional kami akan segera menghubungi Anda.',
+                jamaah_id: jamaahId,
+                nup: generatedNup
+              });
+            }
+          );
         }
-
-        // Catat Audit Trail
-        const referralDetails = agentId 
-          ? `via Referral Agen ID: ${agentId} (Referral Code: ${referral_code})` 
-          : 'secara langsung (Tanpa Referral)';
-        logAudit(
-          null, 
-          'JAMAAH_REGISTER', 
-          `Pendaftaran jamaah baru: ${full_name} (${phone_number}) ${referralDetails}`, 
-          ip
-        );
-
-        // Kirim Notifikasi Email
-        sendNotification(
-          'pendaftaran_jamaah',
-          'Pendaftaran Jamaah Baru',
-          `<h3>Pendaftaran Jamaah Baru Berhasil</h3>
-           <p>Telah terdaftar jamaah baru di sistem:</p>
-           <ul>
-             <li><strong>Nama Lengkap:</strong> ${full_name}</li>
-             <li><strong>Nomor Telepon:</strong> ${phone_number}</li>
-             <li><strong>Email:</strong> ${email || '-'}</li>
-             <li><strong>Referral Agen:</strong> ${agentId ? 'Referral Code: ' + referral_code : 'Pendaftaran Langsung'}</li>
-             <li><strong>Waktu Pendaftaran:</strong> ${new Date().toLocaleString('id-ID')}</li>
-           </ul>`
-        );
-
-        return res.status(201).json({
-          message: 'Pendaftaran Anda berhasil disimpan! Tim operasional kami akan segera menghubungi Anda.',
-          jamaah_id: jamaahId
-        });
-      }
-    );
+      );
+    });
   };
 
   // Jika ada referral_code, cari agennya dahulu untuk mengunci referral (Referral Locking)

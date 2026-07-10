@@ -208,6 +208,11 @@ function toRecord(row, col) {
     record.agent_id = row.agen_id;
   }
 
+  // Map telepon back to phone for nwh_agents consistency
+  if (col === 'nwh_agents' && row.telepon !== undefined) {
+    record.phone = row.telepon;
+  }
+
   if (col === 'nwh_jamaah') {
     record.tagihan = row.nominal || row.harga_paket || 0;
   }
@@ -504,73 +509,106 @@ router.post('/:col/records', uploadMiddleware, (req, res) => {
         if (data.agent_id !== undefined && cols.includes('agen_id')) {
           data.agen_id = data.agent_id;
         }
-        if (col === 'nwh_agents' && data.phone !== undefined && cols.includes('telepon')) {
-          data.telepon = data.phone;
-        }
-
-        // Hanya ambil field yang benar-benar ada kolomnya (buang field asing spt expand)
-        const fields = Object.keys(data).filter(k => k !== 'id' && cols.includes(k));
-        const insertCols = ['id', ...fields];
-        const values = [id, ...fields.map(f => data[f])];
-        if (cols.includes('created_at')) { insertCols.push('created_at'); values.push(now); }
-        if (cols.includes('updated_at')) { insertCols.push('updated_at'); values.push(now); }
-
-        // === Consent Validation (nwh_jamaah) ===
-        // Agen wajib centang semua consent sebelum mendaftarkan jamaah
-        if (col === 'nwh_jamaah' && req.user && req.user.role !== 'admin' && req.user.role !== 'super_admin') {
-          if (!data.consent_syarat_ketentuan || !data.consent_kebijakan_refund || !data.consent_data_pribadi) {
-            return res.status(400).json({
-              message: 'Semua persetujuan digital wajib dicentang sebelum mendaftarkan jamaah (Syarat & Ketentuan, Kebijakan Refund, Consent Data Pribadi).'
-            });
+        if (col === 'nwh_agents') {
+          if (data.phone !== undefined && cols.includes('telepon')) {
+            data.telepon = data.phone;
           }
-          // Set consent metadata
-          data.consent_timestamp = now;
-          data.consent_by_agent_id = req.user.agent_id || req.user.userId;
+          // Force pending status for public registration (non-admin/non-super_admin)
+          const role = (req.user && req.user.role) || '';
+          if (role !== 'admin' && role !== 'super_admin') {
+            data.status = 'Pending';
+            data.approval_status = 'Pending';
+          }
+          // Auto-generate referral code if not provided
+          if (!data.referral_code && cols.includes('referral_code')) {
+            data.referral_code = 'REF-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+          }
         }
 
-        const placeholders = insertCols.map(() => '?').join(', ');
-        const query = `INSERT INTO ${col} (${insertCols.join(', ')}) VALUES (${placeholders})`;
+        const proceedInsert = (finalNup) => {
+          if (finalNup && cols.includes('nup')) {
+            data.nup = finalNup;
+          }
 
-        db.run(query, values, function (err) {
-          if (err) return res.status(400).json({ message: err.message });
-          db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (gErr, row) => {
-            const record = row ? toRecord(row, col) : toRecord({ id, ...data }, col);
-            
-            // === Booking Fee Threshold + Logistik Auto-Update (nwh_pembayaran) ===
-            if (col === 'nwh_pembayaran' && data.jamaah_id) {
-              runPaymentSideEffects(data.jamaah_id, data.jumlah || 0, id);
+          // Hanya ambil field yang benar-benar ada kolomnya (buang field asing spt expand)
+          const fields = Object.keys(data).filter(k => k !== 'id' && cols.includes(k));
+          const insertCols = ['id', ...fields];
+          const values = [id, ...fields.map(f => data[f])];
+          if (cols.includes('created_at')) { insertCols.push('created_at'); values.push(now); }
+          if (cols.includes('updated_at')) { insertCols.push('updated_at'); values.push(now); }
+
+          // === Consent Validation (nwh_jamaah) ===
+          // Agen wajib centang semua consent sebelum mendaftarkan jamaah
+          if (col === 'nwh_jamaah' && req.user && req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+            if (!data.consent_syarat_ketentuan || !data.consent_kebijakan_refund || !data.consent_data_pribadi) {
+              return res.status(400).json({
+                message: 'Semua persetujuan digital wajib dicentang sebelum mendaftarkan jamaah (Syarat & Ketentuan, Kebijakan Refund, Consent Data Pribadi).'
+              });
             }
+            // Set consent metadata
+            data.consent_timestamp = now;
+            data.consent_by_agent_id = req.user.agent_id || req.user.userId;
+          }
 
-            // Kirim Notifikasi jika Agen Baru mendaftar atau auto-approve
-            if (col === 'nwh_agents') {
-              if (record.approval_status === 'Approved') {
-                afterAgentApproved(id, () => {
-                  db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (uErr, upRow) => {
-                    res.status(201).json(toRecord(upRow, col));
-                  });
-                });
-                return; // Tunggu callback selesai
-              } else {
-                sendNotification(
-                  'pendaftaran_agen',
-                  'Pendaftaran Kemitraan Agen Baru',
-                  `<h3>Pendaftaran Agen Baru</h3>
-                   <p>Telah mendaftar calon agen kemitraan baru:</p>
-                   <ul>
-                     <li><strong>Nama Lengkap:</strong> ${record.nama}</li>
-                     <li><strong>Email:</strong> ${record.email}</li>
-                     <li><strong>Nomor Telepon:</strong> ${record.phone}</li>
-                     <li><strong>Alamat/Kota:</strong> ${record.alamat}, ${record.kota}</li>
-                     <li><strong>Waktu:</strong> ${new Date().toLocaleString('id-ID')}</li>
-                   </ul>
-                   <p>Silakan masuk ke halaman admin untuk meninjau dan melakukan persetujuan (approval).</p>`
-                );
+          const placeholders = insertCols.map(() => '?').join(', ');
+          const query = `INSERT INTO ${col} (${insertCols.join(', ')}) VALUES (${placeholders})`;
+
+          db.run(query, values, function (err) {
+            if (err) return res.status(400).json({ message: err.message });
+            db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (gErr, row) => {
+              const record = row ? toRecord(row, col) : toRecord({ id, ...data }, col);
+              
+              // === Booking Fee Threshold + Logistik Auto-Update (nwh_pembayaran) ===
+              if (col === 'nwh_pembayaran' && data.jamaah_id) {
+                runPaymentSideEffects(data.jamaah_id, data.jumlah || 0, id);
               }
-            }
 
-            res.status(201).json(record);
+              // Kirim Notifikasi jika Agen Baru mendaftar atau auto-approve
+              if (col === 'nwh_agents') {
+                if (record.approval_status === 'Approved') {
+                  afterAgentApproved(id, () => {
+                    db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (uErr, upRow) => {
+                      res.status(201).json(toRecord(upRow, col));
+                    });
+                  });
+                  return; // Tunggu callback selesai
+                } else {
+                  sendNotification(
+                    'pendaftaran_agen',
+                    'Pendaftaran Kemitraan Agen Baru',
+                    `<h3>Pendaftaran Agen Baru</h3>
+                     <p>Telah mendaftar calon agen kemitraan baru:</p>
+                     <ul>
+                       <li><strong>Nama Lengkap:</strong> ${record.nama}</li>
+                       <li><strong>Email:</strong> ${record.email}</li>
+                       <li><strong>Nomor Telepon:</strong> ${record.phone}</li>
+                       <li><strong>Alamat/Kota:</strong> ${record.alamat}, ${record.kota}</li>
+                       <li><strong>Waktu:</strong> ${new Date().toLocaleString('id-ID')}</li>
+                     </ul>
+                     <p>Silakan masuk ke halaman admin untuk meninjau dan melakukan persetujuan (approval).</p>`
+                  );
+                }
+              }
+
+              res.status(201).json(record);
+            });
           });
-        });
+        };
+
+        if (col === 'nwh_jamaah' && !data.nup && cols.includes('nup')) {
+          const currentYear = new Date().getFullYear();
+          db.get(
+            "SELECT COUNT(*) as count FROM nwh_jamaah WHERE nup LIKE ?",
+            [`NUP-${currentYear}-%`],
+            (nErr, row) => {
+              const nextNum = (row ? row.count : 0) + 1;
+              const paddedNum = String(nextNum).padStart(4, '0');
+              proceedInsert(`NUP-${currentYear}-${paddedNum}`);
+            }
+          );
+        } else {
+          proceedInsert(data.nup);
+        }
       });
     });
   };
@@ -669,8 +707,13 @@ router.patch('/:col/records/:id', authenticateToken, uploadMiddleware, (req, res
       if (updates.agent_id !== undefined && cols.includes('agen_id')) {
         updates.agen_id = updates.agent_id;
       }
-      if (col === 'nwh_agents' && updates.phone !== undefined && cols.includes('telepon')) {
-        updates.telepon = updates.phone;
+      if (col === 'nwh_agents') {
+        if (updates.phone !== undefined && cols.includes('telepon')) {
+          updates.telepon = updates.phone;
+        }
+        if (updates.password !== undefined && updates.password.trim() !== '') {
+          updates.temp_password = updates.password;
+        }
       }
 
       const fields = Object.keys(updates).filter(k => k !== 'id' && cols.includes(k));
@@ -724,6 +767,34 @@ router.patch('/:col/records/:id', authenticateToken, uploadMiddleware, (req, res
             // Run side effects on agents if needed
             sendResponse();
           });
+        } else if (col === 'nwh_agents' && (updates.email !== undefined || updates.password !== undefined)) {
+          // Sync email & password to users table
+          const bcrypt = require('bcryptjs');
+          const userId = row.user_id;
+          if (userId) {
+            const userUpdates = [];
+            const userParams = [];
+            if (updates.email !== undefined) {
+              userUpdates.push('email = ?');
+              userParams.push(updates.email);
+            }
+            if (updates.password !== undefined && updates.password.trim() !== '') {
+              const hash = bcrypt.hashSync(updates.password, 10);
+              userUpdates.push('password_hash = ?');
+              userParams.push(hash);
+            }
+            if (userUpdates.length > 0) {
+              userParams.push(userId);
+              db.run(`UPDATE users SET ${userUpdates.join(', ')} WHERE id = ?`, userParams, (uErr) => {
+                if (uErr) console.error('Failed to sync user credentials:', uErr.message);
+                sendResponse();
+              });
+            } else {
+              sendResponse();
+            }
+          } else {
+            sendResponse();
+          }
         } else {
           // === Booking Fee Threshold + Logistik Auto-Update (nwh_pembayaran) on PATCH ===
           if (col === 'nwh_pembayaran') {
