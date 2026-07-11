@@ -89,6 +89,46 @@ async function sendNotification(eventType, subject, htmlBody) {
   }
 }
 
+/**
+ * Send a direct email to a recipient
+ * @param {string} to - Recipient email
+ * @param {string} subject - Email subject
+ * @param {string} htmlBody - HTML body content
+ */
+async function sendEmail(to, subject, htmlBody) {
+  try {
+    const mailOptions = {
+      from: process.env.SMTP_FROM || '"PT Bahana Optimal Mandiri" <noreply@bahanapartnership.com>',
+      to,
+      subject,
+      html: `
+        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eaeaea; border-radius: 8px;">
+          <h2 style="color: #0f172a; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px;">PT Bahana Optimal Mandiri</h2>
+          <div style="margin-top: 20px; font-size: 16px; color: #334155; line-height: 1.6;">
+            ${htmlBody}
+          </div>
+          <div style="margin-top: 40px; border-top: 1px solid #e2e8f0; padding-top: 20px; font-size: 12px; color: #94a3b8; text-align: center;">
+            Pemberitahuan sistem otomatis. Jangan membalas email ini.
+          </div>
+        </div>
+      `
+    };
+
+    if (transporter) {
+      await transporter.sendMail(mailOptions);
+      console.log(`[EmailService] Email sent successfully to: ${to}`);
+    } else {
+      console.log(`[EmailService LOG MOCK] Sending direct email:`);
+      console.log(`To: ${to}`);
+      console.log(`Subject: ${subject}`);
+      console.log(`Body: ${htmlBody}`);
+    }
+  } catch (error) {
+    console.error('[EmailService ERROR]', error);
+  }
+}
+
 module.exports = {
-  sendNotification
+  sendNotification,
+  sendEmail
 };

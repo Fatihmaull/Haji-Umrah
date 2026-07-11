@@ -130,4 +130,115 @@ router.put('/:id/pay', authenticateToken, authorizeRoles(['super_admin', 'financ
   });
 });
 
+/**
+ * @route GET /api/commissions/my/summary
+ * @desc Mendapatkan ringkasan total omzet dan tier komisi agen yang login
+ */
+router.get('/my/summary', authenticateToken, authorizeRoles(['agent']), (req, res) => {
+  const userId = req.user.id;
+
+  db.get('SELECT id FROM nwh_agents WHERE user_id = ?', [userId], (err, agent) => {
+    if (err) {
+      return res.status(500).json({ message: 'Database error', error: err.message });
+    }
+    if (!agent) {
+      return res.status(404).json({ message: 'Data profil agen tidak ditemukan' });
+    }
+
+    const agenId = agent.id;
+    db.get('SELECT * FROM nwh_agen_omzet WHERE agen_id = ?', [agenId], (oErr, row) => {
+      if (oErr) {
+        return res.status(500).json({ message: 'Database error', error: oErr.message });
+      }
+
+      const totalOmzet = row ? row.total_omzet : 0;
+      const currentTier = row ? row.current_tier : 'Tier 1';
+      const currentRate = row ? row.current_rate : 0.02;
+
+      let nextTier = null;
+      let targetMin = 0;
+      let targetMax = 0;
+      let progress = 0;
+
+      if (totalOmzet <= 300000000) {
+        nextTier = 'Tier 2';
+        targetMin = 0;
+        targetMax = 300000000;
+        progress = Math.min(100, Math.max(0, (totalOmzet / targetMax) * 100));
+      } else if (totalOmzet <= 550000000) {
+        nextTier = 'Tier 3';
+        targetMin = 300000000;
+        targetMax = 550000000;
+        progress = Math.min(100, Math.max(0, ((totalOmzet - targetMin) / (targetMax - targetMin)) * 100));
+      } else if (totalOmzet <= 1500000000) {
+        nextTier = 'Tier 4';
+        targetMin = 550000000;
+        targetMax = 1500000000;
+        progress = Math.min(100, Math.max(0, ((totalOmzet - targetMin) / (targetMax - targetMin)) * 100));
+      } else {
+        nextTier = 'Maksimum';
+        targetMin = 1500000000;
+        targetMax = 1500000000;
+        progress = 100;
+      }
+
+      return res.json({
+        total_omzet: totalOmzet,
+        current_tier: currentTier,
+        current_rate: currentRate,
+        next_tier: nextTier,
+        next_tier_target: targetMax,
+        progress: Math.round(progress * 100) / 100
+      });
+    });
+  });
+});
+
+/**
+ * @route POST /api/commissions/reset-omzet/:agenId
+ * @desc Reset total omzet agen secara manual (Admin/Finance/Super Admin)
+ */
+router.post('/reset-omzet/:agenId', authenticateToken, authorizeRoles(['super_admin', 'admin', 'finance']), (req, res) => {
+  const { agenId } = req.params;
+  const adminId = req.user.id;
+  const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+  const crypto = require('crypto');
+
+  db.get('SELECT id FROM nwh_agents WHERE id = ?', [agenId], (err, agent) => {
+    if (err) {
+      return res.status(500).json({ message: 'Database error', error: err.message });
+    }
+    if (!agent) {
+      return res.status(404).json({ message: 'Agen tidak ditemukan' });
+    }
+
+    db.run(
+      `INSERT INTO nwh_agen_omzet (id, agen_id, total_omzet, current_tier, current_rate, last_reset_date, reset_by, updated_at)
+       VALUES (?, ?, 0, 'Tier 1', 0.02, ?, ?, ?)
+       ON CONFLICT(agen_id) DO UPDATE SET
+         total_omzet = 0,
+         current_tier = 'Tier 1',
+         current_rate = 0.02,
+         last_reset_date = excluded.last_reset_date,
+         reset_by = excluded.reset_by,
+         updated_at = excluded.updated_at`,
+      [crypto.randomUUID(), agenId, now, adminId, now],
+      function(uErr) {
+        if (uErr) {
+          return res.status(500).json({ message: 'Gagal mereset omzet agen', error: uErr.message });
+        }
+
+        // Catat Audit Trail
+        logAudit(adminId, 'COMMISSION_OMZET_RESET', `Reset total omzet agen ID ${agenId} secara manual oleh admin`, req.ip || '127.0.0.1');
+
+        return res.json({
+          message: 'Total omzet agen berhasil di-reset ke Tier 1 (Rp 0)',
+          agen_id: agenId,
+          last_reset_date: now
+        });
+      }
+    );
+  });
+});
+
 module.exports = router;

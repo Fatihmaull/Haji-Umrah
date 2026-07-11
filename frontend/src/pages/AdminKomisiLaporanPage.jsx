@@ -21,6 +21,59 @@ const AdminKomisiLaporanPage = () => {
   const [isWithdrawalModalOpen, setIsWithdrawalModalOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
+  const [viewMode, setViewMode] = useState('transaksi');
+  const [agentsOmzet, setAgentsOmzet] = useState([]);
+  const [loadingOmzet, setLoadingOmzet] = useState(false);
+
+  const fetchAgentsOmzet = async () => {
+    setLoadingOmzet(true);
+    try {
+      const [agents, omzets] = await Promise.all([
+        pb.collection('nwh_agents').getFullList({ sort: '-created', $autoCancel: false }),
+        pb.collection('nwh_agen_omzet').getFullList({ $autoCancel: false })
+      ]);
+
+      const omzetMap = {};
+      omzets.forEach(o => {
+        omzetMap[o.agen_id] = o;
+      });
+
+      const merged = agents.map(a => ({
+        ...a,
+        omzet: omzetMap[a.id] || { total_omzet: 0, current_tier: 'Tier 1', current_rate: 0.02 }
+      }));
+
+      setAgentsOmzet(merged);
+    } catch (e) {
+      console.error(e);
+      toast.error('Gagal memuat data omzet agen');
+    } finally {
+      setLoadingOmzet(false);
+    }
+  };
+
+  const handleResetOmzet = async (agenId) => {
+    if (!window.confirm('Apakah Anda yakin ingin mereset omzet agen ini ke Rp 0?')) return;
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/commissions/reset-omzet/${agenId}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${pb.authStore.token}`
+        }
+      });
+      const result = await res.json();
+      if (res.ok) {
+        toast.success(result.message || 'Omzet berhasil direset');
+        fetchAgentsOmzet();
+      } else {
+        toast.error(result.message || 'Gagal mereset omzet');
+      }
+    } catch (err) {
+      toast.error('Gagal mereset omzet');
+    }
+  };
+
   // Bulk payout states
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [bulkProcessing, setBulkProcessing] = useState(false);
@@ -212,82 +265,147 @@ const AdminKomisiLaporanPage = () => {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-6 flex flex-col md:flex-row gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <input type="text" placeholder="Cari nama agen atau prospek..." value={search} onChange={e => setSearch(e.target.value)} className="admin-input pl-9" />
-        </div>
-        <select value={filter} onChange={e => setFilter(e.target.value)} className="admin-input md:w-[200px]">
-          <option value="">Semua Status</option>
-          <option value="Belum Dicairkan">Belum Dicairkan</option>
-          <option value="Dicairkan">Dicairkan</option>
-        </select>
+      <div className="flex gap-2 mb-6">
+        <Button 
+          variant={viewMode === 'transaksi' ? 'default' : 'outline'} 
+          onClick={() => setViewMode('transaksi')}
+        >
+          Daftar Transaksi Komisi
+        </Button>
+        <Button 
+          variant={viewMode === 'omzet' ? 'default' : 'outline'} 
+          onClick={() => { setViewMode('omzet'); fetchAgentsOmzet(); }}
+        >
+          Tier & Omzet Agen
+        </Button>
       </div>
 
-      <div className="admin-table-container">
-        <div className="overflow-x-auto">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Nama Agen</th>
-                <th>Nama Prospek</th>
-                <th>Info Rekening</th>
-                <th className="text-right">Nominal</th>
-                <th className="text-center">Status</th>
-                <th className="text-center">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan={6} className="text-center py-8">Memuat data...</td></tr>
-              ) : filtered.length === 0 ? (
-                <tr><td colSpan={6} className="text-center py-8">Tidak ada data komisi</td></tr>
-              ) : (
-                filtered.map(k => {
-                  const rekBank = k.nama_bank || k.expand?.agen_id?.nama_bank || '-';
-                  const rekNo = k.no_rekening || k.expand?.agen_id?.rekening || '-';
-                  const rekNama = k.atas_nama || k.expand?.agen_id?.atas_nama || k.expand?.agen_id?.nama || '-';
+      {viewMode === 'transaksi' ? (
+        <>
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-6 flex flex-col md:flex-row gap-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input type="text" placeholder="Cari nama agen atau prospek..." value={search} onChange={e => setSearch(e.target.value)} className="admin-input pl-9" />
+            </div>
+            <select value={filter} onChange={e => setFilter(e.target.value)} className="admin-input md:w-[200px]">
+              <option value="">Semua Status</option>
+              <option value="Belum Dicairkan">Belum Dicairkan</option>
+              <option value="Dicairkan">Dicairkan</option>
+            </select>
+          </div>
 
-                  return (
-                    <tr key={k.id}>
-                      <td className="font-medium">{k.nama_agent || k.expand?.agen_id?.nama || 'Unknown'}</td>
-                      <td>{k.expand?.jamaah_id?.nama || '-'}</td>
+          <div className="admin-table-container">
+            <div className="overflow-x-auto">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Nama Agen</th>
+                    <th>Nama Prospek</th>
+                    <th>Info Rekening</th>
+                    <th className="text-right">Nominal</th>
+                    <th className="text-center">Status</th>
+                    <th className="text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr><td colSpan={6} className="text-center py-8">Memuat data...</td></tr>
+                  ) : filtered.length === 0 ? (
+                    <tr><td colSpan={6} className="text-center py-8">Tidak ada data komisi</td></tr>
+                  ) : (
+                    filtered.map(k => {
+                      const rekBank = k.nama_bank || k.expand?.agen_id?.nama_bank || '-';
+                      const rekNo = k.no_rekening || k.expand?.agen_id?.rekening || '-';
+                      const rekNama = k.atas_nama || k.expand?.agen_id?.atas_nama || k.expand?.agen_id?.nama || '-';
+
+                      return (
+                        <tr key={k.id}>
+                          <td className="font-medium">{k.nama_agent || k.expand?.agen_id?.nama || 'Unknown'}</td>
+                          <td>{k.expand?.jamaah_id?.nama || '-'}</td>
+                          <td>
+                            <div className="flex flex-col text-xs">
+                              <span className="font-mono">{rekNo}</span>
+                              <span className="text-gray-500">{rekBank} (a.n. {rekNama})</span>
+                            </div>
+                          </td>
+                          <td className="text-right font-bold text-gray-700">{formatRp(k.nominal_komisi)}</td>
+                          <td className="text-center">
+                            {k.status_pencairan === 'Dicairkan' ? (
+                              <span className="admin-badge-green">Dicairkan</span>
+                            ) : (
+                              <span className="admin-badge-orange">Pending</span>
+                            )}
+                          </td>
+                          <td className="text-center">
+                            {k.status_pencairan === 'Dicairkan' ? (
+                              <Button disabled className="bg-gray-100 text-gray-400 h-8 text-xs cursor-not-allowed">
+                                Selesai
+                              </Button>
+                            ) : (
+                              <Button 
+                                onClick={() => handleCairkanClick(k)}
+                                className="bg-green-600 hover:bg-green-700 text-white h-8 text-xs font-bold"
+                              >
+                                💰 Cairkan
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="admin-table-container">
+          <div className="overflow-x-auto">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Nama Agen</th>
+                  <th>Kode Referral</th>
+                  <th>Total Omzet</th>
+                  <th>Tier Saat Ini</th>
+                  <th>Rate Komisi</th>
+                  <th className="text-center">Reset Omzet</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loadingOmzet ? (
+                  <tr><td colSpan={6} className="text-center py-8">Memuat data omzet...</td></tr>
+                ) : agentsOmzet.length === 0 ? (
+                  <tr><td colSpan={6} className="text-center py-8">Tidak ada data agen</td></tr>
+                ) : (
+                  agentsOmzet.map(agent => (
+                    <tr key={agent.id}>
+                      <td className="font-medium">{agent.nama}</td>
+                      <td><code className="bg-slate-100 px-2 py-0.5 rounded font-mono font-bold text-blue-600 text-xs">{agent.referral_code}</code></td>
+                      <td className="font-bold text-gray-900">{formatRp(agent.omzet.total_omzet)}</td>
                       <td>
-                        <div className="flex flex-col text-xs">
-                          <span className="font-mono">{rekNo}</span>
-                          <span className="text-gray-500">{rekBank} (a.n. {rekNama})</span>
-                        </div>
+                        <span className="bg-blue-50 border border-blue-200 text-blue-700 px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                          {agent.omzet.current_tier}
+                        </span>
                       </td>
-                      <td className="text-right font-bold text-gray-700">{formatRp(k.nominal_komisi)}</td>
+                      <td className="font-semibold text-gray-600">{(agent.omzet.current_rate * 100).toFixed(1)}%</td>
                       <td className="text-center">
-                        {k.status_pencairan === 'Dicairkan' ? (
-                          <span className="admin-badge-green">Dicairkan</span>
-                        ) : (
-                          <span className="admin-badge-orange">Pending</span>
-                        )}
-                      </td>
-                      <td className="text-center">
-                        {k.status_pencairan === 'Dicairkan' ? (
-                          <Button disabled className="bg-gray-100 text-gray-400 h-8 text-xs cursor-not-allowed">
-                            Selesai
-                          </Button>
-                        ) : (
-                          <Button 
-                            onClick={() => handleCairkanClick(k)}
-                            className="bg-green-600 hover:bg-green-700 text-white h-8 text-xs font-bold"
-                          >
-                            💰 Cairkan
-                          </Button>
-                        )}
+                        <Button 
+                          onClick={() => handleResetOmzet(agent.id)}
+                          className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 h-8 text-xs font-bold"
+                        >
+                          Reset Ke Rp 0
+                        </Button>
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Individual Payout Modal */}
       <WithdrawalProspekModal 

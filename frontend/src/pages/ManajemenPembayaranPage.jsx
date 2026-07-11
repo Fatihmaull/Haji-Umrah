@@ -37,6 +37,7 @@ const ManajemenPembayaranPage = () => {
   const [formData, setFormData] = useState({
     jamaahId: '', jumlah: '', tanggal: new Date().toISOString().split('T')[0], metode: 'Transfer', catatan: ''
   });
+  const [buktiFile, setBuktiFile] = useState(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -160,20 +161,25 @@ const ManajemenPembayaranPage = () => {
     }
 
     try {
+      const data = new FormData();
+      data.append('jamaah_id', formData.jamaahId);
+      data.append('jumlah', amount);
+      data.append('tanggal_pembayaran', `${formData.tanggal} 12:00:00.000Z`);
+      data.append('metode', formData.metode);
+      data.append('catatan', formData.catatan);
+      data.append('status', 'Lunas'); // default confirmed
+      data.append('agen_id', agentId || currentUser?.id || '');
+      if (buktiFile) {
+        data.append('bukti_transfer', buktiFile);
+      }
+
       // Create new payment record
-      await pb.collection('nwh_pembayaran').create({
-        jamaah_id: formData.jamaahId,
-        jumlah: amount,
-        tanggal_pembayaran: `${formData.tanggal} 12:00:00.000Z`,
-        metode: formData.metode,
-        catatan: formData.catatan,
-        status: 'Lunas', // default confirmed
-        agen_id: agentId || currentUser?.id || ''
-      }, { $autoCancel: false });
+      await pb.collection('nwh_pembayaran').create(data, { $autoCancel: false });
       
       toast.success('Pembayaran berhasil ditambahkan');
       setIsAddPaymentOpen(false);
       setFormData({ jamaahId: '', jumlah: '', tanggal: new Date().toISOString().split('T')[0], metode: 'Transfer', catatan: '' });
+      setBuktiFile(null);
       fetchData();
     } catch (e) {
       console.error(e);
@@ -408,12 +414,13 @@ const ManajemenPembayaranPage = () => {
                   <h4 className="font-bold text-gray-900 text-sm mb-3">Daftar Transaksi Masuk</h4>
                   <div className="border border-gray-200 rounded-2xl overflow-hidden">
                     <table className="w-full text-left whitespace-nowrap text-xs">
-                      <thead className="bg-slate-50 text-gray-600">
+                       <thead className="bg-slate-50 text-gray-600">
                         <tr>
                           <th className="px-4 py-3 font-semibold">Tanggal</th>
                           <th className="px-4 py-3 font-semibold text-right">Jumlah</th>
                           <th className="px-4 py-3 font-semibold">Metode</th>
                           <th className="px-4 py-3 font-semibold">Status Slot</th>
+                          <th className="px-4 py-3 font-semibold">Bukti</th>
                           <th className="px-4 py-3 font-semibold">Catatan</th>
                         </tr>
                       </thead>
@@ -433,12 +440,26 @@ const ManajemenPembayaranPage = () => {
                                   <span className="text-gray-400 text-[10px]">Normal Payment</span>
                                 )}
                               </td>
+                              <td className="px-4 py-3">
+                                {item.bukti_transfer ? (
+                                  <a 
+                                    href={`${import.meta.env.VITE_API_URL || ''}${item.bukti_transfer}`} 
+                                    target="_blank" 
+                                    rel="noopener noreferrer"
+                                    className="text-blue-500 hover:underline font-semibold"
+                                  >
+                                    Lihat Bukti
+                                  </a>
+                                ) : (
+                                  <span className="text-gray-400">-</span>
+                                )}
+                              </td>
                               <td className="px-4 py-3 text-gray-400 truncate max-w-[120px]">{item.catatan || '-'}</td>
                             </tr>
                           ))
                         ) : (
                           <tr>
-                            <td colSpan="5" className="px-4 py-8 text-center text-gray-400">Belum ada riwayat transaksi pembayaran.</td>
+                            <td colSpan="6" className="px-4 py-8 text-center text-gray-400">Belum ada riwayat transaksi pembayaran.</td>
                           </tr>
                         )}
                       </tbody>
@@ -514,11 +535,21 @@ const ManajemenPembayaranPage = () => {
             <div>
               <label className="bom-label font-semibold text-gray-700 block mb-1">Catatan</label>
               <textarea 
-                className="bom-input w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 min-h-[80px] resize-none" 
+                className="bom-input w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 min-h-[60px] resize-none" 
                 placeholder="Catatan tambahan..."
                 value={formData.catatan}
                 onChange={e => setFormData({...formData, catatan: e.target.value})}
               ></textarea>
+            </div>
+
+            <div>
+              <label className="bom-label font-semibold text-gray-700 block mb-1">Bukti Transfer (JPG/PNG/PDF)</label>
+              <input 
+                type="file" 
+                className="bom-input w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900" 
+                accept="image/*,application/pdf"
+                onChange={e => setBuktiFile(e.target.files[0])}
+              />
             </div>
           </div>
           <DialogFooter className="p-6 border-t border-gray-100 bg-gray-50 flex gap-2 sm:justify-end">

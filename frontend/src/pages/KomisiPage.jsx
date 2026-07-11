@@ -25,6 +25,7 @@ const KomisiPage = () => {
   const { currentUser } = useAuth();
   const { agentId, loading: agentLoading } = useAgentId();
   const [komisiData, setKomisiData] = useState([]);
+  const [summaryData, setSummaryData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -45,6 +46,16 @@ const KomisiPage = () => {
         $autoCancel: false
       });
       setKomisiData(records);
+
+      const response = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/commissions/my/summary`, {
+        headers: {
+          'Authorization': `Bearer ${pb.authStore.token}`
+        }
+      });
+      if (response.ok) {
+        const sumResult = await response.json();
+        setSummaryData(sumResult);
+      }
     } catch (error) {
       toast.error('Gagal memuat data komisi');
     } finally {
@@ -91,6 +102,46 @@ const KomisiPage = () => {
           <p className="text-[hsl(var(--muted-foreground))]">Kelola, simulasikan, dan cairkan komisi penjualan Anda dengan mudah.</p>
         </div>
       </div>
+
+      {summaryData && (
+        <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm mb-8 animate-slide-up">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+            <div>
+              <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                <span className="text-2xl">🏆</span> Status Kemitraan: <span className="text-blue-600 font-serif font-bold">{summaryData.current_tier}</span>
+              </h2>
+              <p className="text-sm text-gray-500 mt-1">
+                Tingkat Komisi Anda saat ini: <span className="font-bold text-gray-800">{(summaryData.current_rate * 100).toFixed(1)}%</span> dari setiap pembayaran masuk.
+              </p>
+            </div>
+            <div className="text-left md:text-right">
+              <span className="text-xs font-semibold text-gray-400 block uppercase tracking-wider">Total Omzet Terkumpul</span>
+              <span className="text-2xl font-extrabold text-slate-900">{formatRp(summaryData.total_omzet)}</span>
+            </div>
+          </div>
+          {summaryData.next_tier !== 'Maksimum' ? (
+            <div>
+              <div className="flex justify-between text-xs font-bold text-gray-700 mb-1.5">
+                <span>Progress ke {summaryData.next_tier} (Target: {formatRp(summaryData.next_tier_target)})</span>
+                <span className="text-blue-600">{summaryData.progress}%</span>
+              </div>
+              <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div 
+                  className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 transition-all duration-500"
+                  style={{ width: `${summaryData.progress}%` }}
+                ></div>
+              </div>
+              <p className="text-[11px] text-gray-500 mt-2">
+                * Kumpulkan omzet sebesar <span className="font-semibold text-gray-700">{formatRp(summaryData.next_tier_target - summaryData.total_omzet)}</span> lagi untuk naik ke {summaryData.next_tier} (Rate Komisi {(summaryData.next_tier === 'Tier 2' ? 2.5 : summaryData.next_tier === 'Tier 3' ? 2.8 : 3.0)}%).
+              </p>
+            </div>
+          ) : (
+            <div className="bg-emerald-50 text-emerald-800 border border-emerald-100 p-3.5 rounded-2xl text-xs font-medium">
+              🎉 Selamat! Anda telah mencapai Tier Komisi tertinggi (Tier 4 - 3.0%). Pertahankan performa luar biasa Anda!
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 }} className="bg-slate-900 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">

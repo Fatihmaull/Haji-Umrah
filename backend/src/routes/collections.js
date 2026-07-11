@@ -594,6 +594,18 @@ router.post('/:col/records', uploadMiddleware, (req, res) => {
                 }
               }
 
+              if (col === 'nwh_jamaah') {
+                const prospekId = crypto.randomUUID();
+                db.run(
+                  `INSERT INTO prospek_akad (id, nama, email, telepon, paket, status, status_pipeline, agen_id, jamaah_id, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                  [prospekId, record.nama, record.email || null, record.telepon || record.phone || '', record.paket || 'Umrah Standar', 'akad', 'akad', record.agen_id || null, record.id, now, now],
+                  (prospErr) => {
+                    if (prospErr) console.error('Failed to auto-create prospek in collections:', prospErr.message);
+                  }
+                );
+              }
+
               res.status(201).json(record);
             });
           });
@@ -864,7 +876,24 @@ function runPaymentSideEffects(jamaahId, jumlah, pembayaranId) {
              WHERE id = ?`,
             [totalTerbayar, statusPembayaran, statusJamaah, statusJamaah, jamaahId],
             (updErr) => {
-              if (updErr) console.error('Error updating jamaah status:', updErr);
+              if (updErr) {
+                console.error('Error updating jamaah status:', updErr);
+              } else {
+                // Sync to prospek_akad.status
+                let prospekStatus = 'prospek';
+                if (statusPembayaran === 'Lunas') {
+                  prospekStatus = 'lunas';
+                } else if (statusPembayaran === 'Cicilan') {
+                  prospekStatus = 'dp';
+                }
+                db.run(
+                  'UPDATE prospek_akad SET status = ? WHERE jamaah_id = ?',
+                  [prospekStatus, jamaahId],
+                  (pErr) => {
+                    if (pErr) console.error('Error syncing prospek status:', pErr);
+                  }
+                );
+              }
             }
           );
 
@@ -920,85 +949,100 @@ function runPaymentSideEffects(jamaahId, jumlah, pembayaranId) {
   }
 }
 
-// Helper to calculate and save commission based on monthly omzet tiers
+// Helper to calculate and save commission based on cumulative omzet tiers
 function calculateAndSaveCommission(agenId, jamaahId, paymentAmount, pembayaranId, price) {
-  const { start, end } = getBillingPeriod();
-  const startISO = start.toISOString().replace('T', ' ').substring(0, 19);
-  const endISO = end.toISOString().replace('T', ' ').substring(0, 19);
-
-  // Sum all payments in this period for this agent
+  // Let's first query nwh_agen_omzet to see if there is any last_reset_date
   db.get(
-    `SELECT COALESCE(SUM(jumlah), 0) as total_omzet FROM nwh_pembayaran 
-     WHERE agen_id = ? 
-       AND status != 'Gagal' 
-       AND (
-         (tanggal_pembayaran >= ? AND tanggal_pembayaran <= ?)
-         OR 
-         (tanggal_pembayaran IS NULL AND created_at >= ? AND created_at <= ?)
-       )`,
-    [agenId, startISO, endISO, startISO, endISO],
-    (oErr, oRow) => {
-      if (oErr) return;
-      const totalOmzet = oRow ? oRow.total_omzet : 0;
-
-      // Determine Tier
-      let rate = 0.02; // default Tier 1
-      let tierName = 'Tier 1';
-      if (totalOmzet > 1500000000) {
-        rate = 0.03;
-        tierName = 'Tier 4';
-      } else if (totalOmzet > 550000000) {
-        rate = 0.028;
-        tierName = 'Tier 3';
-      } else if (totalOmzet > 300000000) {
-        rate = 0.025;
-        tierName = 'Tier 2';
+    'SELECT last_reset_date FROM nwh_agen_omzet WHERE agen_id = ?',
+    [agenId],
+    (err, omzetRow) => {
+      const lastResetDate = omzetRow ? omzetRow.last_reset_date : null;
+      
+      // Sum all successful payments for this agent (after last_reset_date if it exists)
+      let query = `SELECT COALESCE(SUM(jumlah), 0) as total_omzet FROM nwh_pembayaran WHERE agen_id = ? AND status != 'Gagal'`;
+      const params = [agenId];
+      if (lastResetDate) {
+        query += ` AND (created_at > ? OR tanggal_pembayaran > ?)`;
+        params.push(lastResetDate, lastResetDate);
       }
-
-      const nominalKomisi = Math.round(paymentAmount * rate);
-
-      // Fetch agent details
-      db.get(
-        'SELECT nama, rekening, nama_bank, atas_nama FROM nwh_agents WHERE id = ?',
-        [agenId],
-        (aErr, agent) => {
-          if (aErr || !agent) return;
-
-          // Insert or update commission record
-          const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
-          db.get('SELECT id FROM nwh_komisi WHERE id = ?', [pembayaranId], (kErr, kRow) => {
-            if (kRow) {
-              // Update
-              db.run(
-                `UPDATE nwh_komisi SET 
-                   nominal_komisi = ?, persentase_komisi = ?, nilai_paket = ?, 
-                   nama_agent = ?, no_rekening = ?, nama_bank = ?, atas_nama = ?, 
-                   current_month_omzet = ?, current_tier = ?, estimated_komisi = ?, updated_at = ?
-                 WHERE id = ?`,
-                [
-                  nominalKomisi, rate, price, 
-                  agent.nama, agent.rekening, agent.nama_bank, agent.atas_nama, 
-                  totalOmzet, tierName, nominalKomisi, now, pembayaranId
-                ]
-              );
-            } else {
-              // Insert
-              db.run(
-                `INSERT INTO nwh_komisi (
-                   id, agen_id, jamaah_id, nominal_komisi, persentase_komisi, nilai_paket, 
-                   nama_agent, no_rekening, nama_bank, atas_nama, status, status_pencairan, 
-                   current_month_omzet, current_tier, estimated_komisi, created_at, updated_at
-                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'Belum Dicairkan', ?, ?, ?, ?, ?)`,
-                [
-                  pembayaranId, agenId, jamaahId, nominalKomisi, rate, price, 
-                  agent.nama, agent.rekening, agent.nama_bank, agent.atas_nama, 
-                  totalOmzet, tierName, nominalKomisi, now, now
-                ]
-              );
-            }
-          });
+      
+      db.get(query, params, (oErr, oRow) => {
+        if (oErr) return;
+        const totalOmzet = oRow ? oRow.total_omzet : 0;
+        
+        // Determine Tier based on totalOmzet
+        let rate = 0.02; // default Tier 1
+        let tierName = 'Tier 1';
+        if (totalOmzet > 1500000000) {
+          rate = 0.03;
+          tierName = 'Tier 4';
+        } else if (totalOmzet > 550000000) {
+          rate = 0.028;
+          tierName = 'Tier 3';
+        } else if (totalOmzet > 300000000) {
+          rate = 0.025;
+          tierName = 'Tier 2';
         }
-      );
+        
+        const nominalKomisi = Math.round(paymentAmount * rate);
+        
+        // Fetch agent details
+        db.get(
+          'SELECT nama, rekening, nama_bank, atas_nama FROM nwh_agents WHERE id = ?',
+          [agenId],
+          (aErr, agent) => {
+            if (aErr || !agent) return;
+            
+            const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+            const crypto = require('crypto');
+            
+            // Insert or update nwh_agen_omzet to keep it in sync
+            db.run(
+              `INSERT INTO nwh_agen_omzet (id, agen_id, total_omzet, current_tier, current_rate, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(agen_id) DO UPDATE SET
+                 total_omzet = excluded.total_omzet,
+                 current_tier = excluded.current_tier,
+                 current_rate = excluded.current_rate,
+                 updated_at = excluded.updated_at`,
+              [crypto.randomUUID(), agenId, totalOmzet, tierName, rate, now]
+            );
+            
+            // Insert or update commission record
+            db.get('SELECT id FROM nwh_komisi WHERE id = ?', [pembayaranId], (kErr, kRow) => {
+              if (kRow) {
+                // Update
+                db.run(
+                  `UPDATE nwh_komisi SET 
+                     nominal_komisi = ?, persentase_komisi = ?, nilai_paket = ?, 
+                     nama_agent = ?, no_rekening = ?, nama_bank = ?, atas_nama = ?, 
+                     current_month_omzet = ?, current_tier = ?, estimated_komisi = ?, updated_at = ?
+                   WHERE id = ?`,
+                  [
+                    nominalKomisi, rate, price, 
+                    agent.nama, agent.rekening, agent.nama_bank, agent.atas_nama, 
+                    totalOmzet, tierName, nominalKomisi, now, pembayaranId
+                  ]
+                );
+              } else {
+                // Insert
+                db.run(
+                  `INSERT INTO nwh_komisi (
+                     id, agen_id, jamaah_id, nominal_komisi, persentase_komisi, nilai_paket, 
+                     nama_agent, no_rekening, nama_bank, atas_nama, status, status_pencairan, 
+                     current_month_omzet, current_tier, estimated_komisi, created_at, updated_at
+                  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'Belum Dicairkan', ?, ?, ?, ?, ?)`,
+                  [
+                    pembayaranId, agenId, jamaahId, nominalKomisi, rate, price, 
+                    agent.nama, agent.rekening, agent.nama_bank, agent.atas_nama, 
+                    totalOmzet, tierName, nominalKomisi, now, now
+                  ]
+                );
+              }
+            });
+          }
+        );
+      });
     }
   );
 }

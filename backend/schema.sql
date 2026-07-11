@@ -696,6 +696,51 @@ CREATE TABLE IF NOT EXISTS audit_trails (
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
+-- ========== PHASE 1: KOMISI TIERS & AUTH ==========
+
+-- Tabel Konfigurasi Tier Komisi
+CREATE TABLE IF NOT EXISTS nwh_komisi_tiers (
+    id TEXT PRIMARY KEY,
+    tier_name TEXT NOT NULL,
+    omzet_min REAL NOT NULL,
+    omzet_max REAL,
+    persentase_komisi REAL NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Tracking Omzet Kumulatif Agen
+CREATE TABLE IF NOT EXISTS nwh_agen_omzet (
+    id TEXT PRIMARY KEY,
+    agen_id TEXT NOT NULL UNIQUE,
+    total_omzet REAL DEFAULT 0,
+    current_tier TEXT DEFAULT 'Tier 1',
+    current_rate REAL DEFAULT 0.02,
+    last_reset_date DATETIME,
+    reset_by TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE CASCADE
+);
+
+-- Tabel Token Reset Password
+CREATE TABLE IF NOT EXISTS nwh_password_reset_tokens (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    token TEXT NOT NULL UNIQUE,
+    expires_at DATETIME NOT NULL,
+    used INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Seed Default Tier Komisi
+INSERT OR IGNORE INTO nwh_komisi_tiers (id, tier_name, omzet_min, omzet_max, persentase_komisi) VALUES
+('tier-1', 'Tier 1', 1000000, 300000000, 0.02),
+('tier-2', 'Tier 2', 300000001, 550000000, 0.025),
+('tier-3', 'Tier 3', 550000001, 1500000000, 0.028),
+('tier-4', 'Tier 4', 1500000001, NULL, 0.03);
+
 -- ========== INDEKS UNTUK PERFORMA ==========
 
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);

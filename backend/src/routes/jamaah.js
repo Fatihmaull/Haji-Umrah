@@ -40,32 +40,43 @@ router.post('/register', (req, res) => {
           const paddedNum = String(nextNum).padStart(4, '0');
           const generatedNup = `NUP-${currentYear}-${paddedNum}`;
 
-          db.run(
-            `INSERT INTO nwh_jamaah (
-              id, nama, telepon, email, nik, agen_id, status, status_jamaah, 
-              status_pembayaran, status_kesiapan, status_logistik, 
-              paket, harga_paket, nominal, tanggal_pendaftaran, nup
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              jamaahId, full_name, phone_number, email || null, encryptedIdNum, agentId || null, 
-              'Baru', 'Baru', 'Pending', '0', 'Belum Siap', 
-              paket || 'Umrah Standar', hargaPaket, hargaPaket, now, generatedNup
-            ],
-            function(err) {
-              if (err) {
-                return res.status(500).json({ message: 'Gagal melakukan pendaftaran jamaah', error: err.message });
-              }
+            db.run(
+              `INSERT INTO nwh_jamaah (
+                id, nama, telepon, email, nik, agen_id, status, status_jamaah, 
+                status_pembayaran, status_kesiapan, status_logistik, 
+                paket, harga_paket, nominal, tanggal_pendaftaran, nup
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              [
+                jamaahId, full_name, phone_number, email || null, encryptedIdNum, agentId || null, 
+                'Baru', 'Baru', 'Pending', '0', 'Belum Siap', 
+                paket || 'Umrah Standar', hargaPaket, hargaPaket, now, generatedNup
+              ],
+              function(err) {
+                if (err) {
+                  return res.status(500).json({ message: 'Gagal melakukan pendaftaran jamaah', error: err.message });
+                }
 
-              // Catat Audit Trail
-              const referralDetails = agentId 
-                ? `via Referral Agen ID: ${agentId} (Referral Code: ${referral_code})` 
-                : 'secara langsung (Tanpa Referral)';
-              logAudit(
-                null, 
-                'JAMAAH_REGISTER', 
-                `Pendaftaran jamaah baru: ${full_name} (${phone_number}) ${referralDetails}`, 
-                ip
-              );
+                // Auto-create prospek_akad record
+                const prospekId = crypto.randomUUID();
+                db.run(
+                  `INSERT INTO prospek_akad (id, nama, email, telepon, paket, status, status_pipeline, agen_id, jamaah_id, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                  [prospekId, full_name, email || null, phone_number, paket || 'Umrah Standar', 'akad', 'akad', agentId || null, jamaahId, now, now],
+                  (prospErr) => {
+                    if (prospErr) console.error('Failed to auto-create prospek:', prospErr.message);
+                  }
+                );
+
+                // Catat Audit Trail
+                const referralDetails = agentId 
+                  ? `via Referral Agen ID: ${agentId} (Referral Code: ${referral_code})` 
+                  : 'secara langsung (Tanpa Referral)';
+                logAudit(
+                  null, 
+                  'JAMAAH_REGISTER', 
+                  `Pendaftaran jamaah baru: ${full_name} (${phone_number}) ${referralDetails}`, 
+                  ip
+                );
 
               // Kirim Notifikasi Email
               sendNotification(
@@ -201,43 +212,9 @@ router.put('/:id/status', authenticateToken, authorizeRoles(['super_admin', 'ope
             ip
           );
 
-          // 2. Jika status berubah menjadi 'closed' (closing penjualan paket) dan ada agen perujuk
-          if (status === 'closed' && jamaah.agen_id) {
-            const agentId = jamaah.agen_id;
-
-            // Cari konfigurasi komisi agen
-            db.get('SELECT * FROM nwh_agents WHERE id = ?', [agentId], (err, agent) => {
-              if (err || !agent) {
-                console.error('Gagal mengambil data agen untuk komisi:', err ? err.message : 'Not Found');
-                return;
-              }
-
-              // Kalkulasi nominal komisi
-              let commissionAmount = 1500000; // default flat Rp 1.500.000
-
-              // Cek apakah komisi untuk jamaah ini sudah pernah dicatat (mencegah duplikasi komisi)
-              db.get('SELECT id FROM nwh_komisi WHERE agen_id = ? AND jamaah_id = ?', [agentId, jamaahId], (err, comm) => {
-                if (!comm) {
-                  const commissionId = crypto.randomUUID();
-                  db.run(
-                    `INSERT INTO nwh_komisi (id, agen_id, jamaah_id, nominal_komisi, status) VALUES (?, ?, ?, ?, ?)`,
-                    [commissionId, agentId, jamaahId, commissionAmount, 'unpaid'],
-                    function(err) {
-                      if (err) {
-                        console.error('Gagal mencatat komisi agen:', err.message);
-                      } else {
-                        logAudit(
-                          'SYSTEM', 
-                          'COMMISSION_GENERATED', 
-                          `Komisi otomatis dihasilkan untuk Agen ID: ${agentId} sebesar Rp ${commissionAmount.toLocaleString('id-ID')} atas closing jamaah ${jamaah.nama}`, 
-                          '127.0.0.1'
-                        );
-                      }
-                    }
-                  );
-                }
-              });
-            });
+          // 2. Logging audit only, commission is generated based on payment updates.
+          if (status === 'closed') {
+            logAudit('SYSTEM', 'JAMAAH_CLOSED', `Jamaah ${jamaah.nama} telah closed/selesai.`, '127.0.0.1');
           }
 
           return res.json({

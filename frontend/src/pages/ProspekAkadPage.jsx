@@ -46,11 +46,11 @@ const ProspekAkadPage = () => {
   const fetchPackages = async () => {
     try {
       const records = await pb.collection('nwh_paket').getFullList({
-        filter: 'status = "active"',
         sort: 'nama',
         $autoCancel: false
       });
-      setPackages(records);
+      const activePakets = records.filter(p => p.status !== 'suspended' && p.status !== 'nonactive');
+      setPackages(activePakets);
     } catch (err) {
       console.error('Gagal mengambil data paket:', err);
     }

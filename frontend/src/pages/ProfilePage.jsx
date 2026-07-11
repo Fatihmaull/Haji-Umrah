@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
+import { useLocation } from 'react-router-dom';
 import Layout from '@/components/Layout.jsx';
 import ModernCard from '@/pages/ModernUI/components/ModernCard.jsx';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,9 @@ import { User, Shield, Save, CheckCircle, FileText, HeartPulse, Link as LinkIcon
 
 const ProfilePage = () => {
   const { currentUser, logout } = useAuth();
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'dasar');
   
   // Initial state based on current user or defaults
   const [formData, setFormData] = useState({
@@ -38,6 +42,54 @@ const ProfilePage = () => {
 
   const [isSaving, setIsSaving] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+
+  // Security Form State
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  const handleChangePassword = async () => {
+    if (!oldPassword || !newPassword || !confirmPassword) {
+      toast.error('Semua kolom password wajib diisi');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error('Konfirmasi password baru tidak cocok');
+      return;
+    }
+    if (newPassword.length < 6) {
+      toast.error('Password baru minimal 6 karakter');
+      return;
+    }
+
+    setIsChangingPassword(true);
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/auth/change-password`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${pb.authStore.token}`
+        },
+        body: JSON.stringify({ old_password: oldPassword, new_password: newPassword })
+      });
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || 'Gagal mengubah password');
+      }
+
+      toast.success('Password berhasil diperbarui');
+      setOldPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      console.error(err);
+      toast.error(err.message);
+    } finally {
+      setIsChangingPassword(false);
+    }
+  };
 
   // Load existing data from DB
   useEffect(() => {
@@ -149,15 +201,14 @@ const ProfilePage = () => {
 
         {/* 8-Tab Form System */}
         <div className="bg-white border border-gray-200 shadow-sm rounded-2xl overflow-hidden">
-          <Tabs defaultValue="dasar" className="w-full">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <div className="overflow-x-auto hide-scrollbar border-b border-gray-100 bg-gray-50/50 p-2">
               <TabsList className="h-auto bg-transparent flex justify-start gap-1 p-0">
                 <TabsTrigger value="dasar" className="rounded-xl px-4 py-2.5 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-[hsl(var(--profile-icon))]">Info Dasar</TabsTrigger>
                 <TabsTrigger value="pekerjaan" className="rounded-xl px-4 py-2.5 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-[hsl(var(--profile-icon))]">Pekerjaan</TabsTrigger>
                 <TabsTrigger value="bank" className="rounded-xl px-4 py-2.5 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-[hsl(var(--profile-icon))]">Bank & Pajak</TabsTrigger>
                 <TabsTrigger value="keluarga" className="rounded-xl px-4 py-2.5 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-[hsl(var(--profile-icon))]">Keluarga</TabsTrigger>
-                <TabsTrigger value="kesehatan" className="rounded-xl px-4 py-2.5 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-[hsl(var(--profile-icon))]">Kesehatan</TabsTrigger>
-                <TabsTrigger value="sosmed" className="rounded-xl px-4 py-2.5 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-[hsl(var(--profile-icon))]">Sosial Media</TabsTrigger>
+                <TabsTrigger value="keamanan" className="rounded-xl px-4 py-2.5 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-[hsl(var(--profile-icon))]">Keamanan & Sandi</TabsTrigger>
                 <TabsTrigger value="preferensi" className="rounded-xl px-4 py-2.5 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-[hsl(var(--profile-icon))]">Preferensi</TabsTrigger>
                 <TabsTrigger value="dokumen" className="rounded-xl px-4 py-2.5 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-[hsl(var(--profile-icon))]">Dokumen</TabsTrigger>
               </TabsList>
@@ -249,44 +300,50 @@ const ProfilePage = () => {
                 </div>
               </TabsContent>
 
-              {/* TAB 5: KESEHATAN */}
-              <TabsContent value="kesehatan" className="space-y-6 mt-0">
+              {/* TAB: KEAMANAN & SANDI */}
+              <TabsContent value="keamanan" className="space-y-6 mt-0">
                 <div className="flex items-center gap-2 mb-6 border-b pb-4">
-                  <HeartPulse className="text-[hsl(var(--profile-icon))] w-5 h-5" />
-                  <h3 className="text-lg font-bold text-[hsl(var(--profile-heading))]">Informasi Kesehatan</h3>
+                  <Shield className="text-[hsl(var(--profile-icon))] w-5 h-5" />
+                  <h3 className="text-lg font-bold text-[hsl(var(--profile-heading))]">Keamanan & Ganti Kata Sandi</h3>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="max-w-md space-y-4">
                   <div className="space-y-2">
-                    <Label className="text-gray-700">Golongan Darah</Label>
-                    <Select value={formData.gol_darah} onValueChange={(val) => handleSelectChange('gol_darah', val)}>
-                      <SelectTrigger className="border-gray-300 text-black bg-white"><SelectValue placeholder="Pilih" /></SelectTrigger>
-                      <SelectContent><SelectItem value="A">A</SelectItem><SelectItem value="B">B</SelectItem><SelectItem value="AB">AB</SelectItem><SelectItem value="O">O</SelectItem></SelectContent>
-                    </Select>
+                    <Label className="text-gray-700">Kata Sandi Lama</Label>
+                    <Input 
+                      type="password" 
+                      value={oldPassword} 
+                      onChange={e => setOldPassword(e.target.value)} 
+                      className="border-gray-300 text-black bg-white" 
+                      placeholder="Masukkan kata sandi saat ini" 
+                    />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-gray-700">Status Vaksin Meningitis</Label>
-                    <Select value={formData.status_vaksin} onValueChange={(val) => handleSelectChange('status_vaksin', val)}>
-                      <SelectTrigger className="border-gray-300 text-black bg-white"><SelectValue placeholder="Pilih Status" /></SelectTrigger>
-                      <SelectContent><SelectItem value="Sudah">Sudah Vaksin</SelectItem><SelectItem value="Belum">Belum Vaksin</SelectItem></SelectContent>
-                    </Select>
+                    <Label className="text-gray-700">Kata Sandi Baru</Label>
+                    <Input 
+                      type="password" 
+                      value={newPassword} 
+                      onChange={e => setNewPassword(e.target.value)} 
+                      className="border-gray-300 text-black bg-white" 
+                      placeholder="Masukkan kata sandi baru (min 6 karakter)" 
+                    />
                   </div>
-                  <div className="space-y-2"><Label className="text-gray-700">Alergi (Opsional)</Label><Input name="alergi" value={formData.alergi} onChange={handleChange} className="border-gray-300 text-black bg-white" /></div>
-                  <div className="space-y-2"><Label className="text-gray-700">No Asuransi Pribadi (Opsional)</Label><Input name="no_asuransi" value={formData.no_asuransi} onChange={handleChange} className="border-gray-300 text-black bg-white" /></div>
-                  <div className="space-y-2 md:col-span-2"><Label className="text-gray-700">Riwayat Penyakit Serius</Label><Textarea name="riwayat_penyakit" value={formData.riwayat_penyakit} onChange={handleChange} className="border-gray-300 text-black bg-white" placeholder="Kosongkan jika tidak ada" /></div>
-                </div>
-              </TabsContent>
-
-              {/* TAB 6: SOSMED */}
-              <TabsContent value="sosmed" className="space-y-6 mt-0">
-                <div className="flex items-center gap-2 mb-6 border-b pb-4">
-                  <LinkIcon className="text-[hsl(var(--profile-icon))] w-5 h-5" />
-                  <h3 className="text-lg font-bold text-[hsl(var(--profile-heading))]">Jejaring Sosial Media</h3>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2"><Label className="text-gray-700">LinkedIn URL</Label><Input name="linkedin" value={formData.linkedin} onChange={handleChange} className="border-gray-300 text-black bg-white" placeholder="https://linkedin.com/in/..." /></div>
-                  <div className="space-y-2"><Label className="text-gray-700">Instagram Handle</Label><Input name="instagram" value={formData.instagram} onChange={handleChange} className="border-gray-300 text-black bg-white" placeholder="@username" /></div>
-                  <div className="space-y-2"><Label className="text-gray-700">Facebook URL</Label><Input name="facebook" value={formData.facebook} onChange={handleChange} className="border-gray-300 text-black bg-white" placeholder="https://facebook.com/..." /></div>
-                  <div className="space-y-2"><Label className="text-gray-700">WhatsApp Business (Jika ada)</Label><Input name="whatsapp_biz" value={formData.whatsapp_biz} onChange={handleChange} className="border-gray-300 text-black bg-white" placeholder="0812..." /></div>
+                  <div className="space-y-2">
+                    <Label className="text-gray-700">Konfirmasi Kata Sandi Baru</Label>
+                    <Input 
+                      type="password" 
+                      value={confirmPassword} 
+                      onChange={e => setConfirmPassword(e.target.value)} 
+                      className="border-gray-300 text-black bg-white" 
+                      placeholder="Masukkan ulang kata sandi baru" 
+                    />
+                  </div>
+                  <Button 
+                    onClick={handleChangePassword} 
+                    disabled={isChangingPassword} 
+                    className="bg-[hsl(var(--profile-icon))] text-white hover:bg-[hsl(var(--profile-icon))]/90 mt-2"
+                  >
+                    {isChangingPassword ? 'Mengubah...' : 'Perbarui Kata Sandi'}
+                  </Button>
                 </div>
               </TabsContent>
 

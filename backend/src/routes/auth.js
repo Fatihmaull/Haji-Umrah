@@ -205,4 +205,124 @@ router.get('/me', authenticateToken, (req, res) => {
   });
 });
 
+/**
+ * @route PUT /api/auth/change-password
+ * @desc Mengubah password pengguna sendiri (harus login)
+ */
+router.put('/change-password', authenticateToken, (req, res) => {
+  const { old_password, new_password } = req.body;
+  const userId = req.user.id || req.user.userId;
+
+  if (!old_password || !new_password) {
+    return res.status(400).json({ message: 'Password lama dan baru harus diisi' });
+  }
+
+  db.get('SELECT password_hash FROM users WHERE id = ?', [userId], (err, user) => {
+    if (err) return res.status(500).json({ message: 'Database error', error: err.message });
+    if (!user) return res.status(404).json({ message: 'Pengguna tidak ditemukan' });
+
+    const isMatch = bcrypt.compareSync(old_password, user.password_hash);
+    if (!isMatch) {
+      return res.status(400).json({ message: 'Password lama salah' });
+    }
+
+    const salt = bcrypt.genSaltSync(10);
+    const newHash = bcrypt.hashSync(new_password, salt);
+
+    db.run('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, userId], function(uErr) {
+      if (uErr) return res.status(500).json({ message: 'Gagal memperbarui password', error: uErr.message });
+      
+      // Sync temp_password in nwh_agents if it exists
+      db.run('UPDATE nwh_agents SET temp_password = ? WHERE user_id = ?', [new_password, userId]);
+
+      logAudit(userId, 'USER_PASSWORD_CHANGE', 'Password berhasil diubah oleh pengguna', req.ip || '127.0.0.1');
+      return res.json({ message: 'Password Anda berhasil diperbarui.' });
+    });
+  });
+});
+
+const { sendEmail } = require('../utils/emailService');
+
+/**
+ * @route POST /api/auth/forgot-password
+ * @desc Mengirimkan email pemulihan sandi
+ */
+router.post('/forgot-password', (req, res) => {
+  const { email } = req.body;
+  if (!email) return res.status(400).json({ message: 'Email wajib diisi' });
+
+  db.get('SELECT id, full_name FROM users WHERE email = ?', [email], (err, user) => {
+    if (err) return res.status(500).json({ message: 'Database error' });
+    if (!user) {
+      // Return 200 to prevent user enumeration
+      return res.json({ message: 'Jika email Anda terdaftar, instruksi reset password telah dikirim.' });
+    }
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + 3600000).toISOString().replace('T', ' ').substring(0, 19); // 1 hour expiration
+    const tokenId = crypto.randomUUID();
+
+    db.run(
+      `INSERT INTO nwh_password_reset_tokens (id, user_id, token, expires_at) VALUES (?, ?, ?, ?)`,
+      [tokenId, user.id, token, expiresAt],
+      async (tErr) => {
+        if (tErr) return res.status(500).json({ message: 'Gagal menghasilkan token reset' });
+
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+        const resetLink = `${frontendUrl}/reset-password?token=${token}`;
+
+        await sendEmail(
+          email,
+          'Atur Ulang Kata Sandi Anda',
+          `<h3>Permintaan Atur Ulang Kata Sandi</h3>
+           <p>Halo ${user.full_name},</p>
+           <p>Kami menerima permintaan untuk mengatur ulang kata sandi akun Anda. Klik tombol di bawah ini untuk melanjutkan:</p>
+           <p><a href="${resetLink}" style="display:inline-block;background:#0f172a;color:#ffffff;padding:10px 20px;text-decoration:none;border-radius:5px;font-weight:bold;">Atur Ulang Kata Sandi</a></p>
+           <p>Atau salin tautan berikut ke browser Anda:</p>
+           <p>${resetLink}</p>
+           <p>Tautan ini hanya berlaku selama 1 jam. Jika Anda tidak merasa melakukan permintaan ini, silakan abaikan email ini.</p>`
+        );
+
+        logAudit(user.id, 'PASSWORD_RESET_REQUESTED', `Permintaan reset password dikirim ke ${email}`, req.ip || '127.0.0.1');
+        return res.json({ message: 'Jika email Anda terdaftar, instruksi reset password telah dikirim.' });
+      }
+    );
+  });
+});
+
+/**
+ * @route POST /api/auth/reset-password
+ * @desc Mengubah password berdasarkan token pemulihan
+ */
+router.post('/reset-password', (req, res) => {
+  const { token, new_password } = req.body;
+  if (!token || !new_password) {
+    return res.status(400).json({ message: 'Token dan password baru wajib disertakan' });
+  }
+
+  const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+
+  db.get(
+    `SELECT * FROM nwh_password_reset_tokens WHERE token = ? AND expires_at > ? AND used = 0`,
+    [token, now],
+    (err, tokenRow) => {
+      if (err) return res.status(500).json({ message: 'Database error' });
+      if (!tokenRow) return res.status(400).json({ message: 'Token tidak valid atau telah kedaluwarsa' });
+
+      const userId = tokenRow.user_id;
+      const salt = bcrypt.genSaltSync(10);
+      const newHash = bcrypt.hashSync(new_password, salt);
+
+      db.serialize(() => {
+        db.run('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, userId]);
+        db.run('UPDATE nwh_agents SET temp_password = ? WHERE user_id = ?', [new_password, userId]);
+        db.run('UPDATE nwh_password_reset_tokens SET used = 1 WHERE id = ?', [tokenRow.id]);
+
+        logAudit(userId, 'PASSWORD_RESET_COMPLETED', 'Password berhasil diatur ulang via token', req.ip || '127.0.0.1');
+        return res.json({ message: 'Password Anda berhasil diperbarui. Silakan login kembali.' });
+      });
+    }
+  );
+});
+
 module.exports = router;

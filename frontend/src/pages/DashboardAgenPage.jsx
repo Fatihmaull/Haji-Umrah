@@ -16,7 +16,8 @@ import {
   Clock,
   ChevronRight,
   Star,
-  Copy
+  Copy,
+  Shield
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext.jsx';
@@ -247,6 +248,7 @@ const DashboardAgenPage = () => {
               { label: 'Papan Peringkat', path: '/papan-peringkat', icon: Star },
               { label: 'Monitoring Kesiapan', path: '/monitoring-kesiapan-jamaah', icon: CheckCircle },
               { label: 'Profil Agen', path: '/profil-agen', icon: Users },
+              { label: 'Ubah Kata Sandi', path: '/profil-agen?tab=keamanan', icon: Shield },
             ].map((link, i) => {
               const Icon = link.icon;
               return (
