@@ -14,7 +14,7 @@
  * @param {boolean} params.visaSudahDiterbitkan - Apakah visa sudah terbit?
  * @returns {{ jumlahRefund: number, persentase: number, alasan: string, kategori: string }}
  */
-function calculateRefund({ totalTerbayar, tanggalKeberangkatan, tanggalRequest, visaSudahDiterbitkan = false }) {
+function calculateRefund({ totalTerbayar, tanggalKeberangkatan, tanggalRequest, visaSudahDiterbitkan = false, logistikSudahDiambil = false }) {
   const terbayar = Number(totalTerbayar) || 0;
   const tglRequest = tanggalRequest ? new Date(tanggalRequest) : new Date();
   const tglBerangkat = tanggalKeberangkatan ? new Date(tanggalKeberangkatan) : null;
@@ -46,13 +46,27 @@ function calculateRefund({ totalTerbayar, tanggalKeberangkatan, tanggalRequest, 
     hariSebelumBerangkat = Math.floor((tglBerangkat - tglRequest) / msPerDay);
   }
 
-  // Skenario 3: > 30 hari sebelum keberangkatan → maks refund Rp 10.000.000
+  // Skenario 3: > 30 hari sebelum keberangkatan → Potongan Admin 10% + Logistik
   if (hariSebelumBerangkat === null || hariSebelumBerangkat > 30) {
-    const jumlahRefund = Math.min(terbayar, 10_000_000);
+    let potongan = 0;
+    let alasanArr = [];
+    
+    let adminFee = Math.round(terbayar * 0.1);
+    potongan += adminFee;
+    alasanArr.push(`Potongan admin 10% (Rp ${formatRp(adminFee)})`);
+    
+    if (logistikSudahDiambil) {
+      potongan += 1500000;
+      alasanArr.push('Biaya Logistik (Rp 1.500.000)');
+    }
+
+    let jumlahRefund = terbayar - potongan;
+    if (jumlahRefund < 0) jumlahRefund = 0;
+
     return {
       jumlahRefund,
       persentase: Math.round((jumlahRefund / terbayar) * 100),
-      alasan: `Pembatalan > 30 hari sebelum keberangkatan — refund maksimal Rp 10.000.000.`,
+      alasan: `Pembatalan > 30 hari: ${alasanArr.join(' + ')}.`,
       kategori: 'BATAL_LEBIH_30_HARI'
     };
   }

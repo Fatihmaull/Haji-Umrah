@@ -51,17 +51,20 @@ const requireAuth = authenticateToken;
 const requireAdmin = (req, res, next) => {
   authenticateToken(req, res, () => {
     if (!req.user) return res.status(401).json({ message: 'Tidak terautentikasi' });
-    if (!['admin', 'super_admin'].includes(req.user.role)) {
-      return res.status(403).json({ message: 'Akses ditolak: hanya admin' });
+    if (!['super_admin', 'admin', 'operasional', 'finance'].includes(req.user.role)) {
+      return res.status(403).json({ message: 'Akses ditolak: hanya admin, operasional, atau finance' });
     }
     next();
   });
 };
+
+const requireRole = authorizeRoles;
 
 module.exports = {
   authenticateToken,
   authorizeRoles,
   requireAuth,
   requireAdmin,
+  requireRole,
   JWT_SECRET
 };

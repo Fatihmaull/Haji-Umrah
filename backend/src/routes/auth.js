@@ -86,6 +86,120 @@ router.post('/register-agent', (req, res) => {
 });
 
 /**
+ * @route POST /api/auth/register-jamaah
+ * @desc Pendaftaran Jamaah mandiri + buat akun login
+ */
+router.post('/register-jamaah', (req, res) => {
+  const { email, password, full_name, phone_number, identity_number, referral_code, paket } = req.body;
+  const ip = req.ip || req.connection.remoteAddress;
+
+  if (!email || !password || !full_name || !phone_number) {
+    return res.status(400).json({ message: 'Email, password, nama lengkap, dan nomor telepon wajib diisi' });
+  }
+
+  // Cek apakah email sudah terdaftar
+  db.get('SELECT id FROM users WHERE email = ?', [email], (err, user) => {
+    if (err) return res.status(500).json({ message: 'Database error', error: err.message });
+    if (user) return res.status(400).json({ message: 'Email sudah terdaftar' });
+
+    const userId = crypto.randomUUID();
+    const jamaahId = crypto.randomUUID();
+    const salt = bcrypt.genSaltSync(10);
+    const passwordHash = bcrypt.hashSync(password, salt);
+    const role = 'jamaah';
+    const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    const { encrypt } = require('../utils/crypto'); // ensure it's available
+
+    // Cari agen_id dari referral_code jika ada
+    let agentId = null;
+    const processRegistration = (agentId) => {
+      db.serialize(() => {
+        // 1. Insert ke tabel users
+        db.run(
+          `INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, ?)`,
+          [userId, email, passwordHash, full_name, role],
+          function(err) {
+            if (err) return res.status(500).json({ message: 'Gagal membuat user', error: err.message });
+
+            // 2. Ambil harga paket
+            db.get('SELECT harga FROM nwh_paket WHERE nama_paket = ? OR nama = ?', [paket, paket], (pErr, pRow) => {
+              const hargaPaket = pRow ? pRow.harga : 0;
+              const currentYear = new Date().getFullYear();
+
+              db.get("SELECT COUNT(*) as count FROM nwh_jamaah WHERE nup LIKE ?", [`NUP-${currentYear}-%`], (nupErr, nupRow) => {
+                const nextNum = (nupRow ? nupRow.count : 0) + 1;
+                const paddedNum = String(nextNum).padStart(4, '0');
+                const generatedNup = `NUP-${currentYear}-${paddedNum}`;
+                const encryptedIdNum = identity_number ? encrypt(identity_number) : null;
+
+                // 3. Insert ke nwh_jamaah
+                db.run(
+                  `INSERT INTO nwh_jamaah (
+                    id, nama, telepon, email, nik, agen_id, user_id, status, status_jamaah, 
+                    status_pembayaran, status_kesiapan, status_logistik, 
+                    paket, harga_paket, nominal, tanggal_pendaftaran, nup
+                  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                  [
+                    jamaahId, full_name, phone_number, email, encryptedIdNum, agentId, userId,
+                    'Baru', 'Baru', 'Pending', '0', 'Belum Siap', 
+                    paket || 'Umrah Standar', hargaPaket, hargaPaket, now, generatedNup
+                  ],
+                  function(err) {
+                    if (err) {
+                      db.run('DELETE FROM users WHERE id = ?', [userId]);
+                      return res.status(500).json({ message: 'Gagal membuat profil jamaah', error: err.message });
+                    }
+
+                    // 4. Auto-create prospek_akad record
+                    const prospekId = crypto.randomUUID();
+                    db.run(
+                      `INSERT INTO prospek_akad (id, nama, email, telepon, paket, status, status_pipeline, agen_id, jamaah_id, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                      [prospekId, full_name, email, phone_number, paket || 'Umrah Standar', 'akad', 'akad', agentId, jamaahId, now, now]
+                    );
+
+                    // 5. Catat audit trail
+                    const { logAudit } = require('../utils/audit');
+                    logAudit(userId, 'JAMAAH_REGISTER_MANDIRI', `Jamaah mandiri terdaftar: ${full_name} (${email})`, ip);
+
+                    const token = jwt.sign(
+                      { id: userId, email, role: 'jamaah', jamaah_id: jamaahId },
+                      process.env.JWT_SECRET || 'secret123', // should be JWT_SECRET
+                      { expiresIn: '2h' }
+                    );
+
+                    return res.status(201).json({
+                      message: 'Pendaftaran Jamaah berhasil!',
+                      token,
+                      user: {
+                        id: userId,
+                        email,
+                        full_name,
+                        role,
+                        jamaah_id: jamaahId
+                      }
+                    });
+                  }
+                );
+              });
+            });
+          }
+        );
+      });
+    };
+
+    if (referral_code) {
+      db.get('SELECT id FROM nwh_agents WHERE referral_code = ?', [referral_code], (err, row) => {
+        if (row) agentId = row.id;
+        processRegistration(agentId);
+      });
+    } else {
+      processRegistration(null);
+    }
+  });
+});
+
+/**
  * @route POST /api/auth/login
  * @desc Login pengguna dan dapatkan JWT token
  */
@@ -150,7 +264,31 @@ router.post('/login', (req, res) => {
           }
         });
       });
+    } else if (user.role === 'jamaah') {
+      db.get('SELECT id FROM nwh_jamaah WHERE user_id = ?', [user.id], (err, jamaah) => {
+        if (err) return res.status(500).json({ message: 'Database error', error: err.message });
+        
+        const token = jwt.sign(
+          { id: user.id, email: user.email, role: user.role, jamaah_id: jamaah ? jamaah.id : null },
+          JWT_SECRET,
+          { expiresIn: '2h' }
+        );
+
+        logAudit(user.id, 'USER_LOGIN', `Login berhasil (Role: jamaah)`, ip);
+
+        return res.json({
+          token,
+          user: {
+            id: user.id,
+            email: user.email,
+            full_name: user.full_name,
+            role: user.role,
+            jamaah_id: jamaah ? jamaah.id : null
+          }
+        });
+      });
     } else {
+      // Role lain (admin, finance, dll)
       const token = jwt.sign(
         { id: user.id, email: user.email, role: user.role },
         JWT_SECRET,

@@ -21,9 +21,52 @@ const AdminKomisiLaporanPage = () => {
   const [isWithdrawalModalOpen, setIsWithdrawalModalOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const [viewMode, setViewMode] = useState('transaksi');
+  const [viewMode, setViewMode] = useState('request'); // 'request', 'transaksi', 'omzet'
   const [agentsOmzet, setAgentsOmzet] = useState([]);
   const [loadingOmzet, setLoadingOmzet] = useState(false);
+  const [requests, setRequests] = useState([]);
+  const [loadingRequests, setLoadingRequests] = useState(false);
+
+  const fetchRequests = async () => {
+    setLoadingRequests(true);
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/pencairan/all`, {
+        headers: { 'Authorization': `Bearer ${pb.authStore.token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setRequests(data);
+      }
+    } catch (e) {
+      toast.error('Gagal memuat pengajuan pencairan');
+    } finally {
+      setLoadingRequests(false);
+    }
+  };
+
+  const handleApproveRequest = async (id, action) => {
+    if (!window.confirm(`Yakin ingin ${action === 'approve' ? 'menyetujui' : 'menolak'} pengajuan ini?`)) return;
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/pencairan/${id}/approve`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${pb.authStore.token}`
+        },
+        body: JSON.stringify({ action, catatan: `Admin ${action} via dashboard` })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success(data.message);
+        fetchRequests();
+        fetchKomisi();
+      } else {
+        toast.error(data.message || 'Gagal memproses pengajuan');
+      }
+    } catch (e) {
+      toast.error('Terjadi kesalahan jaringan');
+    }
+  };
 
   const fetchAgentsOmzet = async () => {
     setLoadingOmzet(true);
@@ -74,10 +117,7 @@ const AdminKomisiLaporanPage = () => {
     }
   };
 
-  // Bulk payout states
-  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
-  const [bulkProcessing, setBulkProcessing] = useState(false);
-  const [bulkCatatan, setBulkCatatan] = useState('');
+
 
   const fetchKomisi = async () => {
     setLoading(true);
@@ -111,7 +151,7 @@ const AdminKomisiLaporanPage = () => {
     }
   };
 
-  useEffect(() => { fetchKomisi(); }, []);
+  useEffect(() => { fetchKomisi(); fetchRequests(); }, []);
 
   const formatRp = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val).replace('Rp', 'Rp ');
 
@@ -176,33 +216,7 @@ const AdminKomisiLaporanPage = () => {
     }
   };
 
-  const handleBulkSubmit = async () => {
-    setBulkProcessing(true);
-    try {
-      const res = await fetch('/api/pencairan/bulk', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${pb.authStore.token}`
-        },
-        body: JSON.stringify({ catatan: bulkCatatan })
-      });
-      
-      const data = await res.json();
-      if (res.ok) {
-        toast.success(`Berhasil mencairkan komisi ${data.jumlahRecord} transaksi untuk ${data.totalAgen} agen.`);
-        setIsBulkModalOpen(false);
-        setBulkCatatan('');
-        fetchKomisi();
-      } else {
-        toast.error(data.message || 'Gagal memproses bulk pencairan');
-      }
-    } catch (e) {
-      toast.error('Gagal memproses bulk pencairan. Silakan periksa koneksi.');
-    } finally {
-      setBulkProcessing(false);
-    }
-  };
+
 
   const filtered = komisis.filter(k => {
     const st = k.status_pencairan || 'Pending';
@@ -222,12 +236,6 @@ const AdminKomisiLaporanPage = () => {
           <p className="text-gray-500 text-sm mt-1">Kelola pencairan komisi penjualan agen dan lihat laporan rekapitulasi.</p>
         </div>
         <div className="flex gap-2">
-          <Button 
-            onClick={() => setIsBulkModalOpen(true)} 
-            className="bg-amber-600 hover:bg-amber-700 text-white font-bold"
-          >
-            💸 Cairkan Semua Komisi
-          </Button>
           <button onClick={exportCSV} className="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors bg-white">
             <Download className="w-4 h-4" /> CSV
           </button>
@@ -265,7 +273,13 @@ const AdminKomisiLaporanPage = () => {
         </div>
       </div>
 
-      <div className="flex gap-2 mb-6">
+      <div className="flex flex-wrap gap-2 mb-6">
+        <Button 
+          variant={viewMode === 'request' ? 'default' : 'outline'} 
+          onClick={() => { setViewMode('request'); fetchRequests(); }}
+        >
+          Pengajuan Pencairan Agen
+        </Button>
         <Button 
           variant={viewMode === 'transaksi' ? 'default' : 'outline'} 
           onClick={() => setViewMode('transaksi')}
@@ -280,7 +294,60 @@ const AdminKomisiLaporanPage = () => {
         </Button>
       </div>
 
-      {viewMode === 'transaksi' ? (
+      {viewMode === 'request' ? (
+        <div className="admin-table-container">
+          <div className="overflow-x-auto">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Tgl Pengajuan</th>
+                  <th>Nama Agen</th>
+                  <th>Nominal</th>
+                  <th>Info Rekening</th>
+                  <th className="text-center">Status</th>
+                  <th className="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loadingRequests ? (
+                  <tr><td colSpan={6} className="text-center py-8">Memuat data...</td></tr>
+                ) : requests.length === 0 ? (
+                  <tr><td colSpan={6} className="text-center py-8">Tidak ada pengajuan pencairan</td></tr>
+                ) : (
+                  requests.map(req => (
+                    <tr key={req.id}>
+                      <td>{new Date(req.created_at).toLocaleDateString('id-ID')}</td>
+                      <td className="font-medium">{req.nama_agent}</td>
+                      <td className="font-bold text-gray-900">{formatRp(req.nominal_komisi)}</td>
+                      <td>
+                        <div className="flex flex-col text-xs">
+                          <span className="font-mono">{req.no_rekening || '-'}</span>
+                          <span className="text-gray-500">{req.nama_bank} (a.n. {req.atas_nama})</span>
+                        </div>
+                      </td>
+                      <td className="text-center">
+                         {req.status === 'Menunggu' ? <span className="admin-badge-orange">Menunggu</span> : 
+                          req.status === 'Dicairkan' ? <span className="admin-badge-green">Dicairkan</span> : 
+                          <span className="bg-red-100 text-red-800 text-xs px-2 py-1 rounded-full font-medium">Ditolak</span>}
+                      </td>
+                      <td className="text-center space-x-2">
+                        {req.status === 'Menunggu' ? (
+                          <div className="flex justify-center gap-2">
+                            <Button onClick={() => handleApproveRequest(req.id, 'approve')} size="sm" className="bg-green-600 hover:bg-green-700 text-white h-8">Approve</Button>
+                            <Button onClick={() => handleApproveRequest(req.id, 'reject')} size="sm" variant="destructive" className="h-8">Tolak</Button>
+                          </div>
+                        ) : (
+                          <span className="text-gray-400 text-xs italic">Selesai</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : viewMode === 'transaksi' ? (
         <>
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-6 flex flex-col md:flex-row gap-4">
             <div className="relative flex-1">
@@ -416,43 +483,7 @@ const AdminKomisiLaporanPage = () => {
         isProcessing={isProcessing} 
       />
 
-      {/* Bulk Payout Modal */}
-      <Dialog open={isBulkModalOpen} onOpenChange={setIsBulkModalOpen}>
-        <DialogContent className="sm:max-w-md rounded-2xl bg-white p-6 border-none">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-xl font-serif text-[hsl(var(--secondary))]">
-              💸 Bulk Pencairan Komisi
-            </DialogTitle>
-          </DialogHeader>
-          <div className="py-4 space-y-4">
-            <p className="text-sm text-gray-600 leading-relaxed">
-              Anda akan mencairkan seluruh komisi agen dengan status <strong>Belum Dicairkan</strong>. Pastikan Anda telah mentransfer dana ke rekening masing-masing agen.
-            </p>
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2 text-sm text-amber-900 font-medium">
-              <div>Total Pending Pencairan: {formatRp(stats.pending)}</div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="bulk-catatan" className="text-xs text-gray-500 font-semibold uppercase">Catatan Pencairan (Opsional)</Label>
-              <Input
-                id="bulk-catatan"
-                value={bulkCatatan}
-                onChange={(e) => setBulkCatatan(e.target.value)}
-                placeholder="Misal: Pencairan bulanan rutin tanggal 20"
-              />
-            </div>
-          </div>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setIsBulkModalOpen(false)}>Batal</Button>
-            <Button 
-              className="bg-amber-600 hover:bg-amber-700 text-white font-bold" 
-              onClick={handleBulkSubmit}
-              disabled={bulkProcessing}
-            >
-              {bulkProcessing ? 'Memproses...' : 'Ya, Cairkan Semua'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+
     </AdminLayout>
   );
 };

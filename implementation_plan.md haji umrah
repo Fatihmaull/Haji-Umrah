@@ -1,0 +1,568 @@
+# Implementation Plan — Client Revision (Full Roadmap)
+
+Rencana implementasi lengkap berdasarkan meeting notes client, mencakup semua fase dari bug fixing hingga multi-brand dan mobile app.
+
+> [!IMPORTANT]
+> **Eksekusi dimulai dari Phase 1** (Bug Fixes + Fitur Kritis). Phase berikutnya dimulai setelah phase sebelumnya selesai dan diverifikasi.
+
+---
+
+## Architecture Decisions
+
+| Keputusan | Pilihan |
+|-----------|---------|
+| Backend Stack | Express + SQLite (tetap) |
+| Email Provider | **Nodemailer + SMTP** (Resend.com sebagai SMTP relay — gratis 100 email/hari, SDK Node.js) |
+| TTD Digital | QR-based digital signature — saat di-scan, validasi ke website |
+| Refund Formula | Tier per bulan sebelum keberangkatan (90%/80%/65%/50%, H-30 = no refund) |
+| Tier Komisi | Kumulatif per agen, admin bisa reset manual |
+| Reward System | Master reward oleh admin, agen ajukan jika eligible |
+| Multi-brand | Landing page terpisah, backend tetap satu (brand field) |
+| Deployment | Vercel (frontend) + Railway/Render (backend) |
+
+---
+
+## Phase 1 — Bug Fixes + Fitur Kritis ⚡
+**Scope**: Sinkronisasi data, komisi tier, ganti password, upload bukti transfer, form prospek fix
+
+---
+
+### 1.1 Data Sinkronisasi (A2 + A3 + A4)
+
+**Root Problem**: Saat pembayaran di-update di `ManajemenPembayaranPage`, status di `nwh_jamaah` dan `prospek_akad` tidak ikut berubah. Monitoring kesiapan juga baca data lama.
+
+#### [MODIFY] [collections.js](file:///c:/Users/LENOVO/Documents/umroh/backend/src/routes/collections.js)
+- Tambah **post-update hook** pada PATCH/PUT ke `nwh_pembayaran`:
+  - Hitung total terbayar per jamaah
+  - Update `nwh_jamaah.status_pembayaran` → `'Lunas'` jika total ≥ harga paket, `'Cicilan'` jika partial, `'Pending'` jika 0
+  - Update `nwh_jamaah.status` → otomatis ke `'payment'` jika ada pembayaran
+  - Update `prospek_akad.status_pipeline` → sesuaikan
+  - Trigger komisi calculation jika pembayaran verified
+
+```javascript
+// Hook logic (pseudocode)
+async function onPembayaranUpdate(jamaahId) {
+  const totalBayar = SUM(nwh_pembayaran WHERE jamaah_id AND status='Berhasil');
+  const jamaah = SELECT * FROM nwh_jamaah WHERE id = jamaahId;
+  
+  if (totalBayar >= jamaah.harga_paket) {
+    UPDATE nwh_jamaah SET status_pembayaran = 'Lunas' WHERE id = jamaahId;
+    // Trigger komisi
+    await calculateAndInsertKomisi(jamaah.agen_id, jamaahId, totalBayar);
+  } else if (totalBayar > 0) {
+    UPDATE nwh_jamaah SET status_pembayaran = 'Cicilan' WHERE id = jamaahId;
+  }
+  
+  // Sync prospek_akad
+  UPDATE prospek_akad SET status_pipeline = ... WHERE jamaah_id = jamaahId;
+}
+```
+
+#### [MODIFY] [ManajemenPembayaranPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/ManajemenPembayaranPage.jsx)
+- Setelah update pembayaran sukses, refetch data jamaah terkait
+- Broadcast event/invalidate cache untuk pages lain
+
+#### [MODIFY] [MonitoringKesiapanJamaahPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/MonitoringKesiapanJamaahPage.jsx)
+- Pastikan query membaca `nwh_jamaah.status_pembayaran` yang sudah sinkron
+- Fix logika "perlu perhatian" — jangan flag jamaah yang sudah bayar
+
+#### [MODIFY] [PipelinePenjualanPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/PipelinePenjualanPage.jsx)
+- Baca data dari `prospek_akad` yang sudah sinkron dengan pembayaran
+
+---
+
+### 1.2 Komisi Tier-Based (A1)
+
+#### [MODIFY] [schema.sql](file:///c:/Users/LENOVO/Documents/umroh/backend/schema.sql)
+Tambah tabel & kolom:
+```sql
+-- Tabel konfigurasi tier komisi
+CREATE TABLE IF NOT EXISTS nwh_komisi_tiers (
+    id TEXT PRIMARY KEY,
+    tier_name TEXT NOT NULL,        -- 'Tier 1', 'Tier 2', etc.
+    omzet_min REAL NOT NULL,        -- 1000000 (Rp 1M)
+    omzet_max REAL,                 -- 300000000 (Rp 300M), NULL = unlimited
+    persentase_komisi REAL NOT NULL, -- 0.02, 0.025, 0.028, 0.03
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tracking kumulatif omzet agen
+CREATE TABLE IF NOT EXISTS nwh_agen_omzet (
+    id TEXT PRIMARY KEY,
+    agen_id TEXT NOT NULL,
+    total_omzet REAL DEFAULT 0,
+    current_tier TEXT DEFAULT 'Tier 1',
+    last_reset_date DATETIME,
+    reset_by TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE CASCADE
+);
+
+-- Seed tier data
+INSERT INTO nwh_komisi_tiers (id, tier_name, omzet_min, omzet_max, persentase_komisi) VALUES
+('tier-1', 'Tier 1', 1000000, 300000000, 0.02),
+('tier-2', 'Tier 2', 300000001, 550000000, 0.025),
+('tier-3', 'Tier 3', 550000001, 1500000000, 0.028),
+('tier-4', 'Tier 4', 1500000001, NULL, 0.03);
+```
+
+#### [NEW] Backend: `src/utils/komisiEngine.js`
+```javascript
+// Logika kalkulasi komisi:
+// 1. Ambil total_omzet kumulatif agen dari nwh_agen_omzet
+// 2. Tentukan tier berdasarkan omzet
+// 3. Hitung komisi = nilai_pembayaran * persentase_tier
+// 4. Insert ke nwh_komisi
+// 5. Update total_omzet agen
+function calculateTierKomisi(agenId, nilaiPembayaran) { ... }
+
+// Admin reset omzet
+function resetOmzetAgen(agenId, resetBy) { ... }
+```
+
+#### [MODIFY] [commissions.js](file:///c:/Users/LENOVO/Documents/umroh/backend/src/routes/commissions.js)
+- Tambah endpoint `GET /api/commissions/my/summary` — total omzet, current tier, estimated komisi
+- Tambah endpoint `POST /api/commissions/reset-omzet/:agenId` — admin reset omzet
+
+#### [MODIFY] [jamaah.js](file:///c:/Users/LENOVO/Documents/umroh/backend/src/routes/jamaah.js)
+- Ubah logika komisi di status update `'closed'`: dari flat Rp 1.5M → pakai `calculateTierKomisi()`
+
+#### [MODIFY] [KomisiPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/KomisiPage.jsx)
+- Tampilkan info tier saat ini, progress ke tier berikutnya, total omzet kumulatif
+
+#### [MODIFY] [AdminKomisiLaporanPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/AdminKomisiLaporanPage.jsx)
+- Tampilkan tier tiap agen, tombol reset omzet manual
+
+---
+
+### 1.3 Ganti Password (B1)
+
+#### [MODIFY] [auth.js](file:///c:/Users/LENOVO/Documents/umroh/backend/src/routes/auth.js)
+Tambah 2 endpoint:
+```
+PUT /api/auth/change-password    — user ganti password sendiri (perlu old_password)
+POST /api/auth/forgot-password   — kirim link reset ke email
+POST /api/auth/reset-password    — reset password via token
+```
+
+#### [NEW] Backend: `src/utils/emailService.js` (enhance existing)
+- Integrasi Nodemailer + SMTP (Resend.com)
+- Template email: reset password, notifikasi pembayaran, notifikasi pendaftaran
+
+#### [MODIFY] [ProfilePage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/ProfilePage.jsx)
+- Tambah form "Ubah Password" (old password, new password, confirm)
+
+#### [MODIFY] [DashboardAgenPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/DashboardAgenPage.jsx)
+- Tambah quick link "Ubah Password"
+
+---
+
+### 1.4 Upload Bukti Transfer di Pembayaran (B3)
+
+#### [MODIFY] [schema.sql](file:///c:/Users/LENOVO/Documents/umroh/backend/schema.sql)
+```sql
+ALTER TABLE nwh_pembayaran ADD COLUMN bukti_transfer TEXT; -- file path
+```
+
+#### [MODIFY] [collections.js](file:///c:/Users/LENOVO/Documents/umroh/backend/src/routes/collections.js)
+- Endpoint PATCH `nwh_pembayaran` sudah support file upload via multer — pastikan field `bukti_transfer` diterima
+
+#### [MODIFY] [ManajemenPembayaranPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/ManajemenPembayaranPage.jsx)
+- Tambah file input untuk upload bukti transfer saat membuat/edit pembayaran
+- Tampilkan thumbnail bukti transfer yang sudah diupload
+- Agen bisa lihat bukti transfer
+
+---
+
+### 1.5 Form Prospek Fix (A5)
+
+#### [MODIFY] [ProspekAkadPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/ProspekAkadPage.jsx)
+- Field paket: ubah dari `<input>` ke `<select>` / dropdown, data dari API `GET /api/collections/nwh_paket/records`
+- Opsi prospek jadikan opsional (tidak wajib diisi)
+- Sesuaikan field dengan data yang sudah ada di platform
+
+---
+
+### 1.6 Jamaah Daftar → Auto Prospek + Pipeline (B5)
+
+#### [MODIFY] [jamaah.js](file:///c:/Users/LENOVO/Documents/umroh/backend/src/routes/jamaah.js)
+Di `POST /api/jamaah/register`, setelah berhasil insert ke `nwh_jamaah`, tambah:
+```javascript
+// Auto-insert ke prospek_akad
+db.run(
+  `INSERT INTO prospek_akad (id, nama, email, telepon, paket, status, status_pipeline, agen_id, jamaah_id)
+   VALUES (?, ?, ?, ?, ?, 'prospek', 'Baru', ?, ?)`,
+  [uuid(), full_name, email, phone_number, paket, agentId, jamaahId]
+);
+```
+
+---
+
+### 1.7 Hapus Kesehatan & Sosmed dari Profil Agen (B2)
+
+#### [MODIFY] [ProfilePage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/ProfilePage.jsx)
+- Hapus section kesehatan
+- Hapus section sosial media
+- Bersihkan state dan form terkait
+
+---
+
+## Phase 2 — Fitur Agen & Admin Enhancement
+**Scope**: Komisi WD, auto invoice, refund revisi, papan peringkat, logistik, dokumen
+
+---
+
+### 2.1 Komisi — Withdraw Per Keinginan Agen (B4)
+
+#### [MODIFY] [pencairan.js](file:///c:/Users/LENOVO/Documents/umroh/backend/src/routes/pencairan.js)
+- Tambah `POST /api/pencairan/request` — agen ajukan WD (bukan auto per tgl 20)
+- Tambah `GET /api/pencairan/my-requests` — riwayat WD agen
+- Tambah `PATCH /api/pencairan/:id/approve` — admin approve WD
+- Hapus logika bulk pencairan per tanggal 20
+
+#### [MODIFY] [KomisiPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/KomisiPage.jsx)
+- Tambah tombol "Ajukan Pencairan" kapan saja
+- Tampilkan status request WD
+
+#### [MODIFY] [WithdrawalFormModal.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/components/WithdrawalFormModal.jsx)
+- Sesuaikan form untuk request WD (bukan bulk)
+
+---
+
+### 2.2 Auto Invoicing PDF (B10)
+
+#### [NEW] Backend: `src/utils/invoiceGenerator.js`
+- Generate PDF invoice menggunakan **PDFKit**
+- Template: header perusahaan, detail jamaah, detail paket, total, TTD QR code dari `finance@company`
+- Simpan ke `uploads/invoices/`
+
+#### [NEW] Backend route: Endpoint di `collections.js` atau route baru
+```
+POST /api/invoices/generate/:pembayaranId — generate invoice PDF
+GET  /api/invoices/:id/download           — download invoice
+```
+
+#### [MODIFY] [ManajemenPembayaranPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/ManajemenPembayaranPage.jsx)
+- Setelah pembayaran ditambahkan → tampilkan tombol "Download Invoice"
+- Auto-generate invoice saat pembayaran berhasil
+
+---
+
+### 2.3 Refund Revisi (B11)
+
+#### [MODIFY] [refund.js](file:///c:/Users/LENOVO/Documents/umroh/backend/src/routes/refund.js)
+Update `calculateRefund` dengan formula baru:
+```
+H-1 bulan = potongan 90% (refund 10%)
+H-2 bulan = potongan 80% (refund 20%)
+H-3 bulan = potongan 65% (refund 35%)
+H-4 s/d H-12 bulan = potongan 50% (refund 50%)
+H-30 hari s/d H-1 hari = TIDAK ADA REFUND
+```
+
+#### [MODIFY] Hapus SLA dari flow
+#### Tambah upload bukti TF refund dari admin
+
+#### [MODIFY] [RequestRefundPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/RequestRefundPage.jsx)
+- Simplify: agen klik ajukan → kalkulasi otomatis ditampilkan → submit
+- Tampilkan status refund tracking
+
+#### [MODIFY] [AdminRefundManagementPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/AdminRefundManagementPage.jsx)
+- Admin validasi → upload bukti TF ke jamaah → selesai
+
+---
+
+### 2.4 Papan Peringkat Revisi (B12)
+
+#### [MODIFY] [PapanPeringkatPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/PapanPeringkatPage.jsx)
+- Hapus angka-angka detail (total penjualan, total jamaah)
+- Tampilkan ranking saja + rata-rata komisi
+- Tambah section reward
+
+#### [NEW] Schema: `nwh_rewards` dan `nwh_reward_requests`
+```sql
+CREATE TABLE IF NOT EXISTS nwh_rewards (
+    id TEXT PRIMARY KEY,
+    nama_reward TEXT NOT NULL,
+    deskripsi TEXT,
+    min_revenue REAL,
+    reward_type TEXT, -- 'uang', 'barang', 'voucher'
+    reward_value TEXT,
+    active INTEGER DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS nwh_reward_requests (
+    id TEXT PRIMARY KEY,
+    agen_id TEXT NOT NULL,
+    reward_id TEXT NOT NULL,
+    status TEXT DEFAULT 'Menunggu', -- Menunggu, Disetujui, Ditolak
+    total_revenue REAL,
+    catatan TEXT,
+    approved_by TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE CASCADE,
+    FOREIGN KEY(reward_id) REFERENCES nwh_rewards(id)
+);
+```
+
+---
+
+### 2.5 Logistik Detailing (B8)
+
+#### [MODIFY] [LogistikManifesPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/LogistikManifesPage.jsx)
+Status flow baru:
+```
+Belum Siap → Siap Ambil → Siap Kirim → Diambil → Diterima
+```
+- Update status badges dan filter sesuai
+
+---
+
+### 2.6 Kunjungan Site → Admin Only (B7)
+
+#### [MODIFY] [App.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/App.jsx)
+- Pindahkan route `/kunjungan-site` dari `ProtectedRoute` ke `ProtectedAdminRoute`
+- Atau buat route baru `/admin/kunjungan-site`
+
+---
+
+### 2.7 Simulasi Angsuran → Landing Page (B9)
+
+#### [MODIFY] [App.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/App.jsx)
+- Pindahkan route `/simulasi-angsuran` ke public route (tanpa `ProtectedRoute`)
+
+---
+
+### 2.8 Capaian Sales Per Sales-ID (B6)
+
+#### [MODIFY] [CapaianSalesPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/CapaianSalesPage.jsx)
+- Filter data berdasarkan `agen_id` yang sedang login
+- Tampilkan hanya data personal, bukan aggregate
+
+---
+
+### 2.9 Master Dokumen (B13)
+
+#### [NEW] Schema: `nwh_master_dokumen`
+```sql
+CREATE TABLE IF NOT EXISTS nwh_master_dokumen (
+    id TEXT PRIMARY KEY,
+    nama_dokumen TEXT NOT NULL,
+    deskripsi TEXT,
+    wajib INTEGER DEFAULT 1,
+    kategori TEXT, -- 'kesehatan', 'perjalanan', 'identitas', 'keuangan'
+    active INTEGER DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+#### [MODIFY] [AdminSettingsPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/AdminSettingsPage.jsx)
+- Tambah tab "Master Dokumen" — CRUD jenis dokumen
+
+#### [MODIFY] [DocumentUploadPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/DocumentUploadPage.jsx)
+- List jenis dokumen dari master, bukan hardcoded
+
+---
+
+### 2.10 Formulir 2 Jenis (B14)
+
+- **Dari jamaah**: Self-fill form di landing
+- **Dari platform**: Agent/admin isi → generate form yang perlu TTD jamaah → validasi agen
+- Perlu field `form_source` di `nwh_jamaah` (`'mandiri'` | `'platform'`)
+- TTD jamaah: QR-based digital signature
+
+---
+
+### 2.11 Surat Rekomendasi (B15)
+
+#### [NEW] Schema: `nwh_surat_rekomendasi`
+```sql
+CREATE TABLE IF NOT EXISTS nwh_surat_rekomendasi (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT NOT NULL,
+    agen_id TEXT NOT NULL,
+    jenis TEXT, -- 'paspor', 'visa'
+    status TEXT DEFAULT 'Menunggu', -- Menunggu, Disetujui, Ditolak
+    draft_path TEXT,
+    qr_signature TEXT,
+    approved_by TEXT,
+    catatan TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE,
+    FOREIGN KEY(agen_id) REFERENCES nwh_agents(id) ON DELETE CASCADE
+);
+```
+
+---
+
+### 2.12 Syarat & Ketentuan (B16)
+
+#### [NEW] Page: `SyaratKetentuanPage.jsx`
+- Static page, konten dari client (Bahana)
+- Link dari footer dan form pendaftaran
+
+---
+
+## Phase 3 — Dashboard Admin Enhancement
+
+### 3.1 Dashboard Finance Admin (C1)
+- Approval widget: pending pembayaran yang perlu approval dalam 1x24 jam
+- Filter: 1x24 jam, 2x24 jam, 7 hari, custom range
+- **File**: [AdminKeuanganPage.jsx](file:///c:/Users/LENOVO/Documents/umroh/frontend/src/pages/AdminKeuanganPage.jsx)
+
+### 3.2 Website Analytics Admin (C2)
+- Integrasi Google Analytics atau tracking internal
+- Dashboard admin: visitor count, page views, conversion rate
+- **File baru**: `AdminAnalyticsPage.jsx`
+
+### 3.3 Email Automation Setup
+- Nodemailer + Resend.com SMTP
+- Templates: reset password, notifikasi pendaftaran, notifikasi pembayaran, approval notification
+- **File**: enhance `src/utils/emailService.js`
+
+---
+
+## Phase 4 — Dashboard Jamaah Mandiri (C5)
+
+### 4.1 Role Jamaah di User System
+
+#### [MODIFY] [schema.sql](file:///c:/Users/LENOVO/Documents/umroh/backend/schema.sql)
+```sql
+-- Tambah 'jamaah' ke allowed roles
+-- users.role CHECK → ('admin', 'agent', 'operasional', 'finance', 'super_admin', 'jamaah')
+```
+
+#### [NEW] Auth endpoint
+- `POST /api/auth/register-jamaah` — jamaah daftar mandiri + dapat akun login
+- `POST /api/auth/forgot-password` — shared untuk semua role
+
+#### [NEW] Pages (frontend)
+- `JamaahDashboard.jsx` — dashboard pribadi jamaah
+- `JamaahLoginPage.jsx` — login jamaah
+- Status pembayaran, dokumen, perjalanan tracking
+
+### 4.2 Landing CTA Update (C6)
+- CTA bukan hanya ke agen, tapi juga bisa daftar mandiri
+- Jika daftar mandiri → tidak ada komisi yang terpotong
+
+### 4.3 Harga Paket via Referral (C8)
+- Harga tetap sama
+- Kalau daftar pakai referral agen → komisi masuk ke agen
+- Kalau daftar mandiri → tidak ada komisi
+
+---
+
+## Phase 5 — Multi-Brand Architecture (C4)
+
+### 5.1 Brand Field di Data
+
+#### [MODIFY] [schema.sql](file:///c:/Users/LENOVO/Documents/umroh/backend/schema.sql)
+- `nwh_paket.brand` sudah ada (default 'NWH') → extend ke 'Badar', 'Partner'
+- Tambah `nwh_gallery.brand` → filter per brand
+- Tambah brand config table
+
+### 5.2 Landing Pages Terpisah
+- **Landing Utama** (Bahana Optimal Mandiri) — pengetahuan umum
+- **Nur Wisata Haramain** — paket murah (<30jt)
+- **Badar** — eksklusif, kelas mahal
+- **Partner** — white-label
+
+### 5.3 Galeri & Sosmed Per Brand
+- Filter galeri berdasarkan brand
+- Sosmed (TikTok, IG) per induk brand
+
+> [!NOTE]
+> Implementasi multi-brand: Frontend tetap satu codebase, tapi dengan **brand context/router** yang menentukan theme, logo, paket yang ditampilkan, dan sosmed links berdasarkan brand/subdomain.
+
+---
+
+## Phase 6 — Sertifikat, Dokumen & Signing (C7)
+
+### 6.1 QR Digital Signature System
+- Generate QR code yang encode URL validasi ke website
+- Saat scan → redirect ke page verifikasi sertifikat/dokumen
+- Library: `qrcode` npm package
+
+### 6.2 Sertifikat Umrah/Haji
+- Template sertifikat (PDF) dikeluarkan oleh Bahana
+- Auto-fill data jamaah
+- QR code untuk validasi
+
+### 6.3 Sistem Dokumen & Template
+- Template dokumen dari perusahaan
+- Auto-fill dari data jamaah
+- Permohonan rekomendasi (paspor/visa)
+
+---
+
+## Phase 7 — Mobile App (C3)
+
+### 7.1 Planning
+- **Platform**: React Native (code sharing dengan web) atau Flutter
+- **Fitur utama**: Tracking jamaah real-time, status perjalanan, notifikasi
+- **Backend**: Pakai API yang sama (Express REST)
+
+### 7.2 MVP Features
+- Login jamaah
+- Tracking perjalanan real-time
+- Push notification
+- Status pembayaran & dokumen
+
+> [!NOTE]
+> Phase ini detailed planning akan dibuat terpisah saat phase sebelumnya mendekati selesai.
+
+---
+
+## Verification Plan
+
+### Phase 1 Verification
+
+#### Automated Tests
+```bash
+# Test sinkronisasi data
+curl -X PATCH /api/collections/nwh_pembayaran/records/:id -d '{"status":"Berhasil"}'
+# → Verify nwh_jamaah.status_pembayaran berubah
+# → Verify prospek_akad.status_pipeline berubah
+# → Verify nwh_komisi record terbuat dengan persentase tier yang benar
+
+# Test komisi tier
+# Buat agen dengan omzet 0 → tambah pembayaran → verify tier 1 (2%)
+# Tambah pembayaran sampai >300M → verify tier 2 (2.5%)
+
+# Test change password
+curl -X PUT /api/auth/change-password -d '{"old_password":"...", "new_password":"..."}'
+
+# Test upload bukti transfer
+curl -X PATCH /api/collections/nwh_pembayaran/records/:id -F 'bukti_transfer=@file.jpg'
+```
+
+#### Manual Verification
+1. Daftar jamaah baru → cek masuk ke prospek_akad dan pipeline otomatis
+2. Update pembayaran jamaah → cek status di semua halaman sinkron
+3. Monitoring kesiapan → jamaah yang sudah bayar tidak flagged "perlu perhatian"
+4. Ganti password dari profil agen → login ulang dengan password baru
+5. Upload bukti transfer → visible di dashboard agen dan admin
+
+---
+
+## Summary per Phase
+
+| Phase | Scope | Estimasi Effort |
+|-------|-------|-----------------|
+| **1** | Bug fixes + fitur kritis (7 items) | **Sprint pertama** |
+| **2** | Fitur agen & admin (12 items) | Sprint 2-3 |
+| **3** | Dashboard admin enhancement (3 items) | Sprint 4 |
+| **4** | Dashboard jamaah mandiri (3 items) | Sprint 5 |
+| **5** | Multi-brand architecture (3 items) | Sprint 6-7 |
+| **6** | Sertifikat & signing (3 items) | Sprint 8 |
+| **7** | Mobile app | Sprint 9+ |
+
+> [!IMPORTANT]
+> **Kita mulai eksekusi Phase 1 setelah kamu approve plan ini.** Apakah ada yang perlu diubah atau ditambah?

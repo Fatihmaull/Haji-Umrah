@@ -11,6 +11,7 @@ const DocumentUploadPage = () => {
   const { currentUser } = useAuth();
   const [jamaahs, setJamaahs] = useState([]);
   const [documents, setDocuments] = useState([]);
+  const [masterDokumen, setMasterDokumen] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('upload');
 
@@ -24,7 +25,7 @@ const DocumentUploadPage = () => {
 
   const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
   const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-  const DOC_TYPES = ['Formulir Kesehatan', 'Surat Keterangan Sehat', 'Hasil Lab', 'Vaksin', 'KTP', 'Paspor', 'Kartu Keluarga', 'Dokumen Lainnya'];
+  const [docTypes, setDocTypes] = useState(['Dokumen Lainnya']);
 
   const fetchData = async () => {
     setLoading(true);
@@ -45,7 +46,7 @@ const DocumentUploadPage = () => {
         }
       }
 
-      const [jamaahRes, docRes] = await Promise.all([
+      const [jamaahRes, docRes, masterRes] = await Promise.all([
         pb.collection('nwh_jamaah').getFullList({
           filter: isAdmin ? '' : `agen_id = "${agentId}"`,
           $autoCancel: false 
@@ -55,10 +56,17 @@ const DocumentUploadPage = () => {
           sort: '-created',
           filter: isAdmin ? '' : `jamaah_id.agen_id = "${agentId}"`,
           $autoCancel: false
-        })
+        }),
+        pb.collection('nwh_master_dokumen').getFullList({ sort: '-created_at', $autoCancel: false }).catch(() => [])
       ]);
       setJamaahs(jamaahRes);
       setDocuments(docRes);
+      setMasterDokumen(masterRes);
+      if (masterRes && masterRes.length > 0) {
+        setDocTypes([...masterRes.map(m => m.nama_dokumen), 'Surat Rekomendasi', 'Dokumen Lainnya']);
+      } else {
+        setDocTypes(['Formulir Kesehatan', 'Surat Keterangan Sehat', 'Hasil Lab', 'Vaksin', 'KTP', 'Paspor', 'Kartu Keluarga', 'Surat Rekomendasi', 'Dokumen Lainnya']);
+      }
     } catch (err) {
       console.error(err);
       toast.error('Gagal memuat data dokumen.');
@@ -110,12 +118,16 @@ const DocumentUploadPage = () => {
         const file = validFiles[i];
         const formData = new FormData();
         formData.append('jamaah_id', selectedJamaahId);
-        formData.append('tipe_dokumen', selectedDocType);
         formData.append('file', file);
-        formData.append('status_verifikasi', 'uploaded'); // Matches required schema
-        formData.append('tanggal_upload', new Date().toISOString());
-
-        await pb.collection('nwh_jamaah_dokumen').create(formData, { $autoCancel: false });
+        if (selectedDocType === 'Surat Rekomendasi') {
+          formData.append('nomor_surat', `SR-${Date.now()}`);
+          await pb.collection('nwh_surat_rekomendasi').create(formData, { $autoCancel: false });
+        } else {
+          formData.append('tipe_dokumen', selectedDocType);
+          formData.append('status_verifikasi', 'uploaded'); // Matches required schema
+          formData.append('tanggal_upload', new Date().toISOString());
+          await pb.collection('nwh_jamaah_dokumen').create(formData, { $autoCancel: false });
+        }
         setUploadProgress(Math.round(((i + 1) / validFiles.length) * 100));
       }
       
@@ -230,13 +242,15 @@ const DocumentUploadPage = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Tipe Dokumen</label>
-                    <select 
-                      value={selectedDocType} 
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Jenis Dokumen</label>
+                    <select
+                      className="w-full p-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                      value={selectedDocType}
                       onChange={(e) => setSelectedDocType(e.target.value)}
-                      className="admin-input"
                     >
-                      {DOC_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                      {docTypes.map(type => (
+                        <option key={type} value={type}>{type}</option>
+                      ))}
                     </select>
                   </div>
                 </div>

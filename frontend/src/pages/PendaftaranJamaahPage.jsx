@@ -16,6 +16,7 @@ const PendaftaranJamaahPage = () => {
     full_name: '',
     phone_number: '',
     email: '',
+    password: '',
     identity_number: '',
     referral_code: referralCode,
     paket: ''
@@ -51,7 +52,7 @@ const PendaftaranJamaahPage = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch(`${API}/api/jamaah/register`, {
+      const res = await fetch(`${API}/api/auth/register-jamaah`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
@@ -109,11 +110,16 @@ const PendaftaranJamaahPage = () => {
                 </div>
                 <h3 className="text-2xl font-bold text-[hsl(var(--secondary))] mb-4">Pendaftaran Berhasil!</h3>
                 <p className="text-[hsl(var(--muted-foreground))] mb-8">
-                  Data Anda telah kami terima. Tim operasional kami akan segera menghubungi Anda melalui nomor telepon yang terdaftar.
+                  Pendaftaran jamaah dan pembuatan akun berhasil. Silakan login ke Portal Jamaah untuk melihat detail perjalanan Anda.
                 </p>
-                <Button onClick={() => navigate('/')} className="px-8 py-6 rounded-xl bom-btn-primary">
-                  Kembali ke Beranda
-                </Button>
+                <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                  <Button onClick={() => navigate('/jamaah-login')} className="px-8 py-6 rounded-xl bom-btn-primary">
+                    Login ke Portal Jamaah
+                  </Button>
+                  <Button onClick={() => navigate('/')} variant="outline" className="px-8 py-6 rounded-xl">
+                    Kembali ke Beranda
+                  </Button>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-6">
@@ -126,8 +132,12 @@ const PendaftaranJamaahPage = () => {
                   <input type="tel" name="phone_number" value={formData.phone_number} onChange={handleChange} required className="w-full px-4 py-3 rounded-xl border border-[hsl(var(--border))] bg-white focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))] focus:border-transparent transition-all" placeholder="081234567890" />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-[hsl(var(--secondary))] mb-2">Email (Opsional)</label>
-                  <input type="email" name="email" value={formData.email} onChange={handleChange} className="w-full px-4 py-3 rounded-xl border border-[hsl(var(--border))] bg-white focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))] focus:border-transparent transition-all" placeholder="email@contoh.com" />
+                  <label className="block text-sm font-bold text-[hsl(var(--secondary))] mb-2">Email *</label>
+                  <input type="email" name="email" value={formData.email} onChange={handleChange} required className="w-full px-4 py-3 rounded-xl border border-[hsl(var(--border))] bg-white focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))] focus:border-transparent transition-all" placeholder="email@contoh.com" />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-[hsl(var(--secondary))] mb-2">Password *</label>
+                  <input type="password" name="password" value={formData.password} onChange={handleChange} required className="w-full px-4 py-3 rounded-xl border border-[hsl(var(--border))] bg-white focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))] focus:border-transparent transition-all" placeholder="Buat password untuk portal jamaah" />
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-[hsl(var(--secondary))] mb-2">Nomor KTP (Opsional)</label>

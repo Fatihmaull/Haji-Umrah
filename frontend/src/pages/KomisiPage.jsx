@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
 import { motion } from 'framer-motion';
-import { Banknote, Wallet, ArrowUpCircle, History, Filter, Download, Search, X, BarChart } from 'lucide-react';
+import { Banknote, Wallet, ArrowUpCircle, History, Filter, Download, Search, X, BarChart, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import Layout from '@/components/Layout.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
@@ -34,6 +34,22 @@ const KomisiPage = () => {
   const [isSimulasiModalOpen, setIsSimulasiModalOpen] = useState(false);
   const [isRiwayatModalOpen, setIsRiwayatModalOpen] = useState(false);
   const [selectedSimulasi, setSelectedSimulasi] = useState(null);
+  const [riwayatData, setRiwayatData] = useState([]);
+  const [isSubmittingWD, setIsSubmittingWD] = useState(false);
+
+  const fetchRiwayatData = async () => {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/pencairan/my-requests`, {
+        headers: { 'Authorization': `Bearer ${pb.authStore.token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setRiwayatData(data);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   const fetchKomisiData = async () => {
     if (!agentId) return;
@@ -63,7 +79,12 @@ const KomisiPage = () => {
     }
   };
 
-  useEffect(() => { if (!agentLoading) fetchKomisiData(); }, [currentUser, agentId, agentLoading]);
+  useEffect(() => { 
+    if (!agentLoading) {
+      fetchKomisiData();
+      fetchRiwayatData();
+    }
+  }, [currentUser, agentId, agentLoading]);
 
   const filteredData = komisiData.filter(item => {
     if (selectedMonth) {
@@ -90,7 +111,31 @@ const KomisiPage = () => {
     setIsSimulasiModalOpen(true);
   };
 
-  const riwayatPencairan = komisiData.filter(item => item.status_pencairan === 'Dicairkan');
+  const handleAjukanPencairan = async () => {
+    if (totalBelumDicairkan <= 0) {
+      toast.error('Tidak ada saldo komisi yang bisa dicairkan.');
+      return;
+    }
+    setIsSubmittingWD(true);
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/pencairan/request`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${pb.authStore.token}` }
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success(data.message || 'Pengajuan pencairan berhasil.');
+        fetchKomisiData();
+        fetchRiwayatData();
+      } else {
+        toast.error(data.message || 'Gagal mengajukan pencairan.');
+      }
+    } catch (e) {
+      toast.error('Terjadi kesalahan jaringan.');
+    } finally {
+      setIsSubmittingWD(false);
+    }
+  };
 
   return (
     <Layout>
@@ -170,7 +215,14 @@ const KomisiPage = () => {
           </div>
           <div className="relative z-10">
             <p className="text-3xl font-bold tracking-tight mb-4 text-white">{formatRp(totalBelumDicairkan)}</p>
-            <Button onClick={() => setIsRiwayatModalOpen(true)} className="w-full bg-white text-[#B45309] hover:bg-white/90 font-bold"><History className="w-4 h-4 mr-2" /> Riwayat Pencairan</Button>
+            <div className="flex gap-2">
+              <Button onClick={handleAjukanPencairan} disabled={isSubmittingWD || totalBelumDicairkan <= 0} className="flex-1 bg-white text-[#B45309] hover:bg-white/90 font-bold">
+                {isSubmittingWD ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Wallet className="w-4 h-4 mr-2" />} Ajukan
+              </Button>
+              <Button onClick={() => setIsRiwayatModalOpen(true)} className="flex-1 bg-white/20 text-white hover:bg-white/30 font-bold border-0">
+                <History className="w-4 h-4 mr-2" /> Riwayat
+              </Button>
+            </div>
           </div>
         </motion.div>
       </div>
@@ -243,22 +295,30 @@ const KomisiPage = () => {
             <Table>
               <TableHeader className="bg-gray-50 sticky top-0">
                 <TableRow>
-                  <TableHead>Tanggal</TableHead>
+                  <TableHead>Tgl Pengajuan</TableHead>
                   <TableHead>Jumlah</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Tgl Cair</TableHead>
                   <TableHead>Bank</TableHead>
                   <TableHead>Rekening</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {riwayatPencairan.map(item => (
+                {riwayatData.map(item => (
                   <TableRow key={item.id}>
-                    <TableCell>{formatDate(item.tanggal_pencairan)}</TableCell>
+                    <TableCell>{formatDate(item.created_at)}</TableCell>
                     <TableCell className="font-bold">{formatRp(item.nominal_komisi)}</TableCell>
+                    <TableCell>
+                      {item.status === 'Menunggu' ? <span className="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full font-medium">Menunggu</span> : 
+                       item.status === 'Dicairkan' ? <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full font-medium">Dicairkan</span> : 
+                       <span className="bg-red-100 text-red-800 text-xs px-2 py-1 rounded-full font-medium">Ditolak</span>}
+                    </TableCell>
+                    <TableCell>{formatDate(item.tanggal_pencairan)}</TableCell>
                     <TableCell>{item.nama_bank}</TableCell>
-                    <TableCell className="font-mono text-sm">{item.no_rekening}</TableCell>
+                    <TableCell className="font-mono text-sm">{item.atas_nama}</TableCell>
                   </TableRow>
                 ))}
-                {riwayatPencairan.length === 0 && <TableRow><TableCell colSpan={4} className="text-center py-8">Belum ada riwayat.</TableCell></TableRow>}
+                {riwayatData.length === 0 && <TableRow><TableCell colSpan={6} className="text-center py-8">Belum ada riwayat.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>

@@ -48,6 +48,7 @@ function ensureNewColumnsExist(cb) {
     { table: 'nwh_pembayaran', column: 'slot_locked', type: 'INTEGER DEFAULT 0' },
     { table: 'nwh_jamaah', column: 'total_terbayar', type: 'REAL DEFAULT 0' },
     { table: 'nwh_jamaah', column: 'status_logistik', type: "TEXT DEFAULT 'Belum Siap'" },
+    { table: 'nwh_jamaah', column: 'user_id', type: 'TEXT' },
     { table: 'nwh_jamaah', column: 'consent_syarat_ketentuan', type: 'INTEGER DEFAULT 0' },
     { table: 'nwh_jamaah', column: 'consent_kebijakan_refund', type: 'INTEGER DEFAULT 0' },
     { table: 'nwh_jamaah', column: 'consent_data_pribadi', type: 'INTEGER DEFAULT 0' },

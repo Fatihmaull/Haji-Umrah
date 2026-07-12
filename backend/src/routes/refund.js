@@ -82,7 +82,8 @@ router.post('/request', requireAuth, async (req, res) => {
       totalTerbayar,
       tanggalKeberangkatan: tanggal_keberangkatan || jamaah.tanggal_keberangkatan,
       tanggalRequest: new Date().toISOString(),
-      visaSudahDiterbitkan: visa_sudah_diterbitkan
+      visaSudahDiterbitkan: visa_sudah_diterbitkan,
+      logistikSudahDiambil: jamaah.status_logistik === 'Sudah Diambil'
     });
 
     // Anti-fraud: cek nama rekening vs atas_nama agen

@@ -1,0 +1,666 @@
+# PRD Teknis — Sistem Manajemen Haji & Umrah
+## PT Bahana Optimal Mandiri (Nur Wisata Haramain / Badar)
+
+**Versi**: 2.0 | **Tanggal**: 11 Juli 2026 | **Status**: Draft untuk Pricing & Timeline
+
+---
+
+## 1. Executive Summary
+
+### 1.1 Tentang Project
+Sistem manajemen end-to-end untuk penyelenggara umrah & haji yang mencakup:
+- **Landing page** publik (multi-brand)
+- **Dashboard agen** (CRM, penjualan, komisi)
+- **Dashboard admin** (operasional, keuangan, monitoring)
+- **Dashboard jamaah** (self-service, mandiri)
+- **Mobile app** (tracking jamaah real-time)
+
+### 1.2 Entitas Utama
+
+| Entitas | Deskripsi |
+|---------|-----------|
+| **PT Bahana Optimal Mandiri** | Perusahaan induk, pemegang izin |
+| **Nur Wisata Haramain (NWH)** | Brand murah (paket <30jt) |
+| **Badar** | Brand eksklusif, kelas premium |
+| **Partner** | White-label partnership |
+
+### 1.3 User Roles
+
+| Role | Akses | Status |
+|------|-------|--------|
+| `super_admin` | Full access semua modul | ✅ Ada |
+| `admin` | Manajemen operasional | ✅ Ada |
+| `finance` | Keuangan, pembayaran, komisi | ✅ Ada |
+| `operasional` | Jamaah, dokumen, logistik | ✅ Ada |
+| `agent` | CRM, penjualan, komisi pribadi | ✅ Ada |
+| `jamaah` | Self-service dashboard | 🔴 Belum ada |
+
+---
+
+## 2. Current State Audit
+
+### 2.1 Tech Stack
+
+| Layer | Teknologi | Versi |
+|-------|----------|-------|
+| **Frontend** | React + Vite + TailwindCSS | React 18, Vite 7, TW 3 |
+| **UI Components** | shadcn/ui (Radix) + Lucide Icons | Latest |
+| **Animation** | Framer Motion | 11.x |
+| **Charts** | Recharts | 2.x |
+| **Backend** | Express.js + SQLite3 | Express 4.19, SQLite 5.1 |
+| **Auth** | JWT + bcryptjs | JWT 9.x |
+| **Email** | Nodemailer (SMTP) | 9.x |
+| **File Upload** | Multer | 2.x |
+| **Deployment** | Vercel (FE) + Railway (BE) | Production |
+| **Domain** | bahanapartnership.com | Aktif |
+
+### 2.2 Codebase Metrics
+
+| Metrik | Angka |
+|--------|-------|
+| Total source files | **230 files** |
+| Total lines of code | ~**38,000+ LOC** |
+| Frontend pages | **77 JSX pages** |
+| Frontend components | **39 components** |
+| Backend routes | **9 route files** |
+| Database tables | **37 tables** |
+| API endpoints | ~**50+ endpoints** |
+| Custom hooks | **9 hooks** |
+
+### 2.3 Database Tables (37 Total)
+
+```
+MASTER DATA (5):        users, nwh_agents, nwh_paket, unit_types, clusters
+JAMAAH DATA (8):        nwh_jamaah, nwh_jamaah_kesehatan, nwh_jamaah_dokumen,
+                        perjalanan, milestone_perjalanan, foto_jamaah,
+                        komunikasi, kesehatan
+PENJUALAN (5):          nwh_penjualan, prospek_akad, kunjungan_site,
+                        simulasi_angsuran, nwh_referrals
+KEUANGAN (9):           nwh_pembayaran, nwh_invoice, nwh_komisi,
+                        nwh_komisi_history, nwh_komisi_alerts,
+                        nwh_komisi_pencairan_history, nwh_pengeluaran,
+                        refund_requests, fee_transactions
+DOKUMEN (4):            nwh_dokumen, nwh_documents, jamaah_documents,
+                        nwh_messages
+OPS & CONFIG (5):       nwh_audit_log, nwh_approvals, nwh_settings,
+                        nwh_admin_settings, nwh_whatsapp_config
+ANALYTICS (6):          nwh_ai_chat_history, nwh_predictions, nwh_feedback,
+                        nwh_campaigns, nwh_campaign_analytics, nwh_help_articles
+MISC (3):               nwh_gallery, nwh_journey_stages, agent_monthly_report,
+                        audit_trails, nwh_bulk_pencairan, nwh_email_config
+```
+
+### 2.4 Feature Maturity Assessment
+
+| Modul | Status | Maturity | Catatan |
+|-------|--------|----------|---------|
+| **Auth & RBAC** | ✅ Live | 🟢 80% | JWT, login, register agen. Belum: change password, forgot password, role jamaah |
+| **Landing Page** | ✅ Live | 🟡 60% | Home, paket, galeri, FAQ, tentang, hubungi, kemitraan agen. Belum: multi-brand, CTA jamaah mandiri |
+| **Dashboard Agen** | ✅ Live | 🟡 65% | KPI cards, quick links, referral. Belum: change pw, reward |
+| **Manajemen Jamaah** | ✅ Live | 🟡 55% | CRUD jamaah, filter. Bug: data tidak sinkron dengan pembayaran |
+| **Manajemen Penjualan** | ✅ Live | 🟡 50% | Prospek, follow-up. Bug: field paket manual, prospek opsional |
+| **Pipeline Penjualan** | ✅ Live | 🔴 40% | Kanban view ada. Bug: data prospek tidak masuk pipeline otomatis |
+| **Manajemen Pembayaran** | ✅ Live | 🟡 55% | CRUD pembayaran. Belum: upload bukti transfer, auto invoice |
+| **Komisi** | ✅ Live | 🟡 50% | Tier calculation ada. Bug: formula tier per tgl 20 harus diubah ke kumulatif |
+| **Pencairan Komisi** | ✅ Live | 🔴 40% | Bulk pencairan. Harus diubah ke per-request agen |
+| **Monitoring Kesiapan** | ✅ Live | 🔴 35% | Monitoring ada. Bug: data tidak sinkron, false-flag |
+| **Refund** | ✅ Live | 🟡 50% | Engine + anti-fraud ada. Harus: formula baru, hapus SLA, bukti TF |
+| **Papan Peringkat** | ✅ Live | 🟡 50% | Ranking ada. Harus: hapus angka, tambah rata-rata komisi, reward |
+| **Dokumen** | ✅ Live | 🔴 35% | Upload ada. Belum: master dokumen, jenis formulir, surat rekomendasi |
+| **Logistik** | ✅ Live | 🟡 50% | Manifes ada. Harus: status detailing baru |
+| **Profil Agen** | ✅ Live | 🟡 55% | Edit profil ada. Harus: hapus kesehatan/sosmed, tambah change pw |
+| **Admin Dashboard** | ✅ Live | 🟡 60% | Overview, KPI. Belum: finance dashboard, analytics |
+| **Admin Agen Mgmt** | ✅ Live | 🟢 75% | Approval, monitoring, detail, performance |
+| **Admin Settings** | ✅ Live | 🟡 55% | Email config, WhatsApp. Belum: master dokumen, reward master |
+| **Email Service** | ✅ Live | 🟡 50% | Nodemailer ready, template dasar. Belum: forgot pw, SMTP config |
+| **AI Assistant** | ✅ Live | 🟡 50% | Bahana Assistant chat. AI API integration |
+| **Tracker Perjalanan** | ✅ Live | 🟡 50% | Timeline view. Belum: real-time tracking |
+| **Simulasi Angsuran** | ✅ Live | 🟢 70% | Kalkulator lengkap. Harus: pindah ke landing page |
+| **Kunjungan Site** | ✅ Live | 🟢 70% | CRUD lengkap. Harus: pindah ke admin only |
+| **Capaian Sales** | ✅ Live | 🟡 50% | Ada. Harus: personal per sales-id |
+| **Admin Refund** | ✅ Live | 🟡 55% | Approve/tolak. Harus: bukti TF, formula baru |
+| **Galeri** | ✅ Live | 🟡 60% | Upload, kategori. Belum: per-brand filter |
+| **Dashboard Jamaah** | 🔴 | 0% | Belum ada |
+| **Multi-Brand** | 🔴 | 0% | Belum ada |
+| **Mobile App** | 🔴 | 0% | Belum ada |
+| **Auto Invoicing** | 🔴 | 0% | Belum ada |
+| **QR Digital Signature** | 🔴 | 0% | Belum ada |
+| **Reward System** | 🔴 | 0% | Belum ada |
+| **Surat Rekomendasi** | 🔴 | 0% | Belum ada |
+| **Sertifikat Umrah** | 🔴 | 0% | Belum ada |
+
+---
+
+## 3. Complete Feature Roadmap
+
+---
+
+### Phase 1: Bug Fixes & Critical Features
+**Priority**: 🔴 Urgent | **Blockers**: Data integrity issues in production
+
+#### 1.1 Data Synchronization Engine
+**Problem**: Pembayaran di-update tapi status jamaah, prospek, monitoring tidak ikut berubah.
+
+| Item | Detail |
+|------|--------|
+| **Scope** | Backend hook `runPaymentSideEffects()` — sudah ada tapi incomplete |
+| **Fix** | Sinkronisasi `nwh_jamaah.status_pembayaran` ↔ `nwh_pembayaran` sum |
+| **Fix** | Sinkronisasi `prospek_akad.status_pipeline` saat pembayaran berubah |
+| **Fix** | Monitoring kesiapan baca data yang sudah sinkron |
+| **Files** | `collections.js` (hook), `MonitoringKesiapanJamaahPage.jsx`, `PipelinePenjualanPage.jsx` |
+| **Effort** | 3 man-days |
+
+#### 1.2 Komisi Tier Engine Revision
+**Problem**: Formula komisi pakai billing period tgl 20, harus diubah ke kumulatif.
+
+| Item | Detail |
+|------|--------|
+| **Current** | `getBillingPeriod()` → reset per tgl 20 per bulan |
+| **New** | Kumulatif per agen, admin bisa reset manual |
+| **Tiers** | T1: 1M–300M=2%, T2: 301M–550M=2.5%, T3: 551M–1.5B=2.8%, T4: >1.5B=3% |
+| **New tables** | `nwh_komisi_tiers`, `nwh_agen_omzet` |
+| **New endpoints** | `GET /api/commissions/my/summary`, `POST /api/commissions/reset-omzet/:id` |
+| **Files** | `collections.js` (calculateAndSaveCommission), `commissions.js`, `KomisiPage.jsx`, `AdminKomisiLaporanPage.jsx` |
+| **Effort** | 4 man-days |
+
+#### 1.3 Change Password + Email Automation
+| Item | Detail |
+|------|--------|
+| **New endpoints** | `PUT /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` |
+| **Email** | SMTP setup (Resend.com), templates: reset password, notifikasi |
+| **UI** | Form ganti password di `ProfilePage.jsx` + `DashboardAgenPage.jsx` |
+| **New table** | `nwh_password_reset_tokens` |
+| **Effort** | 3 man-days |
+
+#### 1.4 Upload Bukti Transfer
+| Item | Detail |
+|------|--------|
+| **Schema** | `ALTER TABLE nwh_pembayaran ADD COLUMN bukti_transfer TEXT` |
+| **UI** | File input di form pembayaran, thumbnail preview |
+| **Files** | `ManajemenPembayaranPage.jsx`, `collections.js` |
+| **Effort** | 2 man-days |
+
+#### 1.5 Form Prospek Fix
+| Item | Detail |
+|------|--------|
+| **Fix** | Dropdown paket dari API (bukan input manual) |
+| **Fix** | Opsi prospek jadi opsional |
+| **Files** | `ProspekAkadPage.jsx` |
+| **Effort** | 1 man-day |
+
+#### 1.6 Auto Prospek dari Jamaah
+| Item | Detail |
+|------|--------|
+| **Logic** | `POST /api/jamaah/register` → auto insert `prospek_akad` |
+| **Files** | `jamaah.js`, pipeline pages |
+| **Effort** | 1 man-day |
+
+#### 1.7 Profile Cleanup
+| Item | Detail |
+|------|--------|
+| **Remove** | Section kesehatan & sosmed dari profil agen |
+| **Files** | `ProfilePage.jsx` |
+| **Effort** | 0.5 man-day |
+
+> **Phase 1 Total: ~14.5 man-days**
+
+---
+
+### Phase 2: Agent & Admin Feature Enhancement
+**Priority**: 🟡 High
+
+#### 2.1 Komisi Withdraw Per-Request
+| Item | Detail |
+|------|--------|
+| **New flow** | Agen request WD kapan saja → admin approve → cairkan |
+| **New endpoints** | `POST /api/pencairan/request`, `GET /api/pencairan/my-requests`, `PATCH /api/pencairan/:id/approve` |
+| **Remove** | Logika auto bulk pencairan per tgl 20 |
+| **UI** | Tombol "Ajukan Pencairan" di KomisiPage, approval di admin |
+| **Effort** | 4 man-days |
+
+#### 2.2 Auto Invoicing (PDF)
+| Item | Detail |
+|------|--------|
+| **New deps** | PDFKit atau Puppeteer |
+| **New file** | `src/utils/invoiceGenerator.js` |
+| **Features** | Template invoice, auto-generate saat pembayaran, QR TTD dari finance@company |
+| **New endpoints** | `POST /api/invoices/generate/:pembayaranId`, `GET /api/invoices/:id/download` |
+| **Storage** | `uploads/invoices/` |
+| **Effort** | 5 man-days |
+
+#### 2.3 Refund Engine Revision
+| Item | Detail |
+|------|--------|
+| **New formula** | H-1bln=potongan 90%, H-2bln=80%, H-3bln=65%, H-4~12bln=50%, H-30hari~H-1hari=no refund |
+| **Remove** | SLA deadline logic |
+| **Add** | Admin upload bukti TF refund ke jamaah |
+| **Files** | `refundEngine.js`, `refund.js`, `RequestRefundPage.jsx`, `AdminRefundManagementPage.jsx` |
+| **Effort** | 3 man-days |
+
+#### 2.4 Papan Peringkat + Reward System
+| Item | Detail |
+|------|--------|
+| **UI changes** | Hapus angka detail, tambah rata-rata komisi |
+| **New tables** | `nwh_rewards` (master), `nwh_reward_requests` (agen ajukan) |
+| **New endpoints** | CRUD rewards, request/approve reward |
+| **UI** | Admin: master reward CRUD. Agen: lihat & ajukan reward |
+| **Effort** | 5 man-days |
+
+#### 2.5 Master Dokumen
+| Item | Detail |
+|------|--------|
+| **New table** | `nwh_master_dokumen` (nama, deskripsi, wajib, kategori) |
+| **Admin UI** | Tab "Master Dokumen" di AdminSettingsPage — CRUD |
+| **Agent UI** | DocumentUploadPage baca list dari master (bukan hardcoded) |
+| **Effort** | 3 man-days |
+
+#### 2.6 Logistik Status Detailing
+| Item | Detail |
+|------|--------|
+| **New statuses** | `Belum Siap → Siap Ambil → Siap Kirim → Diambil → Diterima` |
+| **Files** | `LogistikManifesPage.jsx` |
+| **Effort** | 1.5 man-days |
+
+#### 2.7 Miscellaneous Agent/Admin Fixes
+| Item | Detail | Effort |
+|------|--------|--------|
+| Kunjungan Site → admin only | Move route to `ProtectedAdminRoute` | 0.5 |
+| Simulasi Angsuran → landing page | Move route to public | 0.5 |
+| Capaian Sales per sales-id | Filter by logged-in agent_id | 1 |
+| Formulir 2 jenis (jamaah/platform) | Field `form_source`, TTD workflow | 3 |
+| Surat Rekomendasi (paspor/visa) | New table + page + admin approval | 4 |
+| Syarat & Ketentuan page | New static page, link from footer | 1 |
+
+> **Phase 2 Total: ~31.5 man-days**
+
+---
+
+### Phase 3: QR Digital Signature & Document System
+**Priority**: 🟡 Medium-High
+
+#### 3.1 QR Digital Signature Infrastructure
+| Item | Detail |
+|------|--------|
+| **Library** | `qrcode` npm package |
+| **Logic** | Generate QR yang encode URL → `{domain}/verify/{document-id}` |
+| **Verification page** | Scan QR → tampilkan detail dokumen + status validasi |
+| **Used by** | Invoice, surat rekomendasi, sertifikat, formulir |
+| **Effort** | 4 man-days |
+
+#### 3.2 Document Template System
+| Item | Detail |
+|------|--------|
+| **System** | Admin define template dokumen → auto-fill data jamaah → PDF |
+| **Templates** | Invoice, surat rekomendasi, sertifikat, formulir pendaftaran |
+| **Format docs** | Dikerjakan setelah client kirim format asli |
+| **Effort** | 5 man-days |
+
+#### 3.3 Sertifikat Umrah/Haji
+| Item | Detail |
+|------|--------|
+| **System** | Generate sertifikat PDF per jamaah setelah perjalanan selesai |
+| **Branding** | Dikeluarkan atas nama Bahana |
+| **Features** | Auto-fill, QR signature, downloadable |
+| **Effort** | 3 man-days |
+
+#### 3.4 Ucapan & Marketing CTA
+| Item | Detail |
+|------|--------|
+| **System** | Template ucapan terima kasih, CTA marketing — konten dari client |
+| **Format** | Digital card / PDF |
+| **Effort** | 2 man-days |
+
+> **Phase 3 Total: ~14 man-days**
+
+---
+
+### Phase 4: Admin Dashboard Enhancement
+**Priority**: 🟡 Medium
+
+#### 4.1 Dashboard Finance Admin
+| Item | Detail |
+|------|--------|
+| **Features** | Approval widget (1x24 jam deadline), filter 1x24/2x24/7 hari/custom |
+| **Data** | Pembayaran pending, komisi pending, refund pending |
+| **Files** | `AdminKeuanganPage.jsx` major revision |
+| **Effort** | 4 man-days |
+
+#### 4.2 Website Analytics Dashboard
+| Item | Detail |
+|------|--------|
+| **Option A** | Embed Google Analytics (GA4) — data visitor, pageview, conversion |
+| **Option B** | Internal tracking (custom middleware logging) |
+| **New page** | `AdminAnalyticsPage.jsx` |
+| **Effort** | 3-5 man-days |
+
+#### 4.3 Email Automation Full Setup
+| Item | Detail |
+|------|--------|
+| **Provider** | Resend.com SMTP relay (gratis 100/hari) |
+| **Templates** | Reset password, notif pendaftaran, notif pembayaran, approval, pencairan |
+| **Config** | Admin bisa manage email templates & recipients via settings |
+| **Effort** | 3 man-days |
+
+> **Phase 4 Total: ~11 man-days**
+
+---
+
+### Phase 5: Dashboard Jamaah Mandiri
+**Priority**: 🟡 Medium
+
+#### 5.1 User System Extension
+| Item | Detail |
+|------|--------|
+| **Schema** | Add `jamaah` to `users.role` CHECK constraint |
+| **New endpoints** | `POST /api/auth/register-jamaah` (buat akun + link ke nwh_jamaah) |
+| **Auth flow** | Jamaah daftar → dapat email+password → login ke dashboard |
+| **Effort** | 3 man-days |
+
+#### 5.2 Jamaah Dashboard Pages
+| Item | Detail |
+|------|--------|
+| **New pages** | `JamaahDashboard.jsx`, `JamaahLoginPage.jsx`, `JamaahDokumenPage.jsx`, `JamaahPembayaranPage.jsx` |
+| **Features** | Lihat status pembayaran, upload dokumen, tracking perjalanan, download invoice/sertifikat |
+| **Layout** | Sidebar baru khusus jamaah |
+| **Effort** | 8 man-days |
+
+#### 5.3 Landing CTA Update
+| Item | Detail |
+|------|--------|
+| **Change** | CTA landing bukan cuma ke agen, tambah opsi daftar mandiri |
+| **Referral logic** | Daftar via referral → komisi ke agen. Daftar mandiri → no komisi |
+| **Files** | `HomePage.jsx`, `PendaftaranJamaahPage.jsx` |
+| **Effort** | 2 man-days |
+
+> **Phase 5 Total: ~13 man-days**
+
+---
+
+### Phase 6: Multi-Brand Architecture
+**Priority**: 🔵 Long-term
+
+#### 6.1 Brand Data Model
+| Item | Detail |
+|------|--------|
+| **New table** | `nwh_brands` (id, nama, slug, logo, theme_config, active) |
+| **Schema changes** | `nwh_paket.brand`, `nwh_gallery.brand` — extend values |
+| **Data** | NWH (murah, <30jt), Badar (eksklusif), Partner |
+| **Effort** | 2 man-days |
+
+#### 6.2 Landing Pages Per-Brand
+| Item | Detail |
+|------|--------|
+| **Architecture** | Satu codebase, brand context via URL/subdomain |
+| **Pages** | Landing utama (Bahana), NWH landing, Badar landing, Partner landing |
+| **Theming** | Dynamic CSS variables per brand (warna, logo, font) |
+| **Routing** | `/` (Bahana), `/nwh` atau `nwh.bahana.com`, `/badar` atau `badar.bahana.com` |
+| **Effort** | 8 man-days |
+
+#### 6.3 Galeri & Sosmed Per-Brand
+| Item | Detail |
+|------|--------|
+| **Gallery** | Filter berdasarkan brand |
+| **Sosmed links** | TikTok, IG, dll per brand (config via admin) |
+| **Effort** | 2 man-days |
+
+#### 6.4 Partnership System
+| Item | Detail |
+|------|--------|
+| **Features** | Partner white-label, brand config, paket khusus partner |
+| **Effort** | 3 man-days |
+
+> **Phase 6 Total: ~15 man-days**
+
+---
+
+### Phase 7: Mobile Application
+**Priority**: 🔵 Long-term
+
+#### 7.1 Planning & Architecture
+| Item | Detail |
+|------|--------|
+| **Platform** | React Native (code sharing) atau Flutter |
+| **Backend** | Pakai API REST yang sama (Express) |
+| **Push notification** | Firebase Cloud Messaging |
+| **Effort** | 3 man-days (planning + setup) |
+
+#### 7.2 Jamaah Mobile App
+| Item | Detail |
+|------|--------|
+| **Features** | Login, tracking perjalanan real-time, status pembayaran, dokumen, notifikasi push, invoice download |
+| **Maps** | Google Maps / Mapbox untuk tracking real-time |
+| **Effort** | 20-25 man-days |
+
+#### 7.3 Agent Mobile App (Optional)
+| Item | Detail |
+|------|--------|
+| **Features** | CRM mobile, input jamaah, cek komisi, referral link sharing |
+| **Effort** | 15-20 man-days |
+
+> **Phase 7 Total: ~38-48 man-days**
+
+---
+
+## 4. New Database Schema (Total New Tables)
+
+```sql
+-- Phase 1
+CREATE TABLE nwh_komisi_tiers (...)           -- Konfigurasi tier komisi
+CREATE TABLE nwh_agen_omzet (...)             -- Tracking omzet kumulatif agen
+CREATE TABLE nwh_password_reset_tokens (...)   -- Token reset password
+
+-- Phase 2
+CREATE TABLE nwh_rewards (...)                 -- Master reward
+CREATE TABLE nwh_reward_requests (...)         -- Agen request reward
+CREATE TABLE nwh_master_dokumen (...)          -- Master jenis dokumen
+CREATE TABLE nwh_surat_rekomendasi (...)       -- Permohonan surat rekomendasi
+
+-- Phase 3
+CREATE TABLE nwh_digital_signatures (...)      -- QR digital signature records
+CREATE TABLE nwh_document_templates (...)      -- Template dokumen
+CREATE TABLE nwh_sertifikat (...)              -- Sertifikat umrah/haji
+
+-- Phase 5
+-- (modify users.role constraint only)
+
+-- Phase 6
+CREATE TABLE nwh_brands (...)                  -- Master brand
+```
+
+**Total new tables: 10** | **Modified tables: 3** (`nwh_pembayaran`, `users`, `nwh_gallery`)
+
+---
+
+## 5. API Endpoints Summary (New + Modified)
+
+### Phase 1 (6 new endpoints)
+```
+PUT    /api/auth/change-password
+POST   /api/auth/forgot-password
+POST   /api/auth/reset-password
+GET    /api/commissions/my/summary
+POST   /api/commissions/reset-omzet/:agenId
+       (+ hooks on existing CRUD endpoints)
+```
+
+### Phase 2 (10 new endpoints)
+```
+POST   /api/pencairan/request
+GET    /api/pencairan/my-requests
+PATCH  /api/pencairan/:id/approve
+POST   /api/invoices/generate/:pembayaranId
+GET    /api/invoices/:id/download
+CRUD   /api/collections/nwh_rewards/records (4 endpoints)
+CRUD   /api/collections/nwh_reward_requests/records
+```
+
+### Phase 3 (4 new endpoints)
+```
+GET    /verify/:documentId          -- QR signature verification page
+POST   /api/documents/generate-pdf
+GET    /api/sertifikat/:jamaahId
+POST   /api/sertifikat/generate/:jamaahId
+```
+
+### Phase 5 (3 new endpoints)
+```
+POST   /api/auth/register-jamaah
+GET    /api/jamaah/my-dashboard
+GET    /api/jamaah/my-documents
+```
+
+**Total new endpoints: ~23** | Existing endpoints modified: ~8
+
+---
+
+## 6. Frontend Pages Summary (New + Modified)
+
+### New Pages to Create
+| Phase | Page | Effort |
+|-------|------|--------|
+| 2 | `SyaratKetentuanPage.jsx` | 0.5 days |
+| 3 | `VerifyDocumentPage.jsx` (QR verify) | 1 day |
+| 4 | `AdminAnalyticsPage.jsx` | 3 days |
+| 5 | `JamaahDashboard.jsx` | 3 days |
+| 5 | `JamaahLoginPage.jsx` | 1 day |
+| 5 | `JamaahDokumenPage.jsx` | 2 days |
+| 5 | `JamaahPembayaranPage.jsx` | 2 days |
+| 6 | `BrandLandingPage.jsx` (dynamic) | 5 days |
+
+**Total new pages: 8** | **Pages to modify: ~20**
+
+---
+
+## 7. Effort & Timeline Summary
+
+| Phase | Scope | Man-Days | Suggested Duration |
+|-------|-------|----------|-------------------|
+| **1** | Bug Fixes + Critical Features | **14.5** | 2–3 minggu |
+| **2** | Agent & Admin Enhancement | **31.5** | 4–5 minggu |
+| **3** | QR Signature & Documents | **14** | 2–3 minggu |
+| **4** | Admin Dashboard Enhancement | **11** | 2 minggu |
+| **5** | Dashboard Jamaah Mandiri | **13** | 2–3 minggu |
+| **6** | Multi-Brand Architecture | **15** | 2–3 minggu |
+| **7** | Mobile Application | **38–48** | 6–8 minggu |
+| | | | |
+| **TOTAL** | **All Phases** | **137–147** | **~20–27 minggu** |
+
+> [!NOTE]
+> **Man-days** = effort satu developer full-time. Dengan 2 developer paralel (FE+BE), durasi bisa dipangkas ~40%.
+
+### Suggested Sprint Plan (1 developer)
+
+```mermaid
+gantt
+    title Project Timeline
+    dateFormat  YYYY-MM-DD
+    axisFormat  %b %d
+
+    section Phase 1
+    Bug Fixes & Critical     :p1, 2026-07-14, 15d
+
+    section Phase 2
+    Agent & Admin Enhancement :p2, after p1, 25d
+
+    section Phase 3
+    QR Signature & Documents  :p3, after p2, 15d
+
+    section Phase 4
+    Admin Dashboard           :p4, after p3, 10d
+
+    section Phase 5
+    Dashboard Jamaah          :p5, after p4, 15d
+
+    section Phase 6
+    Multi-Brand               :p6, after p5, 15d
+
+    section Phase 7
+    Mobile App                :p7, after p6, 40d
+```
+
+---
+
+## 8. Technical Risks & Dependencies
+
+| Risk | Impact | Mitigation |
+|------|--------|------------|
+| **SQLite concurrency** | High write contention pada production high-traffic | WAL mode enabled, atau migrasi ke PostgreSQL jika traffic tinggi |
+| **File storage** | Upload bukti transfer, invoice PDF, sertifikat → disk space | Cloud storage (S3/Cloudflare R2) untuk production |
+| **Email deliverability** | SMTP bisa masuk spam | Gunakan dedicated email service (Resend/SendGrid) + SPF/DKIM |
+| **QR signature security** | QR bisa di-forge | HMAC signing pada URL verification |
+| **Mobile app store approval** | Review Apple/Google bisa lama | Submit early, comply with guidelines |
+| **Multi-brand frontend** | Complexity SSR/theming | Single codebase + brand context, bukan separate repos |
+| **Format dokumen dari client** | Blocking Phase 3 | Request format asap, gunakan placeholder template |
+
+---
+
+## 9. External Dependencies (Perlu dari Client)
+
+| Item | Needed By | Status |
+|------|-----------|--------|
+| Format dokumen (meningitis, polio, dll) | Phase 3 | ❌ Belum diterima |
+| Konten syarat & ketentuan | Phase 2 | ❌ Belum diterima |
+| Konten kebijakan privasi/refund | Phase 2 | ❌ Belum diterima |
+| Logo & branding Badar | Phase 6 | ❌ Belum diterima |
+| Logo & branding NWH (high-res) | Phase 6 | ❌ Belum diterima |
+| Template sertifikat umrah/haji | Phase 3 | ❌ Belum diterima |
+| Template ucapan & marketing CTA | Phase 3 | ❌ Belum diterima |
+| SMTP credentials / email service | Phase 1 | ❌ Belum dikonfigurasi |
+| Sosmed links per brand | Phase 6 | ❌ Belum diterima |
+| Ketentuan reward (tier/nilai) | Phase 2 | ❌ Belum diterima |
+
+---
+
+## 10. Deliverables Per Phase
+
+### Phase 1 Deliverables
+- ✅ Data sinkronisasi antar semua halaman
+- ✅ Komisi tier kumulatif (2%/2.5%/2.8%/3%)
+- ✅ Ganti password dari dashboard agen
+- ✅ Upload bukti transfer di pembayaran
+- ✅ Dropdown paket di form prospek
+- ✅ Auto-insert prospek saat jamaah daftar
+- ✅ Profil agen cleanup (hapus kesehatan/sosmed)
+
+### Phase 2 Deliverables
+- ✅ Pencairan komisi per-request agen
+- ✅ Auto-generate invoice PDF + QR TTD
+- ✅ Refund engine formula baru + bukti TF
+- ✅ Reward system (master + request + approve)
+- ✅ Master dokumen (admin CRUD)
+- ✅ Logistik status baru
+- ✅ Surat rekomendasi (paspor/visa)
+- ✅ Syarat & ketentuan page
+- ✅ Kunjungan site → admin, simulasi → landing, capaian → personal
+
+### Phase 3 Deliverables
+- ✅ QR digital signature system
+- ✅ Document template system
+- ✅ Sertifikat umrah/haji auto-generate
+- ✅ Ucapan & marketing CTA templates
+
+### Phase 4 Deliverables
+- ✅ Finance dashboard admin (approval 1x24 jam)
+- ✅ Website analytics dashboard
+- ✅ Full email automation setup
+
+### Phase 5 Deliverables
+- ✅ Role jamaah di user system
+- ✅ Dashboard jamaah mandiri (login, status, dokumen)
+- ✅ Landing CTA: daftar mandiri + referral
+
+### Phase 6 Deliverables
+- ✅ Brand data model
+- ✅ Landing page per-brand (Bahana, NWH, Badar)
+- ✅ Galeri & sosmed per-brand
+- ✅ Partnership system
+
+### Phase 7 Deliverables
+- ✅ Mobile app jamaah (tracking, payment, docs)
+- ✅ Push notification (FCM)
+- ✅ (Optional) Mobile app agen
+
+---
+
+> [!IMPORTANT]
+> Dokumen ini bisa dipakai langsung untuk **pricing proposal** ke client. Angka man-days bisa dikonversi ke biaya berdasarkan rate card tim. Timeline bisa disesuaikan berdasarkan jumlah developer yang di-assign.

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Helmet } from 'react-helmet';
 import Layout from '@/components/Layout.jsx';
-import { Search, Plus, Filter, Wallet, Users, FileCheck, Clock, CheckCircle2 } from 'lucide-react';
+import { Search, Plus, Filter, Wallet, Users, FileCheck, Clock, CheckCircle2, FileText } from 'lucide-react';
 import { PieChart, Pie, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -146,6 +146,24 @@ const ManajemenPembayaranPage = () => {
       history
     });
     setIsDetailOpen(true);
+  };
+
+  const handleGenerateInvoice = async (pembayaranId) => {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/invoices/generate/${pembayaranId}`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${pb.authStore.token}` }
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success(data.message);
+        window.open(`${import.meta.env.VITE_API_URL || ''}/api/invoices/download/${data.fileName}`, '_blank');
+      } else {
+        toast.error(data.message || 'Gagal generate invoice');
+      }
+    } catch (e) {
+      toast.error('Gagal menghubungi server');
+    }
   };
 
   const handleAddPayment = async () => {
@@ -422,6 +440,7 @@ const ManajemenPembayaranPage = () => {
                           <th className="px-4 py-3 font-semibold">Status Slot</th>
                           <th className="px-4 py-3 font-semibold">Bukti</th>
                           <th className="px-4 py-3 font-semibold">Catatan</th>
+                          <th className="px-4 py-3 font-semibold text-center">Invoice</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
@@ -455,11 +474,19 @@ const ManajemenPembayaranPage = () => {
                                 )}
                               </td>
                               <td className="px-4 py-3 text-gray-400 truncate max-w-[120px]">{item.catatan || '-'}</td>
+                              <td className="px-4 py-3 text-center">
+                                <button 
+                                  onClick={() => handleGenerateInvoice(item.id)}
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-600 bg-amber-50 hover:bg-amber-100 px-2 py-1 rounded border border-amber-200 transition-colors"
+                                >
+                                  <FileText className="w-3 h-3" /> PDF
+                                </button>
+                              </td>
                             </tr>
                           ))
                         ) : (
                           <tr>
-                            <td colSpan="6" className="px-4 py-8 text-center text-gray-400">Belum ada riwayat transaksi pembayaran.</td>
+                            <td colSpan="7" className="px-4 py-8 text-center text-gray-400">Belum ada riwayat transaksi pembayaran.</td>
                           </tr>
                         )}
                       </tbody>

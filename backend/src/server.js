@@ -12,6 +12,8 @@ const collectionsRoutes = require('./routes/collections');
 const aiRoutes = require('./routes/ai');
 const pencairanRoutes = require('./routes/pencairan');
 const notificationsRoutes = require('./routes/notifications');
+const invoicesRoutes = require('./routes/invoices');
+const rewardsRoutes = require('./routes/rewards');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -72,6 +74,12 @@ app.use('/api/notifications', notificationsRoutes);
 // Refund Engine API
 const refundRoutes = require('./routes/refund');
 app.use('/api/refund', refundRoutes);
+
+// Invoices API
+app.use('/api/invoices', invoicesRoutes);
+
+// Rewards API
+app.use('/api/rewards', rewardsRoutes);
 
 // Temporary Diagnostic API
 app.get('/api/diag-files', (req, res) => {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Users, ShoppingCart, CreditCard, DollarSign, FileText, User, Cone as Funnel, Trophy, MapPin, Heart, LogOut, X, ShieldAlert, Package } from 'lucide-react';
+import { BarChart3, Users, ShoppingCart, CreditCard, DollarSign, FileText, User, Cone as Funnel, Trophy, MapPin, Heart, LogOut, X, ShieldAlert, Package, Gift } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 
 const ModernSidebar = ({ isOpen, setIsOpen }) => {
@@ -22,6 +22,9 @@ const ModernSidebar = ({ isOpen, setIsOpen }) => {
     { name: 'Papan Peringkat', path: '/papan-peringkat', icon: Trophy, color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
     { name: 'Tracker Perjalanan', path: '/tracker-perjalanan', icon: MapPin, color: 'text-emerald-400', bg: 'bg-emerald-400/10' },
     { name: 'Monitoring Jamaah', path: '/monitoring-jamaah', icon: Heart, color: 'text-rose-400', bg: 'bg-rose-400/10' },
+    { name: 'Klaim Reward', path: '/reward', icon: Gift, color: 'text-blue-500', bg: 'bg-blue-500/10' },
+    { name: 'Kunjungan Site', path: '/kunjungan-site', icon: MapPin, color: 'text-orange-400', bg: 'bg-orange-400/10' },
+    { name: 'Simulasi Angsuran', path: '/simulasi-angsuran', icon: DollarSign, color: 'text-teal-400', bg: 'bg-teal-400/10' },
   ];
 
   const handleClose = () => {

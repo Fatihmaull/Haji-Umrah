@@ -80,8 +80,18 @@ const RequestRefundPage = () => {
     }
 
     if (hariSebelumBerangkat === null || hariSebelumBerangkat > 30) {
-      const jumlah = Math.min(terbayar, 10000000);
-      return { jumlah, persentase: Math.round((jumlah / terbayar) * 100), alasan: 'Pembatalan > 30 hari sebelum keberangkatan (maksimal Rp 10.000.000)' };
+      let potongan = Math.round(terbayar * 0.1);
+      let alasan = `Potongan admin 10% (Rp ${formatRp(potongan)})`;
+      
+      if (j.status_logistik === 'Sudah Diambil') {
+        potongan += 1500000;
+        alasan += ' + Biaya Logistik (Rp 1.500.000)';
+      }
+      
+      let jumlah = terbayar - potongan;
+      if (jumlah < 0) jumlah = 0;
+      
+      return { jumlah, persentase: Math.round((jumlah / terbayar) * 100), alasan: `Pembatalan > 30 hari: ${alasan}.` };
     }
     if (hariSebelumBerangkat >= 15) {
       return { jumlah: Math.round(terbayar * 0.5), persentase: 50, alasan: `Pembatalan ${hariSebelumBerangkat} hari sebelum keberangkatan (dikembalikan 50%)` };

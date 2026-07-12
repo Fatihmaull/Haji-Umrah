@@ -46,6 +46,7 @@ import LogistikManifesPage from '@/pages/LogistikManifesPage.jsx';
 import ManifesMedisPage from '@/pages/ManifesMedisPage.jsx';
 import ManajemenPaketPage from '@/pages/ManajemenPaketPage.jsx';
 import AdminKeuanganPage from '@/pages/AdminKeuanganPage.jsx';
+import AdminAnalyticsPage from '@/pages/AdminAnalyticsPage.jsx';
 
 
 // New Admin Monitoring Pages
@@ -61,6 +62,8 @@ import PipelinePenjualanPage from '@/pages/PipelinePenjualanPage.jsx';
 import PapanPeringkatPage from '@/pages/PapanPeringkatPage.jsx';
 import TrackerPerjalananPage from '@/pages/TrackerPerjalananPage.jsx';
 import MonitoringJamaahPage from '@/pages/MonitoringJamaahPage.jsx';
+import RewardAgenPage from '@/pages/RewardAgenPage.jsx';
+import AdminRewardManagementPage from '@/pages/AdminRewardManagementPage.jsx';
 
 // Additional Sub-Pages
 import CapaianSalesPage from '@/pages/CapaianSalesPage.jsx';
@@ -85,21 +88,31 @@ const AppContent = () => {
   return (
     <>
       <Routes>
-        {/* Public Routes */}
-        <Route path="/" element={<HomePage />} />
-        <Route path="/paket" element={<PaketPage />} />
-        <Route path="/paket-katalog" element={<PaketKatalogPage />} />
+        {/* Auth Routes */}
+        <Route path="/admin-login" element={<AdminLogin />} />
+        <Route path="/login" element={<AgenLogin />} />
+        <Route path="/register" element={<AgenRegister />} />
+        <Route path="/jamaah-login" element={<JamaahLoginPage />} />
+        
+        {/* Protected Routes for Jamaah */}
+        <Route path="/jamaah-dashboard" element={<ProtectedRoute roleRequired="jamaah"><JamaahDashboard /></ProtectedRoute>} />
         <Route path="/gallery" element={<GalleryPage />} />
         <Route path="/tentang-kami" element={<TentangKamiPage />} />
         <Route path="/hubungi-kami" element={<HubungiKamiPage />} />
         <Route path="/faq" element={<FAQPage />} />
         <Route path="/kemitraan-agen" element={<KemitraanAgenPage />} />
+
+        {/* Public Routes */}
+        <Route path="/" element={<HomePage />} />
+        <Route path="/paket" element={<PaketPage />} />
+        <Route path="/paket-katalog" element={<PaketKatalogPage />} />
         <Route path="/daftar" element={<PendaftaranJamaahPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/admin-login" element={<AdminLoginPage />} />
         
         {/* Admin Protected Routes */}
         <Route path="/admin-dashboard" element={<ProtectedAdminRoute><AdminDashboard /></ProtectedAdminRoute>} />
+        <Route path="/admin/analytics" element={<ProtectedAdminRoute><AdminAnalyticsPage /></ProtectedAdminRoute>} />
         <Route path="/admin/agen" element={<ProtectedAdminRoute><AdminAgenPage /></ProtectedAdminRoute>} />
         <Route path="/admin/jamaah" element={<ProtectedAdminRoute><AdminJamaahPage /></ProtectedAdminRoute>} />
         <Route path="/admin/prospek" element={<ProtectedAdminRoute><AdminProspekPage /></ProtectedAdminRoute>} />
@@ -120,6 +133,7 @@ const AppContent = () => {
         <Route path="/admin/fee-management" element={<ProtectedAdminRoute><AdminFeeManagementPage /></ProtectedAdminRoute>} />
         <Route path="/admin/jamaah-completeness" element={<ProtectedAdminRoute><AdminJamaahCompletenessPage /></ProtectedAdminRoute>} />
         <Route path="/admin/agent-performance" element={<ProtectedAdminRoute><AdminAgentPerformanceMetricsPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/reward" element={<ProtectedAdminRoute><AdminRewardManagementPage /></ProtectedAdminRoute>} />
         
         {/* Shared Route */}
         <Route path="/monitoring-kesiapan-jamaah" element={<ProtectedRoute><MonitoringKesiapanJamaahPage /></ProtectedRoute>} />
@@ -138,6 +152,7 @@ const AppContent = () => {
         <Route path="/papan-peringkat" element={<ProtectedRoute><PapanPeringkatPage /></ProtectedRoute>} />
         <Route path="/tracker-perjalanan" element={<ProtectedRoute><TrackerPerjalananPage /></ProtectedRoute>} />
         <Route path="/monitoring-jamaah" element={<ProtectedRoute><MonitoringJamaahPage /></ProtectedRoute>} />
+        <Route path="/reward" element={<ProtectedRoute><RewardAgenPage /></ProtectedRoute>} />
 
         {/* Additional Sub-pages */}
         <Route path="/capaian-sales" element={<ProtectedRoute><CapaianSalesPage /></ProtectedRoute>} />

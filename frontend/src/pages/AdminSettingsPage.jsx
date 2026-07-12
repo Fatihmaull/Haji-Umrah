@@ -29,6 +29,9 @@ const AdminSettingsPage = () => {
   const [addressId, setAddressId] = useState(null);
   const [komisiRateId, setKomisiRateId] = useState(null);
 
+  const [masterDokumen, setMasterDokumen] = useState([]);
+  const [newDokumen, setNewDokumen] = useState({ nama_dokumen: '', deskripsi: '', wajib: true });
+
   const [formData, setFormData] = useState({
     nama_perusahaan: 'PT Bahana Optimal Mandiri',
     alamat: 'Jl. H. Djairy, RT.4/RW.2, Rw. Buaya, Kecamatan Cengkareng, Kota Jakarta Barat, Daerah Khusus Ibukota Jakarta 11740',
@@ -53,6 +56,15 @@ const AdminSettingsPage = () => {
       }
     } catch (e) {
       console.log("Email configs load err", e);
+    }
+  };
+
+  const fetchMasterDokumen = async () => {
+    try {
+      const records = await pb.collection('nwh_master_dokumen').getFullList({ sort: '-created_at' });
+      setMasterDokumen(records);
+    } catch (e) {
+      console.log("Master Dokumen load err", e);
     }
   };
 
@@ -108,6 +120,7 @@ const AdminSettingsPage = () => {
     };
     loadSettings();
     fetchEmailConfigs();
+    fetchMasterDokumen();
   }, []);
 
   const handleChange = (e) => setFormData(prev => ({...prev, [e.target.name]: e.target.value}));
@@ -243,6 +256,46 @@ const AdminSettingsPage = () => {
       }
     } catch (err) {
       toast.error('Gagal menghapus penerima');
+    }
+  };
+
+  const handleAddDokumen = async (e) => {
+    e.preventDefault();
+    if (!newDokumen.nama_dokumen) return toast.error('Nama dokumen wajib diisi');
+    
+    try {
+      await pb.collection('nwh_master_dokumen').create({
+        nama_dokumen: newDokumen.nama_dokumen,
+        deskripsi: newDokumen.deskripsi,
+        wajib: newDokumen.wajib
+      });
+      toast.success('Master dokumen ditambahkan');
+      setNewDokumen({ nama_dokumen: '', deskripsi: '', wajib: true });
+      fetchMasterDokumen();
+    } catch (err) {
+      toast.error('Gagal menambah dokumen');
+    }
+  };
+
+  const handleToggleDokumenWajib = async (doc) => {
+    try {
+      await pb.collection('nwh_master_dokumen').update(doc.id, {
+        wajib: !doc.wajib
+      });
+      fetchMasterDokumen();
+    } catch (err) {
+      toast.error('Gagal update status wajib');
+    }
+  };
+
+  const handleDeleteDokumen = async (id) => {
+    if (!window.confirm('Hapus dokumen ini?')) return;
+    try {
+      await pb.collection('nwh_master_dokumen').delete(id);
+      toast.success('Dokumen dihapus');
+      fetchMasterDokumen();
+    } catch (err) {
+      toast.error('Gagal menghapus dokumen');
     }
   };
 
@@ -482,6 +535,86 @@ const AdminSettingsPage = () => {
                 {emailConfigs.length === 0 && (
                   <tr>
                     <td colSpan={5} className="p-8 text-center text-gray-400 font-medium">Belum ada penerima notifikasi email yang terdaftar.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="admin-card mt-8">
+        <CardHeader className="bg-gray-50/50 pb-4">
+          <CardTitle>Master Dokumen Jamaah</CardTitle>
+        </CardHeader>
+        <CardContent className="pt-6 space-y-8">
+          <form onSubmit={handleAddDokumen} className="bg-gray-50/50 p-6 rounded-2xl border border-gray-100 grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+            <div className="space-y-2">
+              <Label className="text-gray-700">Nama Dokumen</Label>
+              <Input 
+                value={newDokumen.nama_dokumen} 
+                onChange={(e) => setNewDokumen(prev => ({ ...prev, nama_dokumen: e.target.value }))}
+                placeholder="Contoh: Paspor, Buku Kuning" 
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-gray-700">Deskripsi Singkat</Label>
+              <Input 
+                value={newDokumen.deskripsi} 
+                onChange={(e) => setNewDokumen(prev => ({ ...prev, deskripsi: e.target.value }))}
+                placeholder="Contoh: Wajib nama 3 suku kata" 
+              />
+            </div>
+            <div className="flex flex-col gap-3 py-2">
+              <label className="flex items-center gap-2 text-sm text-gray-600 font-medium cursor-pointer">
+                <input 
+                  type="checkbox" 
+                  checked={newDokumen.wajib} 
+                  onChange={(e) => setNewDokumen(prev => ({ ...prev, wajib: e.target.checked }))}
+                  className="rounded text-[hsl(var(--primary))] focus:ring-[hsl(var(--primary))]" 
+                />
+                Wajib Dilengkapi
+              </label>
+              <Button type="submit" className="bom-btn-primary px-8">Tambah Dokumen</Button>
+            </div>
+          </form>
+
+          <div className="overflow-x-auto rounded-xl border border-gray-100 shadow-sm">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead className="bg-gray-50 text-gray-700 font-semibold border-b">
+                <tr>
+                  <th className="p-4">Nama Dokumen</th>
+                  <th className="p-4">Deskripsi</th>
+                  <th className="p-4 text-center">Wajib?</th>
+                  <th className="p-4 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y text-gray-600">
+                {masterDokumen.map((doc) => (
+                  <tr key={doc.id} className="hover:bg-gray-50/50">
+                    <td className="p-4 font-medium text-gray-900">{doc.nama_dokumen}</td>
+                    <td className="p-4">{doc.deskripsi || '-'}</td>
+                    <td className="p-4 text-center">
+                      <button 
+                        onClick={() => handleToggleDokumenWajib(doc)}
+                        className={`px-3 py-1 rounded-full text-xs font-bold ${doc.wajib ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'}`}
+                      >
+                        {doc.wajib ? 'Wajib' : 'Opsional'}
+                      </button>
+                    </td>
+                    <td className="p-4 text-center">
+                      <button 
+                        onClick={() => handleDeleteDokumen(doc.id)}
+                        className="text-red-600 hover:text-red-800 font-bold"
+                      >
+                        Hapus
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {masterDokumen.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="p-8 text-center text-gray-400 font-medium">Belum ada master dokumen.</td>
                   </tr>
                 )}
               </tbody>

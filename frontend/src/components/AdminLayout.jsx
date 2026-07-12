@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 import { 
-  LayoutDashboard, Users, UserCog, Target, FileSpreadsheet, Activity, FileCheck, Settings, LogOut, Menu, X, ChevronDown, Bell, Package, Stethoscope, RotateCcw, Coins
+  LayoutDashboard, Users, UserCog, Target, FileSpreadsheet, Activity, FileCheck, Settings, LogOut, Menu, X, ChevronDown, Bell, Package, Stethoscope, RotateCcw, Coins, Gift
 } from 'lucide-react';
 
 const AdminLayout = ({ children }) => {
@@ -13,6 +13,7 @@ const AdminLayout = ({ children }) => {
 
   const menuItems = [
     { name: 'Dashboard Admin', path: '/admin-dashboard', icon: LayoutDashboard },
+    { name: 'Website Analytics', path: '/admin/analytics', icon: Activity },
     { name: 'Manajemen Agen', path: '/admin/agen', icon: UserCog },
     { name: 'Manajemen Jamaah', path: '/admin/jamaah', icon: Users },
     { name: 'Manajemen Prospek', path: '/admin/prospek', icon: Target },
@@ -21,6 +22,7 @@ const AdminLayout = ({ children }) => {
     { name: 'Review Kesehatan', path: '/admin/review?tab=kesehatan', icon: Activity },
     { name: 'Review Dokumen', path: '/admin/review?tab=dokumen', icon: FileCheck },
     { name: 'Refund & Pembatalan', path: '/admin/refund', icon: RotateCcw },
+    { name: 'Manajemen Reward', path: '/admin/reward', icon: Gift },
     { name: 'Logistik Manifes', path: '/admin/logistik-manifes', icon: Package },
     { name: 'Manifes Medis', path: '/admin/manifes-medis', icon: Stethoscope },
     { name: 'Master Paket', path: '/admin/paket', icon: Package },

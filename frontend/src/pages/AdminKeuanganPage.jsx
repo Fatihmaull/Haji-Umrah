@@ -45,6 +45,8 @@ const AdminKeuanganPage = () => {
   const [monthlyFlowData, setMonthlyFlowData] = useState([]);
   const [paymentMethodData, setPaymentMethodData] = useState([]);
   const [recentTransactions, setRecentTransactions] = useState([]);
+  const [pendingApprovalsList, setPendingApprovalsList] = useState([]);
+  const [approvalFilter, setApprovalFilter] = useState('Semua');
 
   const fetchFinancialData = async () => {
     setLoading(true);
@@ -93,7 +95,10 @@ const AdminKeuanganPage = () => {
       // Revenue Inflow: status is 'Terverifikasi' or 'Selesai'
       const approvedPayments = paymentList.filter(p => p.status === 'Terverifikasi' || p.status === 'Selesai');
       const totalInflow = approvedPayments.reduce((sum, p) => sum + (p.jumlah || 0), 0);
-      const pendingPayments = paymentList.filter(p => p.status === 'pending' || p.status === 'Pending').reduce((sum, p) => sum + (p.jumlah || 0), 0);
+      
+      const pendingList = paymentList.filter(p => p.status === 'pending' || p.status === 'Pending');
+      const totalPendingPayments = pendingList.reduce((sum, p) => sum + (p.jumlah || 0), 0);
+      setPendingApprovalsList(pendingList);
 
       // Outflow 1: Commission paid out (status_pencairan = 'Dicairkan')
       const paidCommissions = commList.filter(c => c.status_pencairan === 'Dicairkan');
@@ -120,8 +125,8 @@ const AdminKeuanganPage = () => {
         receivables: totalReceivables,
         commissionPaid: totalCommPaid,
         refundPaid: totalRefundPaid,
-        pendingPayments,
-        pendingRefunds,
+        pendingPayments: totalPendingPayments,
+        pendingRefunds: pendingRefundRequests,
         pendingCommissions
       });
 
@@ -348,6 +353,68 @@ const AdminKeuanganPage = () => {
                     Proses Komisi
                   </a>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* APPROVAL WIDGET */}
+          {pendingApprovalsList.length > 0 && (
+            <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm mb-8">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
+                <div>
+                  <h3 className="text-lg font-bold text-gray-900">Validasi Pembayaran Pending</h3>
+                  <p className="text-xs text-gray-500">Daftar pembayaran jamaah yang menunggu verifikasi Finance</p>
+                </div>
+                <div className="flex gap-2 mt-4 sm:mt-0">
+                  {['Semua', '1x24 Jam', '2x24 Jam', '7 Hari'].map(filter => (
+                    <button
+                      key={filter}
+                      onClick={() => setApprovalFilter(filter)}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${approvalFilter === filter ? 'bg-[hsl(var(--primary))] text-black' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                    >
+                      {filter}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[600px]">
+                  <thead className="bg-gray-50 text-gray-700 font-semibold border-b text-xs uppercase tracking-wider">
+                    <tr>
+                      <th className="p-4">Tanggal</th>
+                      <th className="p-4">Jamaah</th>
+                      <th className="p-4">Nominal</th>
+                      <th className="p-4">Bank Tujuan</th>
+                      <th className="p-4 text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y text-gray-600 text-sm">
+                    {pendingApprovalsList
+                      .filter(p => {
+                        if (approvalFilter === 'Semua') return true;
+                        const pDate = new Date(p.tanggal_pembayaran || p.created).getTime();
+                        const now = new Date().getTime();
+                        const diffHours = (now - pDate) / (1000 * 60 * 60);
+                        if (approvalFilter === '1x24 Jam') return diffHours <= 24;
+                        if (approvalFilter === '2x24 Jam') return diffHours <= 48;
+                        if (approvalFilter === '7 Hari') return diffHours <= 24 * 7;
+                        return true;
+                      })
+                      .map((p) => (
+                        <tr key={p.id} className="hover:bg-gray-50/50">
+                          <td className="p-4">{new Date(p.tanggal_pembayaran || p.created).toLocaleDateString('id-ID')}</td>
+                          <td className="p-4 font-medium text-gray-900">{p.expand?.jamaah_id?.nama || p.jamaah_id}</td>
+                          <td className="p-4 font-bold text-blue-600">{formatRp(p.jumlah)}</td>
+                          <td className="p-4">{p.bank_tujuan || '-'}</td>
+                          <td className="p-4 text-center">
+                            <a href="/admin/jamaah" className="text-[hsl(var(--primary))] hover:underline font-semibold text-xs">
+                              Review & Verifikasi
+                            </a>
+                          </td>
+                        </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
