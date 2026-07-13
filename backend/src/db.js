@@ -224,16 +224,19 @@ function checkAndSeedJamaah(janeAgentId) {
   db.get('SELECT COUNT(*) as count FROM nwh_jamaah', (err, row) => {
     if (err) return;
     if (!row || row.count < 10) {
-      console.log('Populating database using seed-demo.js...');
-      const { exec } = require('child_process');
-      const path = require('path');
-      exec('node seed-demo.js', { cwd: path.join(__dirname, '../../backend') }, (error, stdout, stderr) => {
-        if (error) {
-          console.error('Seeding error:', error.message, stderr);
-        } else {
-          console.log('Seeding finished:', stdout);
-        }
-      });
+      console.log('Populating database using inline seeder...');
+      try {
+        const { seedDatabase } = require('../seed-demo');
+        seedDatabase(db)
+          .then(() => {
+            console.log('Seeding finished successfully.');
+          })
+          .catch((error) => {
+            console.error('Seeding error:', error.message);
+          });
+      } catch (e) {
+        console.error('Gagal memuat seeder:', e.message);
+      }
     }
   });
 }

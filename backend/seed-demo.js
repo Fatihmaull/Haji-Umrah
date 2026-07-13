@@ -20,11 +20,14 @@ const path = require('path');
 const crypto = require('crypto');
 const sqlite3 = require('sqlite3').verbose();
 
-const dbPath = process.env.DATABASE_PATH
-  ? path.resolve(process.env.DATABASE_PATH)
-  : path.resolve(__dirname, 'haji_umrah.db');
+let db;
 
-const db = new sqlite3.Database(dbPath);
+if (require.main === module) {
+  const dbPath = process.env.DATABASE_PATH
+    ? path.resolve(process.env.DATABASE_PATH)
+    : path.resolve(__dirname, 'haji_umrah.db');
+  db = new sqlite3.Database(dbPath);
+}
 
 const uid = () => crypto.randomUUID();
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -126,7 +129,10 @@ async function ensureColumn(table, column, type) {
   });
 }
 
-async function main() {
+async function main(dbInstance) {
+  if (dbInstance) {
+    db = dbInstance;
+  }
   // === IDEMPOTENCY GUARD ===
   // If jamaah already seeded (>= 50 records), skip full seeding to avoid accumulation on restart
   const existingCount = await new Promise((res) =>
@@ -532,12 +538,20 @@ async function main() {
   console.log(`Total nilai komisi     : Rp ${totalKomisi.toLocaleString('id-ID')}`);
   console.log(`Total nilai pembayaran : Rp ${totalBayar.toLocaleString('id-ID')}`);
   console.log('Seeding selesai.');
-  db.close();
+  if (!dbInstance) {
+    db.close();
+  }
 }
 
-main().catch(async (e) => {
-  console.error('Seed gagal:', e.message);
-  await run('ROLLBACK').catch(() => {});
-  db.close();
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch(async (e) => {
+    console.error('Seed gagal:', e.message);
+    await run('ROLLBACK').catch(() => {});
+    db.close();
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  seedDatabase: main
+};
