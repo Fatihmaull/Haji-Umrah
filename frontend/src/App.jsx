@@ -47,7 +47,8 @@ import ManifesMedisPage from '@/pages/ManifesMedisPage.jsx';
 import ManajemenPaketPage from '@/pages/ManajemenPaketPage.jsx';
 import AdminKeuanganPage from '@/pages/AdminKeuanganPage.jsx';
 import AdminAnalyticsPage from '@/pages/AdminAnalyticsPage.jsx';
-
+import JamaahLoginPage from '@/pages/JamaahLoginPage.jsx';
+import JamaahDashboard from '@/pages/JamaahDashboard.jsx';
 
 // New Admin Monitoring Pages
 import AdminAgentMonitoringPage from '@/pages/AdminAgentMonitoringPage.jsx';
@@ -88,12 +89,7 @@ const AppContent = () => {
   return (
     <>
       <Routes>
-        {/* Auth Routes */}
-        <Route path="/admin-login" element={<AdminLogin />} />
-        <Route path="/login" element={<AgenLogin />} />
-        <Route path="/register" element={<AgenRegister />} />
         <Route path="/jamaah-login" element={<JamaahLoginPage />} />
-        
         {/* Protected Routes for Jamaah */}
         <Route path="/jamaah-dashboard" element={<ProtectedRoute roleRequired="jamaah"><JamaahDashboard /></ProtectedRoute>} />
         <Route path="/gallery" element={<GalleryPage />} />

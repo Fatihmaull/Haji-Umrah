@@ -5,7 +5,7 @@ import { Mail, Lock, Loader2, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 import Footer from '@/components/Footer.jsx';
-import Navigation from '@/components/Navigation.jsx';
+import Header from '@/components/Header.jsx';
 
 const JamaahLoginPage = () => {
   const [formData, setFormData] = useState({ email: '', password: '' });
@@ -47,7 +47,7 @@ const JamaahLoginPage = () => {
         <title>Login Jamaah | PT Bahana Optimal Mandiri</title>
       </Helmet>
       
-      <Navigation />
+      <Header />
 
       <main className="flex-1 flex items-center justify-center p-4 py-20">
         <div className="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100">

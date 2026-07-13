@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
 import { useAuth } from '@/contexts/AuthContext.jsx';
-import Navigation from '@/components/Navigation.jsx';
+import Header from '@/components/Header.jsx';
 import Footer from '@/components/Footer.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Package, FileText, CheckCircle, Truck, Clock, ShieldCheck, CreditCard, Stethoscope } from 'lucide-react';
@@ -49,7 +49,7 @@ const JamaahDashboard = () => {
   if (!jamaah) {
     return (
       <div className="min-h-screen flex flex-col bg-gray-50">
-        <Navigation />
+        <Header />
         <main className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <h2 className="text-2xl font-bold mb-2 text-gray-800">Data Jamaah Tidak Ditemukan</h2>
@@ -68,7 +68,7 @@ const JamaahDashboard = () => {
         <title>Dashboard Jamaah | PT Bahana Optimal Mandiri</title>
       </Helmet>
       
-      <Navigation />
+      <Header />
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 py-8 mt-20">
         {/* Header Section */}
@@ -124,7 +124,7 @@ const JamaahDashboard = () => {
               <div className="w-full bg-gray-100 h-2 rounded-full mt-2">
                 <div 
                   className="bg-[hsl(var(--primary))] h-2 rounded-full transition-all duration-1000"
-                  style={{ width: \`\${Math.min(parseInt(jamaah.status_kesiapan) || 0, 100)}%\` }}
+                  style={{ width: `${Math.min(parseInt(jamaah.status_kesiapan) || 0, 100)}%` }}
                 />
               </div>
               <p className="text-xs text-gray-500 mt-2">Kesiapan administrasi & persyaratan</p>
