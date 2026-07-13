@@ -164,7 +164,7 @@ router.post('/register-jamaah', (req, res) => {
 
                     const token = jwt.sign(
                       { id: userId, email, role: 'jamaah', jamaah_id: jamaahId },
-                      process.env.JWT_SECRET || 'secret123', // should be JWT_SECRET
+                      JWT_SECRET,
                       { expiresIn: '2h' }
                     );
 

@@ -132,31 +132,31 @@ const AppContent = () => {
         <Route path="/admin/reward" element={<ProtectedAdminRoute><AdminRewardManagementPage /></ProtectedAdminRoute>} />
         
         {/* Shared Route */}
-        <Route path="/monitoring-kesiapan-jamaah" element={<ProtectedRoute><MonitoringKesiapanJamaahPage /></ProtectedRoute>} />
+        <Route path="/monitoring-kesiapan-jamaah" element={<ProtectedRoute roleRequired="agent"><MonitoringKesiapanJamaahPage /></ProtectedRoute>} />
 
         {/* Core Dashboard Protected Routes (Agent) */}
-        <Route path="/dashboard" element={<ProtectedRoute><DashboardAgenPage /></ProtectedRoute>} />
-        <Route path="/manajemen-jamaah" element={<ProtectedRoute><ManajemenJamaahPage /></ProtectedRoute>} />
-        <Route path="/manajemen-penjualan" element={<ProtectedRoute><ProspekAkadPage /></ProtectedRoute>} />
-        <Route path="/manajemen-pembayaran" element={<ProtectedRoute><ManajemenPembayaranPage /></ProtectedRoute>} />
-        <Route path="/komisi-finance" element={<ProtectedRoute><KomisiPage /></ProtectedRoute>} />
-        <Route path="/dokumen" element={<ProtectedRoute><DocumentUploadPage /></ProtectedRoute>} />
-        <Route path="/profil-agen" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+        <Route path="/dashboard" element={<ProtectedRoute roleRequired="agent"><DashboardAgenPage /></ProtectedRoute>} />
+        <Route path="/manajemen-jamaah" element={<ProtectedRoute roleRequired="agent"><ManajemenJamaahPage /></ProtectedRoute>} />
+        <Route path="/manajemen-penjualan" element={<ProtectedRoute roleRequired="agent"><ProspekAkadPage /></ProtectedRoute>} />
+        <Route path="/manajemen-pembayaran" element={<ProtectedRoute roleRequired="agent"><ManajemenPembayaranPage /></ProtectedRoute>} />
+        <Route path="/komisi-finance" element={<ProtectedRoute roleRequired="agent"><KomisiPage /></ProtectedRoute>} />
+        <Route path="/dokumen" element={<ProtectedRoute roleRequired="agent"><DocumentUploadPage /></ProtectedRoute>} />
+        <Route path="/profil-agen" element={<ProtectedRoute roleRequired="agent"><ProfilePage /></ProtectedRoute>} />
         
         {/* Phase 1 Growth Routes */}
-        <Route path="/pipeline-penjualan" element={<ProtectedRoute><PipelinePenjualanPage /></ProtectedRoute>} />
-        <Route path="/papan-peringkat" element={<ProtectedRoute><PapanPeringkatPage /></ProtectedRoute>} />
-        <Route path="/tracker-perjalanan" element={<ProtectedRoute><TrackerPerjalananPage /></ProtectedRoute>} />
-        <Route path="/monitoring-jamaah" element={<ProtectedRoute><MonitoringJamaahPage /></ProtectedRoute>} />
-        <Route path="/reward" element={<ProtectedRoute><RewardAgenPage /></ProtectedRoute>} />
+        <Route path="/pipeline-penjualan" element={<ProtectedRoute roleRequired="agent"><PipelinePenjualanPage /></ProtectedRoute>} />
+        <Route path="/papan-peringkat" element={<ProtectedRoute roleRequired="agent"><PapanPeringkatPage /></ProtectedRoute>} />
+        <Route path="/tracker-perjalanan" element={<ProtectedRoute roleRequired="agent"><TrackerPerjalananPage /></ProtectedRoute>} />
+        <Route path="/monitoring-jamaah" element={<ProtectedRoute roleRequired="agent"><MonitoringJamaahPage /></ProtectedRoute>} />
+        <Route path="/reward" element={<ProtectedRoute roleRequired="agent"><RewardAgenPage /></ProtectedRoute>} />
 
         {/* Additional Sub-pages */}
-        <Route path="/capaian-sales" element={<ProtectedRoute><CapaianSalesPage /></ProtectedRoute>} />
-        <Route path="/prospek-akad" element={<ProtectedRoute><ProspekAkadPage /></ProtectedRoute>} />
-        <Route path="/kunjungan-site" element={<ProtectedRoute><KunjunganSitePage /></ProtectedRoute>} />
-        <Route path="/simulasi-angsuran" element={<ProtectedRoute><SimulasiAngsuranPage /></ProtectedRoute>} />
-        <Route path="/stok-unit" element={<ProtectedRoute><StokUnitPage /></ProtectedRoute>} />
-        <Route path="/request-refund" element={<ProtectedRoute><RequestRefundPage /></ProtectedRoute>} />
+        <Route path="/capaian-sales" element={<ProtectedRoute roleRequired="agent"><CapaianSalesPage /></ProtectedRoute>} />
+        <Route path="/prospek-akad" element={<ProtectedRoute roleRequired="agent"><ProspekAkadPage /></ProtectedRoute>} />
+        <Route path="/kunjungan-site" element={<ProtectedRoute roleRequired="agent"><KunjunganSitePage /></ProtectedRoute>} />
+        <Route path="/simulasi-angsuran" element={<ProtectedRoute roleRequired="agent"><SimulasiAngsuranPage /></ProtectedRoute>} />
+        <Route path="/stok-unit" element={<ProtectedRoute roleRequired="agent"><StokUnitPage /></ProtectedRoute>} />
+        <Route path="/request-refund" element={<ProtectedRoute roleRequired="agent"><RequestRefundPage /></ProtectedRoute>} />
         
         {/* Catch All */}
         <Route path="*" element={<NotFound />} />
