@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
-import Layout from '@/components/Layout.jsx';
+import AdminLayout from '@/components/AdminLayout.jsx';
 import { Gift, CheckCircle2, XCircle, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import pb from '@/lib/pocketbaseClient';
@@ -121,7 +121,7 @@ const AdminRewardManagementPage = () => {
   };
 
   return (
-    <Layout>
+    <AdminLayout>
       <Helmet><title>Manajemen Reward - Admin</title></Helmet>
       
       <div className="flex justify-between items-center mb-8">
@@ -171,7 +171,7 @@ const AdminRewardManagementPage = () => {
         <DataTable columns={columns} data={requests} loading={loading} emptyMessage="Belum ada klaim" />
       </div>
 
-    </Layout>
+    </AdminLayout>
   );
 };
 

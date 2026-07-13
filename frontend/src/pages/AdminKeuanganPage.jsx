@@ -126,7 +126,7 @@ const AdminKeuanganPage = () => {
         commissionPaid: totalCommPaid,
         refundPaid: totalRefundPaid,
         pendingPayments: totalPendingPayments,
-        pendingRefunds: pendingRefundRequests,
+        pendingRefunds,
         pendingCommissions
       });
 

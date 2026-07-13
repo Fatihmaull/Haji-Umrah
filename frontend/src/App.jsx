@@ -39,7 +39,8 @@ import AdminAgenPage from '@/pages/AdminAgenPage.jsx';
 import AdminJamaahPage from '@/pages/AdminJamaahPage.jsx';
 import AdminProspekPage from '@/pages/AdminProspekPage.jsx';
 import AdminKomisiLaporanPage from '@/pages/AdminKomisiLaporanPage.jsx';
-import AdminReviewPage from '@/pages/AdminReviewPage.jsx';
+import AdminReviewKesehatanPage from '@/pages/AdminReviewKesehatanPage.jsx';
+import AdminReviewDokumenPage from '@/pages/AdminReviewDokumenPage.jsx';
 import AdminSettingsPage from '@/pages/AdminSettingsPage.jsx';
 import AdminRefundManagementPage from '@/pages/AdminRefundManagementPage.jsx';
 import LogistikManifesPage from '@/pages/LogistikManifesPage.jsx';
@@ -114,7 +115,8 @@ const AppContent = () => {
         <Route path="/admin/prospek" element={<ProtectedAdminRoute><AdminProspekPage /></ProtectedAdminRoute>} />
         <Route path="/admin/komisi-laporan" element={<ProtectedAdminRoute><AdminKomisiLaporanPage /></ProtectedAdminRoute>} />
         <Route path="/admin/keuangan" element={<ProtectedAdminRoute><AdminKeuanganPage /></ProtectedAdminRoute>} />
-        <Route path="/admin/review" element={<ProtectedAdminRoute><AdminReviewPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/review-kesehatan" element={<ProtectedAdminRoute><AdminReviewKesehatanPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/review-dokumen" element={<ProtectedAdminRoute><AdminReviewDokumenPage /></ProtectedAdminRoute>} />
         <Route path="/admin/settings" element={<ProtectedAdminRoute><AdminSettingsPage /></ProtectedAdminRoute>} />
         <Route path="/admin/refund" element={<ProtectedAdminRoute><AdminRefundManagementPage /></ProtectedAdminRoute>} />
         <Route path="/admin/logistik-manifes" element={<ProtectedAdminRoute><LogistikManifesPage /></ProtectedAdminRoute>} />

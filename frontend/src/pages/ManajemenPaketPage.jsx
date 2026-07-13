@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
-import Layout from '@/components/Layout.jsx';
+import AdminLayout from '@/components/AdminLayout.jsx';
 import { Search, Plus, Edit, ShieldAlert, CheckCircle, Ban, Image, FileText, AlertCircle, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -208,7 +208,7 @@ const ManajemenPaketPage = () => {
   };
 
   return (
-    <Layout>
+    <AdminLayout>
       <Helmet>
         <title>Manajemen Paket - Dashboard</title>
       </Helmet>
@@ -552,7 +552,7 @@ const ManajemenPaketPage = () => {
           </DialogContent>
         </Dialog>
       </div>
-    </Layout>
+     </AdminLayout>
   );
 };
 
