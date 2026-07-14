@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import PublicLayout from '@/components/PublicLayout.jsx';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,10 @@ const PendaftaranJamaahPage = () => {
     password: '',
     identity_number: '',
     referral_code: referralCode,
-    paket: ''
+    paket: '',
+    consent_syarat_ketentuan: false,
+    consent_kebijakan_privasi: false,
+    consent_kebenaran_data: false
   });
   const [pakets, setPakets] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -45,7 +48,8 @@ const PendaftaranJamaahPage = () => {
   }, []);
 
   const handleChange = (e) => {
-    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+    const { name, value, type, checked } = e.target;
+    setFormData(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
   };
 
   const handleSubmit = async (e) => {
@@ -167,6 +171,22 @@ const PendaftaranJamaahPage = () => {
                   <label className="block text-sm font-bold text-[hsl(var(--secondary))] mb-2">Kode Referral Agen (Opsional)</label>
                   <input type="text" name="referral_code" value={formData.referral_code} onChange={handleChange} className="w-full px-4 py-3 rounded-xl border border-[hsl(var(--border))] bg-white focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))] focus:border-transparent transition-all" placeholder="Misal: REF-ABC123" />
                   {referralCode && <p className="text-xs text-[hsl(var(--primary))] mt-2 font-medium">Terisi otomatis dari link agen Anda.</p>}
+                </div>
+                
+                <div className="space-y-4 pt-4 border-t border-gray-100">
+                  <h3 className="text-md font-bold text-[hsl(var(--secondary))]">Persetujuan Pendaftaran</h3>
+                  <div className="flex items-start gap-3">
+                    <input type="checkbox" name="consent_syarat_ketentuan" checked={formData.consent_syarat_ketentuan} onChange={handleChange} id="consent_sk" className="mt-1" required />
+                    <label htmlFor="consent_sk" className="text-sm text-gray-600">Saya telah membaca dan menyetujui <Link to="/syarat-ketentuan" target="_blank" className="text-blue-600 hover:underline">Syarat dan Ketentuan</Link> pendaftaran.</label>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <input type="checkbox" name="consent_kebijakan_privasi" checked={formData.consent_kebijakan_privasi} onChange={handleChange} id="consent_kp" className="mt-1" required />
+                    <label htmlFor="consent_kp" className="text-sm text-gray-600">Saya telah membaca dan menyetujui Kebijakan Privasi terkait pengelolaan data.</label>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <input type="checkbox" name="consent_kebenaran_data" checked={formData.consent_kebenaran_data} onChange={handleChange} id="consent_kd" className="mt-1" required />
+                    <label htmlFor="consent_kd" className="text-sm text-gray-600">Saya menyatakan bahwa seluruh data yang saya isikan adalah benar dan dapat dipertanggungjawabkan.</label>
+                  </div>
                 </div>
                 <div className="pt-6">
                   <Button type="submit" disabled={loading} className="w-full py-6 rounded-xl text-md font-bold bom-btn-primary shadow-lg hover:shadow-xl transition-all">

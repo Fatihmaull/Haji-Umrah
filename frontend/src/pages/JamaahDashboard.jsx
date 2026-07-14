@@ -173,6 +173,23 @@ const JamaahDashboard = () => {
                     </p>
                   </div>
                   <div className="col-span-2">
+                    <p className="text-sm text-gray-500 mb-1">Persetujuan Pendaftaran</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2">
+                      <div className="flex items-center gap-2 text-sm bg-gray-50 p-2 rounded-lg border">
+                        {jamaah.consent_syarat_ketentuan ? <CheckCircle className="w-4 h-4 text-green-500" /> : <div className="w-4 h-4 rounded-full border-2 border-gray-300" />}
+                        <span className={jamaah.consent_syarat_ketentuan ? "text-gray-900" : "text-gray-500"}>Syarat & Ketentuan</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm bg-gray-50 p-2 rounded-lg border">
+                        {jamaah.consent_kebijakan_privasi ? <CheckCircle className="w-4 h-4 text-green-500" /> : <div className="w-4 h-4 rounded-full border-2 border-gray-300" />}
+                        <span className={jamaah.consent_kebijakan_privasi ? "text-gray-900" : "text-gray-500"}>Kebijakan Privasi</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm bg-gray-50 p-2 rounded-lg border">
+                        {jamaah.consent_kebenaran_data ? <CheckCircle className="w-4 h-4 text-green-500" /> : <div className="w-4 h-4 rounded-full border-2 border-gray-300" />}
+                        <span className={jamaah.consent_kebenaran_data ? "text-gray-900" : "text-gray-500"}>Kebenaran Data</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-span-2">
                     <p className="text-sm text-gray-500 mb-1">Agen Pendaftaran</p>
                     <div className="flex items-center gap-3 bg-blue-50 p-3 rounded-xl border border-blue-100">
                       <ShieldCheck className="w-5 h-5 text-blue-600" />
