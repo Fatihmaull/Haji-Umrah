@@ -15,6 +15,7 @@ const AdminSettingsPage = () => {
   const [waSettingId, setWaSettingId] = useState(null);
   const [pencairanSettingId, setPencairanSettingId] = useState(null);
   const [emailConfigs, setEmailConfigs] = useState([]);
+  const [emailLogs, setEmailLogs] = useState([]);
   const [newEmail, setNewEmail] = useState({ 
     email_address: '', 
     label: '', 
@@ -118,9 +119,19 @@ const AdminSettingsPage = () => {
         console.log("Settings fetch err", err);
       }
     };
+    const fetchEmailLogs = async () => {
+      try {
+        const records = await pb.collection('nwh_email_logs').getFullList({ sort: '-created_at' });
+        setEmailLogs(records);
+      } catch (err) {
+        console.log("Email logs fetch err", err);
+      }
+    };
+    
     loadSettings();
     fetchEmailConfigs();
     fetchMasterDokumen();
+    fetchEmailLogs();
   }, []);
 
   const handleChange = (e) => setFormData(prev => ({...prev, [e.target.name]: e.target.value}));
@@ -615,6 +626,50 @@ const AdminSettingsPage = () => {
                 {masterDokumen.length === 0 && (
                   <tr>
                     <td colSpan={4} className="p-8 text-center text-gray-400 font-medium">Belum ada master dokumen.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Laporan SMTP / Log Email */}
+      <Card className="admin-card mt-8">
+        <CardHeader className="bg-gray-50/50 pb-4">
+          <CardTitle>Riwayat Pengiriman Email (Laporan SMTP)</CardTitle>
+        </CardHeader>
+        <CardContent className="pt-6">
+          <div className="overflow-x-auto rounded-xl border border-gray-100 shadow-sm">
+            <table className="w-full text-sm text-left border-collapse">
+              <thead className="bg-gray-50 text-gray-700 font-semibold border-b">
+                <tr>
+                  <th className="p-4">Tanggal</th>
+                  <th className="p-4">Penerima</th>
+                  <th className="p-4">Subjek</th>
+                  <th className="p-4">Jenis Event</th>
+                  <th className="p-4 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y text-gray-600">
+                {emailLogs.map((log) => (
+                  <tr key={log.id} className="hover:bg-gray-50/50">
+                    <td className="p-4 whitespace-nowrap">{new Date(log.created_at).toLocaleString('id-ID')}</td>
+                    <td className="p-4 font-mono">{log.recipient_email}</td>
+                    <td className="p-4">{log.subject}</td>
+                    <td className="p-4"><span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">{log.event_type}</span></td>
+                    <td className="p-4 text-center">
+                      {log.status === 'sent' ? (
+                        <span className="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full">Terkirim</span>
+                      ) : (
+                        <span className="bg-red-100 text-red-700 text-xs font-bold px-2 py-1 rounded-full" title={log.error_message}>Gagal</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {emailLogs.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="p-8 text-center text-gray-400 font-medium">Belum ada log pengiriman email.</td>
                   </tr>
                 )}
               </tbody>

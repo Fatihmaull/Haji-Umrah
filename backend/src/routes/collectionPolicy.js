@@ -32,7 +32,7 @@ const ADMIN_ONLY = new Set([
   'nwh_komisi_pencairan_history', 'nwh_bulk_pencairan', 'nwh_komisi_alerts',
   'nwh_komisi_history', 'nwh_komisi_tiers', 'nwh_approvals', 'nwh_campaigns',
   'nwh_campaign_analytics', 'nwh_predictions', 'nwh_feedback',
-  'agent_monthly_report', 'kunjungan_site', 'nwh_site_visits',
+  'agent_monthly_report', 'kunjungan_site', 'nwh_site_visits', 'nwh_email_logs'
 ]);
 
 // Koleksi milik agen (difilter agen_id). Jamaah punya akses baca terbatas ke sebagian.

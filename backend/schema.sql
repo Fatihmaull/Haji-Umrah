@@ -1027,3 +1027,14 @@ CREATE TABLE IF NOT EXISTS nwh_site_visits (
     halaman TEXT,
     waktu DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+
+CREATE TABLE IF NOT EXISTS nwh_email_logs (
+    id TEXT PRIMARY KEY,
+    recipient_email TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    event_type TEXT,
+    status TEXT DEFAULT 'sent',
+    error_message TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);

@@ -1,5 +1,6 @@
 const nodemailer = require('nodemailer');
 const db = require('../db');
+const crypto = require('crypto');
 
 // Create Nodemailer Transporter
 // Fallback to a mock/logger if SMTP environment variables are not set
@@ -76,8 +77,25 @@ async function sendNotification(eventType, subject, htmlBody) {
           try {
             await transporter.sendMail(mailOptions);
             console.log(`[EmailService] Notification sent successfully to: ${recipientEmails} for event: ${eventType}`);
+            
+            // Log to DB
+            subscribers.forEach(s => {
+              const logId = crypto.randomUUID();
+              db.run(
+                `INSERT INTO nwh_email_logs (id, recipient_email, subject, event_type, status, error_message) VALUES (?, ?, ?, ?, ?, ?)`,
+                [logId, s.email_address, subject, eventType, 'sent', null]
+              );
+            });
           } catch (sendErr) {
             console.error(`[EmailService] Failed to send email to ${recipientEmails}:`, sendErr.message);
+            // Log failed to DB
+            subscribers.forEach(s => {
+              const logId = crypto.randomUUID();
+              db.run(
+                `INSERT INTO nwh_email_logs (id, recipient_email, subject, event_type, status, error_message) VALUES (?, ?, ?, ?, ?, ?)`,
+                [logId, s.email_address, subject, eventType, 'failed', sendErr.message]
+              );
+            });
           }
         } else {
           console.log(`[EmailService LOG MOCK] Sending email:`);
@@ -120,6 +138,12 @@ async function sendEmail(to, subject, htmlBody) {
     if (transporter) {
       await transporter.sendMail(mailOptions);
       console.log(`[EmailService] Email sent successfully to: ${to}`);
+      
+      const logId = crypto.randomUUID();
+      db.run(
+        `INSERT INTO nwh_email_logs (id, recipient_email, subject, event_type, status, error_message) VALUES (?, ?, ?, ?, ?, ?)`,
+        [logId, to, subject, 'direct_email', 'sent', null]
+      );
       return true;
     } else {
       // (Memo 6) SMTP belum dikonfigurasi → email TIDAK benar-benar terkirim.
@@ -131,6 +155,11 @@ async function sendEmail(to, subject, htmlBody) {
     }
   } catch (error) {
     console.error('[EmailService ERROR]', error);
+    const logId = crypto.randomUUID();
+    db.run(
+      `INSERT INTO nwh_email_logs (id, recipient_email, subject, event_type, status, error_message) VALUES (?, ?, ?, ?, ?, ?)`,
+      [logId, to, subject, 'direct_email', 'failed', error.message]
+    );
     return false;
   }
 }
