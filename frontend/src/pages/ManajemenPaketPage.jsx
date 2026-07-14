@@ -79,8 +79,8 @@ const ManajemenPaketPage = () => {
         deskripsi: paket.deskripsi || '',
         status: paket.status || 'active'
       });
-      if (paket.foto) setFotoPreview(paket.foto);
-      if (paket.flyer) setFlyerPreview(paket.flyer);
+      if (paket.foto) setFotoPreview(paket.foto.startsWith('/') ? (import.meta.env.VITE_API_URL || '') + paket.foto : paket.foto);
+      if (paket.flyer) setFlyerPreview(paket.flyer.startsWith('/') ? (import.meta.env.VITE_API_URL || '') + paket.flyer : paket.flyer);
     } else {
       setEditingId(null);
       setFormData({
@@ -274,7 +274,7 @@ const ManajemenPaketPage = () => {
                 <div className="relative h-48 bg-gray-100 overflow-hidden">
                   {paket.foto ? (
                     <img 
-                      src={paket.foto} 
+                      src={paket.foto?.startsWith('/') ? (import.meta.env.VITE_API_URL || '') + paket.foto : paket.foto}
                       alt={paket.nama_paket || paket.nama} 
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
                     />
@@ -323,7 +323,7 @@ const ManajemenPaketPage = () => {
                     </div>
                     {paket.flyer && (
                       <a 
-                        href={paket.flyer} 
+                        href={paket.flyer?.startsWith('/') ? (import.meta.env.VITE_API_URL || '') + paket.flyer : paket.flyer} 
                         target="_blank" 
                         rel="noreferrer" 
                         className="text-xs text-blue-500 hover:text-blue-600 font-semibold flex items-center gap-1 hover:underline"

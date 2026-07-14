@@ -115,7 +115,7 @@ const AdminReviewDokumenPage = () => {
                     <p className="font-medium text-sm">{selectedItem.tipe_dokumen}</p>
                     <p className="text-xs text-gray-500">{selectedItem.file}</p>
                   </div>
-                  <button onClick={() => window.open(pb.files.getURL(selectedItem, selectedItem.file), '_blank')} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded text-xs font-medium inline-flex items-center gap-1.5">
+                  <button onClick={() => window.open(`${import.meta.env.VITE_API_URL || ''}${selectedItem.file}`, '_blank')} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded text-xs font-medium inline-flex items-center gap-1.5">
                     <Download className="w-3.5 h-3.5"/> Buka File
                   </button>
                 </div>

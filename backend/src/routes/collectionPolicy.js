@@ -48,14 +48,20 @@ const JAMAAH_CHILD = new Set([
   'jamaah_documents', 'nwh_surat_rekomendasi',
 ]);
 
-// Kolom yang TIDAK PERNAH keluar di response proxy generik (semua role).
-function stripSensitive(record) {
+function stripSensitive(record, user) {
   if (!record || typeof record !== 'object') return record;
   const c = { ...record };
   delete c.password_hash;
-  delete c.temp_password;
-  delete c.ktp; // NIK agen (ciphertext) — akses via endpoint khusus bermasking
-  delete c.nik; // NIK jamaah (ciphertext) — akses via endpoint khusus bermasking
+  
+  const role = user?.role;
+  const isStrictAdmin = role === 'super_admin' || role === 'admin';
+  
+  if (!isStrictAdmin) {
+    delete c.temp_password;
+    delete c.ktp; // NIK agen (ciphertext) — akses via endpoint khusus bermasking
+    delete c.nik; // NIK jamaah (ciphertext) — akses via endpoint khusus bermasking
+  }
+  
   return c;
 }
 
@@ -65,7 +71,7 @@ const PROTECTED_WRITE_FIELDS = {
   nwh_agents: ['approval_status', 'status', 'fee_percentage', 'kyc_status', 'temp_password', 'user_id', 'role'],
   nwh_jamaah: ['agen_id', 'status_pembayaran', 'nominal', 'harga_paket', 'total_terbayar'],
   nwh_komisi: ['status_pencairan', 'nominal_komisi', 'status', 'agen_id', 'tanggal_pencairan'],
-  nwh_pembayaran: ['status', 'jumlah', 'jamaah_id', 'agen_id'],
+  nwh_pembayaran: [],
   refund_requests: ['status', 'jumlah', 'fraud_check_passed', 'agen_id'],
 };
 

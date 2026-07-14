@@ -171,7 +171,7 @@ const DocumentUploadPage = () => {
   };
 
   const handleDownload = (doc) => {
-    const url = pb.files.getURL(doc, doc.file);
+    const url = `${import.meta.env.VITE_API_URL || ''}${doc.file}`;
     window.open(url, '_blank');
   };
 

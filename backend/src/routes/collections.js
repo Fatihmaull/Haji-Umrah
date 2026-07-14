@@ -113,7 +113,7 @@ function expandRows(rows, expandParam, done) {
     db.all(`SELECT * FROM ${table} WHERE id IN (${placeholders})`, ids, (err, related) => {
       if (!err && related) {
         const map = {};
-        related.forEach(rec => { map[rec.id] = toRecord(rec, table); });
+        related.forEach(rec => { map[rec.id] = toRecord(rec, table, req.user); });
         rows.forEach(r => {
           if (r[dbCol] && map[r[dbCol]]) {
             r.expand = r.expand || {};
@@ -197,7 +197,7 @@ function combineWhere(baseClause, baseParams, ownership) {
 }
 
 // Bentuk record ala PocketBase
-function toRecord(row, col) {
+function toRecord(row, col, user) {
   if (!row) return row;
   const record = {
     ...row,
@@ -243,7 +243,7 @@ function toRecord(row, col) {
 
   // Buang kolom sensitif (password_hash, temp_password, ktp/nik ciphertext) dari
   // SETIAP response proxy generik — termasuk record hasil ?expand=.
-  return stripSensitive(record);
+  return stripSensitive(record, user);
 }
 
 // ------------------------------------------------------------------
@@ -487,7 +487,7 @@ router.get('/:col/records', (req, res) => {
                 perPage: per,
                 totalItems: total,
                 totalPages: Math.ceil(total / per),
-                items: expandedRows.map(r => toRecord(r, col))
+                items: expandedRows.map(r => toRecord(r, col, req.user))
               });
             });
           });
@@ -523,10 +523,10 @@ router.get('/:col/records/:id', (req, res) => {
         if (!row) return res.status(404).json({ message: 'Record tidak ditemukan' });
 
         // Verifikasi kepemilikan untuk role non-admin.
-        if (!ownership) return res.json(toRecord(row, col));
+        if (!ownership) return res.json(toRecord(row, col, req.user));
         ownership.verify(row, (owned) => {
           if (!owned) return res.status(403).json({ message: 'Akses ditolak: Data ini bukan milik Anda.' });
-          res.json(toRecord(row, col));
+          res.json(toRecord(row, col, req.user));
         });
       });
     });
@@ -625,7 +625,7 @@ router.post('/:col/records', uploadMiddleware, (req, res) => {
           db.run(query, values, function (err) {
             if (err) return res.status(400).json({ message: err.message });
             db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (gErr, row) => {
-              const record = row ? toRecord(row, col) : toRecord({ id, ...data }, col);
+              const record = row ? toRecord(row, col, req.user) : toRecord({ id, ...data }, col, req.user);
               
               // === Booking Fee Threshold + Logistik Auto-Update (nwh_pembayaran) ===
               if (col === 'nwh_pembayaran' && data.jamaah_id) {
@@ -637,7 +637,7 @@ router.post('/:col/records', uploadMiddleware, (req, res) => {
                 if (record.approval_status === 'Approved') {
                   afterAgentApproved(id, () => {
                     db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (uErr, upRow) => {
-                      res.status(201).json(toRecord(upRow, col));
+                      res.status(201).json(toRecord(upRow, col, req.user));
                     });
                   });
                   return; // Tunggu callback selesai
@@ -797,7 +797,7 @@ router.patch('/:col/records/:id', authenticateToken, uploadMiddleware, (req, res
       const fields = Object.keys(updates).filter(k => k !== 'id' && cols.includes(k));
       if (fields.length === 0) {
         return db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (e, row) =>
-          row ? res.json(toRecord(row, col)) : res.status(404).json({ message: 'Record tidak ditemukan' })
+          row ? res.json(toRecord(row, col, req.user)) : res.status(404).json({ message: 'Record tidak ditemukan' })
         );
       }
 
@@ -815,7 +815,7 @@ router.patch('/:col/records/:id', authenticateToken, uploadMiddleware, (req, res
         const sendResponse = () => {
           db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (gErr, row) => {
             if (gErr || !row) return res.status(404).json({ message: 'Record tidak ditemukan' });
-            const record = toRecord(row, col);
+            const record = toRecord(row, col, req.user);
 
             // Check if a single commission was paid out
             if (col === 'nwh_komisi' && updates.status_pencairan === 'Dicairkan') {
