@@ -63,9 +63,14 @@ const Header = () => {
 
         <div className="flex items-center gap-4">
           {!isAuthenticated ? (
-            <Link to="/login" className="hidden md:inline-flex text-sm font-poppins font-semibold text-white hover:text-[hsl(var(--primary))] transition-colors px-4">
-              Login Agen
-            </Link>
+            <>
+              <Link to="/jamaah-login" className="hidden md:inline-flex text-sm font-poppins font-semibold text-white hover:text-[hsl(var(--primary))] transition-colors px-2">
+                Login Jamaah
+              </Link>
+              <Link to="/login" className="hidden md:inline-flex text-sm font-poppins font-semibold text-[hsl(var(--primary))] hover:text-yellow-300 transition-colors px-2">
+                Login Agen
+              </Link>
+            </>
           ) : (
             <div className="hidden md:flex items-center gap-4">
               <Link to="/dashboard" className="text-sm font-poppins font-semibold text-[hsl(var(--primary))] hover:text-white transition-colors">
@@ -103,9 +108,14 @@ const Header = () => {
                 </Link>
               ))}
               {!isAuthenticated ? (
-                <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="text-[hsl(var(--primary))] font-poppins font-semibold py-3 px-4 rounded-lg hover:bg-white/5 transition-colors">
-                  Login Agen
-                </Link>
+                <>
+                  <Link to="/jamaah-login" onClick={() => setMobileMenuOpen(false)} className="text-white font-poppins font-semibold py-3 px-4 rounded-lg hover:bg-white/5 transition-colors">
+                    Login Jamaah
+                  </Link>
+                  <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="text-[hsl(var(--primary))] font-poppins font-semibold py-3 px-4 rounded-lg hover:bg-white/5 transition-colors">
+                    Login Agen
+                  </Link>
+                </>
               ) : (
                 <>
                   <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="text-[hsl(var(--primary))] font-poppins font-semibold py-3 px-4 rounded-lg hover:bg-white/5 transition-colors">

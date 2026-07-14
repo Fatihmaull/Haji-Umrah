@@ -57,8 +57,11 @@ const HomePage = () => {
               Lihat Paket Umrah
               <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </Link>
+            <Link to="/daftar" className="bom-btn-secondary bg-[hsl(var(--primary))] text-[hsl(var(--secondary))] hover:bg-yellow-500 border-0 px-8 py-4 text-lg">
+              Daftar Jamaah
+            </Link>
             <Link to="/kemitraan-agen" className="bom-btn-secondary bg-white text-[hsl(var(--secondary))] hover:bg-gray-100 px-8 py-4 text-lg">
-              Daftar Menjadi Agen
+              Daftar Agen
             </Link>
           </motion.div>
         </div>

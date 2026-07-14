@@ -127,6 +127,13 @@ const LoginPage = () => {
             </Link>
 
             <Link 
+              to="/jamaah-login" 
+              className="flex items-center justify-center w-full py-3 px-4 border border-gray-200 hover:border-gray-300 text-xs font-bold uppercase tracking-wider text-green-700 hover:bg-green-50 rounded-xl transition-all duration-200"
+            >
+              Login Jamaah
+            </Link>
+
+            <Link 
               to="/admin-login" 
               className="flex items-center justify-center w-full py-3 px-4 border border-gray-200 hover:border-gray-300 text-xs font-bold uppercase tracking-wider text-[hsl(var(--secondary))] hover:bg-gray-50 rounded-xl transition-all duration-200"
             >
