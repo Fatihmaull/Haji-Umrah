@@ -42,7 +42,11 @@ const AdminJamaahPage = () => {
 
   const handleEditSave = async () => {
     try {
-      await pb.collection('nwh_jamaah').update(selectedJamaah.id, editForm, { $autoCancel: false });
+      const payload = { ...editForm };
+      if (!payload.password || payload.password.trim() === '') {
+        delete payload.password;
+      }
+      await pb.collection('nwh_jamaah').update(selectedJamaah.id, payload, { $autoCancel: false });
       toast.success('Data jamaah berhasil diperbarui');
       setIsEditOpen(false);
       fetchJamaah();
@@ -134,7 +138,7 @@ const AdminJamaahPage = () => {
                     <td className="text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button onClick={() => { setSelectedJamaah(j); setIsDetailOpen(true); }} className="p-1.5 text-gray-500 hover:bg-gray-100 rounded"><Eye className="w-4 h-4"/></button>
-                        <button onClick={() => { setSelectedJamaah(j); setEditForm({nama: j.nama, paket: j.paket, status_jamaah: j.status_jamaah || j.status || 'Baru'}); setIsEditOpen(true); }} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"><Edit className="w-4 h-4"/></button>
+                        <button onClick={() => { setSelectedJamaah(j); setEditForm({nama: j.nama, paket: j.paket, status_jamaah: j.status_jamaah || j.status || 'Baru', email: j.email || '', password: ''}); setIsEditOpen(true); }} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"><Edit className="w-4 h-4"/></button>
                         <button onClick={() => { setSelectedJamaah(j); setIsDeleteOpen(true); }} className="p-1.5 text-red-600 hover:bg-red-50 rounded"><Trash2 className="w-4 h-4"/></button>
                       </div>
                     </td>
@@ -160,6 +164,24 @@ const AdminJamaahPage = () => {
                 <div className="admin-form-group"><span className="admin-label">Paket</span><p>{selectedJamaah.paket}</p></div>
                 <div className="admin-form-group"><span className="admin-label">Kesiapan</span><p>{selectedJamaah.status_kesiapan || 0}%</p></div>
               </div>
+              {selectedJamaah.temp_password && (
+                <div className="p-4 bg-blue-50 text-blue-900 rounded-xl text-sm mt-4 border border-blue-100 font-mono">
+                  <strong className="block mb-2 font-sans text-blue-950">Akses Credentials Jamaah:</strong>
+                  <div className="mb-1"><strong>Email:</strong> {selectedJamaah.email}</div>
+                  <div className="mb-3"><strong>Password:</strong> {selectedJamaah.temp_password}</div>
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    className="bg-white border-blue-200 hover:bg-blue-100 hover:text-blue-900 text-blue-700 h-8 font-sans"
+                    onClick={() => {
+                      navigator.clipboard.writeText(`Berikut adalah akses akun Jamaah Anda:\n\nEmail: ${selectedJamaah.email}\nPassword: ${selectedJamaah.temp_password}\n\nSilakan login untuk memantau pendaftaran Anda.`);
+                      toast.success('Kredensial disalin ke clipboard');
+                    }}
+                  >
+                    Copy Credentials
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </DialogContent>
@@ -173,6 +195,14 @@ const AdminJamaahPage = () => {
             <div className="admin-form-group">
               <label className="admin-label">Nama Jamaah</label>
               <input type="text" className="admin-input" value={editForm.nama || ''} onChange={e => setEditForm({...editForm, nama: e.target.value})} />
+            </div>
+            <div className="admin-form-group">
+              <label className="admin-label">Email</label>
+              <input type="email" className="admin-input" value={editForm.email || ''} onChange={e => setEditForm({...editForm, email: e.target.value})} />
+            </div>
+            <div className="admin-form-group">
+              <label className="admin-label">Password Baru (Isi jika ingin reset)</label>
+              <input type="text" placeholder="Kosongkan jika tidak diubah" className="admin-input" value={editForm.password || ''} onChange={e => setEditForm({...editForm, password: e.target.value})} />
             </div>
             <div className="admin-form-group">
               <label className="admin-label">Paket</label>

@@ -132,12 +132,74 @@ function ensureJamaahVisaColumn(db) {
   });
 }
 
+function ensureJamaahTempPasswordColumn(db) {
+  return new Promise((resolve) => {
+    db.all('PRAGMA table_info(nwh_jamaah)', (err, cols) => {
+      if (err || !cols) return resolve();
+      if (cols.some((c) => c.name === 'temp_password')) return resolve();
+      db.run("ALTER TABLE nwh_jamaah ADD COLUMN temp_password TEXT", (aErr) => {
+        if (aErr && !/duplicate column/i.test(aErr.message)) {
+          console.error('[MIGRATION] gagal menambah nwh_jamaah.temp_password:', aErr.message);
+        } else {
+          console.log('[MIGRATION] kolom nwh_jamaah.temp_password ditambahkan.');
+        }
+        resolve();
+      });
+    });
+  });
+}
+
+function ensureKomisiJumlahTercairkanColumn(db) {
+  return new Promise((resolve) => {
+    db.all('PRAGMA table_info(nwh_komisi)', (err, cols) => {
+      if (err || !cols) return resolve();
+      if (cols.some((c) => c.name === 'jumlah_tercairkan')) return resolve();
+      db.run("ALTER TABLE nwh_komisi ADD COLUMN jumlah_tercairkan REAL DEFAULT 0", (aErr) => {
+        if (aErr && !/duplicate column/i.test(aErr.message)) {
+          console.error('[MIGRATION] gagal menambah nwh_komisi.jumlah_tercairkan:', aErr.message);
+        } else {
+          console.log('[MIGRATION] kolom nwh_komisi.jumlah_tercairkan ditambahkan.');
+        }
+        resolve();
+      });
+    });
+  });
+}
+
+function ensureJamaahConsentColumns(db) {
+  return new Promise((resolve) => {
+    db.all('PRAGMA table_info(nwh_jamaah)', (err, cols) => {
+      if (err || !cols) return resolve();
+      const queries = [];
+      if (!cols.some(c => c.name === 'consent_syarat_ketentuan')) queries.push('ALTER TABLE nwh_jamaah ADD COLUMN consent_syarat_ketentuan INTEGER DEFAULT 0');
+      if (!cols.some(c => c.name === 'consent_kebijakan_privasi')) queries.push('ALTER TABLE nwh_jamaah ADD COLUMN consent_kebijakan_privasi INTEGER DEFAULT 0');
+      if (!cols.some(c => c.name === 'consent_kebenaran_data')) queries.push('ALTER TABLE nwh_jamaah ADD COLUMN consent_kebenaran_data INTEGER DEFAULT 0');
+      
+      let pending = queries.length;
+      if (pending === 0) return resolve();
+      
+      queries.forEach(q => {
+        db.run(q, (e) => {
+          if (e && !/duplicate column/i.test(e.message)) console.error('[MIGRATION] gagal tambah consent:', e.message);
+          if (--pending === 0) {
+            console.log('[MIGRATION] kolom consent_ ditambahkan ke nwh_jamaah.');
+            resolve();
+          }
+        });
+      });
+    });
+  });
+}
+
 async function runMigrations(db) {
   try {
     await ensureUserRoleConstraint(db);
     await ensurePencairanLinkColumn(db);
     await ensurePencairanUniqueIndex(db);
     await ensureJamaahVisaColumn(db);
+    await ensureJamaahTempPasswordColumn(db);
+    await ensureKomisiJumlahTercairkanColumn(db);
+    await ensureJamaahConsentColumns(db);
   } catch (e) {
     console.error('[MIGRATION] error:', e.message);
   }

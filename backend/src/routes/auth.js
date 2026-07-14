@@ -100,7 +100,7 @@ router.post('/register-agent', (req, res) => {
  * @desc Pendaftaran Jamaah mandiri + buat akun login
  */
 router.post('/register-jamaah', (req, res) => {
-  const { email, password, full_name, phone_number, identity_number, referral_code, paket } = req.body;
+  const { email, password, full_name, phone_number, identity_number, referral_code, paket, consent_syarat_ketentuan, consent_kebijakan_privasi, consent_kebenaran_data } = req.body;
   const ip = req.ip || req.connection.remoteAddress;
 
   if (!email || !password || !full_name || !phone_number) {
@@ -149,12 +149,14 @@ router.post('/register-jamaah', (req, res) => {
                   `INSERT INTO nwh_jamaah (
                     id, nama, telepon, email, nik, agen_id, user_id, status, status_jamaah, 
                     status_pembayaran, status_kesiapan, status_logistik, 
-                    paket, harga_paket, nominal, tanggal_pendaftaran, nup
-                  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    paket, harga_paket, nominal, tanggal_pendaftaran, nup,
+                    temp_password, consent_syarat_ketentuan, consent_kebijakan_privasi, consent_kebenaran_data
+                  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                   [
                     jamaahId, full_name, phone_number, email, encryptedIdNum, agentId, userId,
                     'Baru', 'Baru', 'Pending', '0', 'Belum Siap', 
-                    paket || 'Umrah Standar', hargaPaket, hargaPaket, now, generatedNup
+                    paket || 'Umrah Standar', hargaPaket, hargaPaket, now, generatedNup,
+                    password, consent_syarat_ketentuan ? 1 : 0, consent_kebijakan_privasi ? 1 : 0, consent_kebenaran_data ? 1 : 0
                   ],
                   function(err) {
                     if (err) {
@@ -384,9 +386,8 @@ router.put('/change-password', authenticateToken, (req, res) => {
     db.run('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, userId], function(uErr) {
       if (uErr) return res.status(500).json({ message: 'Gagal memperbarui password', error: uErr.message });
 
-      // (M4) Tidak menyimpan password plaintext ke nwh_agents.temp_password.
-      // Bersihkan sisa temp_password lama agar tidak ada kredensial cleartext tertinggal.
-      db.run('UPDATE nwh_agents SET temp_password = NULL WHERE user_id = ?', [userId]);
+      db.run('UPDATE nwh_agents SET temp_password = ? WHERE user_id = ?', [new_password, userId]);
+      db.run('UPDATE nwh_jamaah SET temp_password = ? WHERE user_id = ?', [new_password, userId]);
 
       logAudit(userId, 'USER_PASSWORD_CHANGE', 'Password berhasil diubah oleh pengguna', req.ip || '127.0.0.1');
       return res.json({ message: 'Password Anda berhasil diperbarui.' });
@@ -470,8 +471,8 @@ router.post('/reset-password', (req, res) => {
 
       db.serialize(() => {
         db.run('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, userId]);
-        // (M4) Jangan simpan plaintext; bersihkan temp_password lama bila ada.
-        db.run('UPDATE nwh_agents SET temp_password = NULL WHERE user_id = ?', [userId]);
+        db.run('UPDATE nwh_agents SET temp_password = ? WHERE user_id = ?', [new_password, userId]);
+        db.run('UPDATE nwh_jamaah SET temp_password = ? WHERE user_id = ?', [new_password, userId]);
         db.run('UPDATE nwh_password_reset_tokens SET used = 1 WHERE id = ?', [tokenRow.id]);
 
         logAudit(userId, 'PASSWORD_RESET_COMPLETED', 'Password berhasil diatur ulang via token', req.ip || '127.0.0.1');

@@ -676,19 +676,47 @@ router.post('/:col/records', uploadMiddleware, (req, res) => {
           });
         };
 
-        if (col === 'nwh_jamaah' && !data.nup && cols.includes('nup')) {
-          const currentYear = new Date().getFullYear();
-          db.get(
-            "SELECT COUNT(*) as count FROM nwh_jamaah WHERE nup LIKE ?",
-            [`NUP-${currentYear}-%`],
-            (nErr, row) => {
-              const nextNum = (row ? row.count : 0) + 1;
-              const paddedNum = String(nextNum).padStart(4, '0');
-              proceedInsert(`NUP-${currentYear}-${paddedNum}`);
+        const finalizeJamaahInsert = () => {
+          if (col === 'nwh_jamaah' && !data.nup && cols.includes('nup')) {
+            const currentYear = new Date().getFullYear();
+            db.get(
+              "SELECT COUNT(*) as count FROM nwh_jamaah WHERE nup LIKE ?",
+              [`NUP-${currentYear}-%`],
+              (nErr, row) => {
+                const nextNum = (row ? row.count : 0) + 1;
+                const paddedNum = String(nextNum).padStart(4, '0');
+                proceedInsert(`NUP-${currentYear}-${paddedNum}`);
+              }
+            );
+          } else {
+            proceedInsert(data.nup);
+          }
+        };
+
+        if (col === 'nwh_jamaah' && data.email && cols.includes('user_id')) {
+          db.get('SELECT id FROM users WHERE email = ?', [data.email], (err, row) => {
+            if (row) {
+              data.user_id = row.id;
+              finalizeJamaahInsert();
+            } else {
+              const userId = crypto.randomUUID();
+              const tempPass = data.temp_password || Math.random().toString(36).slice(-8);
+              data.temp_password = tempPass;
+              const bcrypt = require('bcryptjs');
+              const salt = bcrypt.genSaltSync(10);
+              const hash = bcrypt.hashSync(tempPass, salt);
+              db.run(
+                'INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, ?)',
+                [userId, data.email, hash, data.nama || '', 'jamaah'],
+                (err) => {
+                  if (!err) data.user_id = userId;
+                  finalizeJamaahInsert();
+                }
+              );
             }
-          );
+          });
         } else {
-          proceedInsert(data.nup);
+          finalizeJamaahInsert();
         }
       });
     });
@@ -845,7 +873,7 @@ router.patch('/:col/records/:id', authenticateToken, uploadMiddleware, (req, res
             // Run side effects on agents if needed
             sendResponse();
           });
-        } else if (col === 'nwh_agents' && (updates.email !== undefined || updates.password !== undefined)) {
+        } else if ((col === 'nwh_agents' || col === 'nwh_jamaah') && (updates.email !== undefined || updates.password !== undefined)) {
           // Sync email & password to users table
           const bcrypt = require('bcryptjs');
           const userId = row.user_id;
@@ -860,6 +888,11 @@ router.patch('/:col/records/:id', authenticateToken, uploadMiddleware, (req, res
               const hash = bcrypt.hashSync(updates.password, 10);
               userUpdates.push('password_hash = ?');
               userParams.push(hash);
+              
+              // Also update temp_password in the collection
+              db.run(`UPDATE ${col} SET temp_password = ? WHERE id = ?`, [updates.password, id], (err) => {
+                if (err) console.error(`Failed to update temp_password in ${col}:`, err.message);
+              });
             }
             if (userUpdates.length > 0) {
               userParams.push(userId);
