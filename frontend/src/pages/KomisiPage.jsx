@@ -33,6 +33,8 @@ const KomisiPage = () => {
   
   const [isSimulasiModalOpen, setIsSimulasiModalOpen] = useState(false);
   const [isRiwayatModalOpen, setIsRiwayatModalOpen] = useState(false);
+  const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
+  const [withdrawNominal, setWithdrawNominal] = useState('');
   const [selectedSimulasi, setSelectedSimulasi] = useState(null);
   const [riwayatData, setRiwayatData] = useState([]);
   const [isSubmittingWD, setIsSubmittingWD] = useState(false);
@@ -103,8 +105,11 @@ const KomisiPage = () => {
   });
 
   const totalKomisi = filteredData.reduce((sum, item) => sum + (item.nominal_komisi || 0), 0);
-  const totalDicairkan = filteredData.filter(item => item.status_pencairan === 'Dicairkan').reduce((sum, item) => sum + (item.nominal_komisi || 0), 0);
-  const totalBelumDicairkan = filteredData.filter(item => item.status_pencairan !== 'Dicairkan').reduce((sum, item) => sum + (item.nominal_komisi || 0), 0);
+  const totalDicairkan = filteredData.reduce((sum, item) => sum + (item.jumlah_tercairkan || 0), 0);
+  const totalBelumDicairkan = filteredData.reduce((sum, item) => {
+     if (item.status_pencairan === 'Batal') return sum;
+     return sum + Math.max(0, (item.nominal_komisi || 0) - (item.jumlah_tercairkan || 0));
+  }, 0);
 
   const handleSimulasiClick = (komisi) => {
     setSelectedSimulasi(komisi);
@@ -112,19 +117,28 @@ const KomisiPage = () => {
   };
 
   const handleAjukanPencairan = async () => {
-    if (totalBelumDicairkan <= 0) {
-      toast.error('Tidak ada saldo komisi yang bisa dicairkan.');
+    const nominal = parseInt(withdrawNominal.replace(/\D/g, ''), 10);
+    if (!nominal || isNaN(nominal) || nominal <= 0) {
+      toast.error('Nominal tidak valid');
       return;
     }
+    if (nominal > totalBelumDicairkan) {
+      toast.error('Nominal melebihi saldo yang bisa dicairkan');
+      return;
+    }
+
     setIsSubmittingWD(true);
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/pencairan/request`, {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${pb.authStore.token}` }
+        headers: { 'Authorization': `Bearer ${pb.authStore.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nominal })
       });
       const data = await res.json();
       if (res.ok) {
         toast.success(data.message || 'Pengajuan pencairan berhasil.');
+        setIsWithdrawModalOpen(false);
+        setWithdrawNominal('');
         fetchKomisiData();
         fetchRiwayatData();
       } else {
@@ -216,8 +230,8 @@ const KomisiPage = () => {
           <div className="relative z-10">
             <p className="text-3xl font-bold tracking-tight mb-4 text-white">{formatRp(totalBelumDicairkan)}</p>
             <div className="flex gap-2">
-              <Button onClick={handleAjukanPencairan} disabled={isSubmittingWD || totalBelumDicairkan <= 0} className="flex-1 bg-white text-[#B45309] hover:bg-white/90 font-bold">
-                {isSubmittingWD ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Wallet className="w-4 h-4 mr-2" />} Ajukan
+              <Button onClick={() => setIsWithdrawModalOpen(true)} disabled={totalBelumDicairkan <= 0} className="flex-1 bg-white text-[#B45309] hover:bg-white/90 font-bold">
+                <Wallet className="w-4 h-4 mr-2" /> Ajukan
               </Button>
               <Button onClick={() => setIsRiwayatModalOpen(true)} className="flex-1 bg-white/20 text-white hover:bg-white/30 font-bold border-0">
                 <History className="w-4 h-4 mr-2" /> Riwayat
@@ -272,6 +286,35 @@ const KomisiPage = () => {
           </Table>
         </div>
       </motion.div>
+
+      <Dialog open={isWithdrawModalOpen} onOpenChange={setIsWithdrawModalOpen}>
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Ajukan Pencairan</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 mt-4">
+            <div>
+              <Label>Saldo Tersedia</Label>
+              <p className="text-2xl font-bold text-gray-900">{formatRp(totalBelumDicairkan)}</p>
+            </div>
+            <div>
+              <Label>Nominal Pencairan</Label>
+              <Input 
+                type="text" 
+                value={withdrawNominal} 
+                onChange={(e) => {
+                  const val = e.target.value.replace(/\D/g, '');
+                  setWithdrawNominal(val ? formatRp(parseInt(val, 10)) : '');
+                }} 
+                placeholder="Masukkan nominal" 
+              />
+            </div>
+            <Button onClick={handleAjukanPencairan} disabled={isSubmittingWD} className="w-full bg-blue-600 hover:bg-blue-700 text-white">
+              {isSubmittingWD ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null} Konfirmasi Pencairan
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={isSimulasiModalOpen} onOpenChange={setIsSimulasiModalOpen}>
         <DialogContent className="sm:max-w-md rounded-2xl">

@@ -12,7 +12,12 @@ const { logAudit } = require('../utils/audit');
  */
 router.post('/request', authenticateToken, authorizeRoles(['agent']), (req, res) => {
   const userId = req.user.id;
+  const { nominal } = req.body;
   const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+
+  if (!nominal || isNaN(nominal) || nominal <= 0) {
+    return res.status(400).json({ message: 'Nominal pencairan tidak valid' });
+  }
 
   // Cari ID agen
   db.get('SELECT * FROM nwh_agents WHERE user_id = ?', [userId], (err, agent) => {
@@ -31,34 +36,32 @@ router.post('/request', authenticateToken, authorizeRoles(['agent']), (req, res)
           return res.status(400).json({ message: 'Anda masih memiliki pengajuan pencairan yang sedang diproses.' });
         }
 
-        // Ambil semua komisi yang belum dicairkan
+        // Ambil semua komisi agen
         db.all(
-          `SELECT id, nominal_komisi FROM nwh_komisi 
-           WHERE agen_id = ? AND (status_pencairan = 'Belum Dicairkan' OR status_pencairan IS NULL)`,
+          `SELECT id, nominal_komisi, jumlah_tercairkan FROM nwh_komisi 
+           WHERE agen_id = ? AND status_pencairan != 'Batal'`,
           [agenId],
           (err, rows) => {
             if (err) return res.status(500).json({ message: 'Database error', error: err.message });
-            if (!rows || rows.length === 0) {
-              return res.status(400).json({ message: 'Tidak ada saldo komisi yang bisa dicairkan.' });
-            }
+            
+            let totalBisaDicairkan = 0;
+            rows.forEach(r => {
+              const komisi = r.nominal_komisi || 0;
+              const tercairkan = r.jumlah_tercairkan || 0;
+              if (komisi > tercairkan) totalBisaDicairkan += (komisi - tercairkan);
+            });
 
-            const totalNominal = rows.reduce((sum, r) => sum + (r.nominal_komisi || 0), 0);
-            if (totalNominal <= 0) {
-              return res.status(400).json({ message: 'Total komisi Rp 0, tidak dapat dicairkan.' });
+            if (nominal > totalBisaDicairkan) {
+              return res.status(400).json({ message: `Saldo maksimal yang bisa dicairkan adalah Rp ${totalBisaDicairkan}` });
             }
 
             const requestId = crypto.randomUUID();
 
-            // Atomisitas dijamin oleh UNIQUE partial index (status='Menunggu' per agen),
-            // BUKAN oleh transaksi manual — BEGIN/COMMIT pada koneksi bersama bisa bentrok
-            // ("cannot start a transaction within a transaction") saat request konkuren.
-            // 1. Catat pengajuan. Bila agen sudah punya pengajuan 'Menunggu', INSERT ini
-            //    ditolak unique index → 400.
             db.run(
               `INSERT INTO nwh_komisi_pencairan_history
                 (id, agen_id, nama_agent, nama_bank, atas_nama, nominal_komisi, status, catatan, created_at, updated_at)
                VALUES (?, ?, ?, ?, ?, ?, 'Menunggu', 'Pengajuan pencairan oleh agen', ?, ?)`,
-              [requestId, agenId, agent.nama, agent.nama_bank, agent.atas_nama, totalNominal, now, now],
+              [requestId, agenId, agent.nama, agent.nama_bank, agent.atas_nama, nominal, now, now],
               (hErr) => {
                 if (hErr) {
                   if (/UNIQUE constraint/i.test(hErr.message)) {
@@ -67,27 +70,13 @@ router.post('/request', authenticateToken, authorizeRoles(['agent']), (req, res)
                   return res.status(500).json({ message: 'Gagal mencatat request', error: hErr.message });
                 }
 
-                // 2. Tautkan komisi ke request ini (pencairan_id) agar approval hanya
-                //    memproses komisi milik request spesifik, bukan blanket semua.
-                db.run(
-                  `UPDATE nwh_komisi
-                   SET status_pencairan = 'Menunggu Persetujuan', pencairan_id = ?, updated_at = ?
-                   WHERE agen_id = ? AND (status_pencairan = 'Belum Dicairkan' OR status_pencairan IS NULL)`,
-                  [requestId, now, agenId],
-                  (uErr) => {
-                    if (uErr) {
-                      return res.status(500).json({ message: 'Gagal update status komisi', error: uErr.message });
-                    }
+                logAudit(userId, 'WD_REQUEST', `Agen mengajukan pencairan Rp ${nominal}`, req.ip);
 
-                    logAudit(userId, 'WD_REQUEST', `Agen mengajukan pencairan Rp ${totalNominal}`, req.ip);
-
-                    return res.json({
-                      message: 'Pengajuan pencairan berhasil dibuat dan menunggu persetujuan.',
-                      request_id: requestId,
-                      total_nominal: totalNominal
-                    });
-                  }
-                );
+                return res.json({
+                  message: 'Pengajuan pencairan berhasil dibuat dan menunggu persetujuan.',
+                  request_id: requestId,
+                  total_nominal: nominal
+                });
               }
             );
           }
@@ -172,40 +161,77 @@ router.patch('/:id/approve', authenticateToken, authorizeRoles(['admin', 'super_
             return res.status(500).json({ message: 'Gagal update request', error: hErr.message });
           }
 
-          // 2. Update HANYA komisi yang tertaut ke request ini (pencairan_id),
-          //    bukan blanket semua komisi 'Menunggu Persetujuan' milik agen.
-          //    Saat reject, lepaskan tautan (pencairan_id = NULL) agar bisa diajukan ulang.
-          db.run(
-            `UPDATE nwh_komisi
-             SET status_pencairan = ?, status = ?, tanggal_pencairan = ?, pencairan_id = ?, updated_at = ?
-             WHERE agen_id = ? AND pencairan_id = ?`,
-            [komisiStatus, komisiPayoutStatus, action === 'approve' ? now : null, action === 'approve' ? id : null, now, request.agen_id, id],
-            (uErr) => {
-              if (uErr) {
-                db.run('ROLLBACK');
-                return res.status(500).json({ message: 'Gagal update status komisi', error: uErr.message });
-              }
+          if (action === 'approve') {
+            // 2. Alokasi FIFO ke komisi-komisi
+            db.all(
+              `SELECT id, nominal_komisi, jumlah_tercairkan FROM nwh_komisi 
+               WHERE agen_id = ? AND status_pencairan != 'Batal' AND (nominal_komisi - COALESCE(jumlah_tercairkan, 0)) > 0
+               ORDER BY created_at ASC`,
+              [request.agen_id],
+              (err, rows) => {
+                if (err) {
+                  db.run('ROLLBACK');
+                  return res.status(500).json({ message: 'Database error', error: err.message });
+                }
 
-              db.run('COMMIT');
+                let remainingNominal = request.nominal_komisi;
+                const queries = [];
 
-              logAudit(adminId, 'WD_APPROVAL', `Admin ${newStatus} pencairan ID ${id}`, req.ip);
+                for (const row of rows) {
+                  if (remainingNominal <= 0) break;
+                  
+                  const komisi = row.nominal_komisi || 0;
+                  const tercairkan = row.jumlah_tercairkan || 0;
+                  const available = komisi - tercairkan;
 
-              // Jika approve, kirim email ke agen (opsional)
-              if (action === 'approve') {
-                db.get('SELECT email FROM nwh_agents WHERE id = ?', [request.agen_id], (err, agen) => {
-                  if (agen && agen.email) {
-                    sendNotification(
-                      'pencairan_komisi',
-                      'Pencairan Komisi Berhasil',
-                      `<p>Pengajuan pencairan komisi Anda sebesar Rp ${request.nominal_komisi.toLocaleString('id-ID')} telah disetujui dan sedang ditransfer.</p>`
-                    );
+                  if (available > 0) {
+                    const allocate = Math.min(available, remainingNominal);
+                    remainingNominal -= allocate;
+                    const newTercairkan = tercairkan + allocate;
+                    const cStatus = newTercairkan >= komisi ? 'Dicairkan' : 'Belum Dicairkan';
+                    const cPayoutStatus = newTercairkan >= komisi ? 'paid' : 'pending';
+
+                    queries.push({
+                      sql: `UPDATE nwh_komisi SET jumlah_tercairkan = ?, status_pencairan = ?, status = ?, tanggal_pencairan = ?, pencairan_id = ?, updated_at = ? WHERE id = ?`,
+                      params: [newTercairkan, cStatus, cPayoutStatus, now, id, now, row.id]
+                    });
                   }
-                });
-              }
+                }
 
-              return res.json({ message: `Pencairan berhasil di-${newStatus}` });
-            }
-          );
+                const runNext = (index) => {
+                  if (index >= queries.length) {
+                    db.run('COMMIT');
+                    logAudit(adminId, 'WD_APPROVAL', `Admin ${newStatus} pencairan ID ${id}`, req.ip);
+                    // Jika approve, kirim email ke agen (opsional)
+                    db.get('SELECT email FROM nwh_agents WHERE id = ?', [request.agen_id], (err, agen) => {
+                      if (agen && agen.email) {
+                        sendNotification(
+                          'pencairan_komisi',
+                          'Pencairan Komisi Berhasil',
+                          `<p>Pengajuan pencairan komisi Anda sebesar Rp ${request.nominal_komisi.toLocaleString('id-ID')} telah disetujui dan sedang ditransfer.</p>`
+                        );
+                      }
+                    });
+                    return res.json({ message: `Pencairan berhasil di-${newStatus}` });
+                  }
+                  
+                  db.run(queries[index].sql, queries[index].params, (uErr) => {
+                    if (uErr) {
+                      db.run('ROLLBACK');
+                      return res.status(500).json({ message: 'Gagal update status komisi', error: uErr.message });
+                    }
+                    runNext(index + 1);
+                  });
+                };
+                runNext(0);
+              }
+            );
+          } else {
+            // Reject
+            db.run('COMMIT');
+            logAudit(adminId, 'WD_APPROVAL', `Admin menolak pencairan ID ${id}`, req.ip);
+            return res.json({ message: `Pencairan berhasil di-${newStatus}` });
+          }
         }
       );
     });
