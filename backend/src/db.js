@@ -80,6 +80,89 @@ function ensureNewColumnsExist(cb) {
 
 const { runMigrations } = require('./migrations');
 
+// Katalog paket default (placeholder) -- dipakai HANYA jika tabel nwh_paket
+// benar-benar kosong (mis. deploy production yang baru pertama kali boot).
+// Ini BUKAN data dummy/demo: ini fallback minimal supaya landing page tidak
+// tampil kosong. Client harus mengedit/mengganti via Manajemen Paket (admin).
+const DEFAULT_PAKET = [
+  {
+    nama: 'Umroh Reguler 9 Hari',
+    nama_paket: 'Umroh Reguler 9 Hari',
+    kategori: 'Umrah',
+    harga: 27500000,
+    brand: 'NWH',
+    durasi_hari: 9,
+    fasilitas: 'Hotel Bintang 3, Tiket PP Ekonomi, Visa Umrah, Muthawwif, Makan 3x Sehari, Perlengkapan Umrah',
+    foto: '/images/flyer.png',
+    deskripsi: 'Paket umrah reguler dengan akomodasi hotel bintang 3 dekat masjid dan penerbangan nyaman. Silakan sesuaikan harga & detail paket ini melalui menu Manajemen Paket.'
+  },
+  {
+    nama: 'Umrah Eksekutif 9 Hari Bintang 4',
+    nama_paket: 'Umrah Eksekutif 9 Hari Bintang 4',
+    kategori: 'Umrah',
+    harga: 31500000,
+    brand: 'Badar',
+    durasi_hari: 9,
+    fasilitas: 'Hotel Bintang 4, Tiket PP Ekonomi, Visa Umrah, Muthawwif, Makan 3x Sehari, Perlengkapan VIP',
+    foto: '/images/Paket%209%20hari%20bintang%204.png',
+    deskripsi: 'Paket umrah eksekutif dengan akomodasi hotel bintang 4 dan penerbangan langsung. Silakan sesuaikan harga & detail paket ini melalui menu Manajemen Paket.'
+  },
+  {
+    nama: 'Umrah Plus 12 Hari',
+    nama_paket: 'Umrah Plus 12 Hari',
+    kategori: 'Umrah Plus',
+    harga: 34500000,
+    brand: 'Badar',
+    durasi_hari: 12,
+    fasilitas: 'Hotel Bintang 4, Tiket PP, Visa Umrah, Muthawwif, Makan 3x Sehari, Perlengkapan VIP, City Tour',
+    foto: '/images/Paket%2012%20hari.png',
+    deskripsi: 'Paket umrah plus 12 hari dengan program ziarah lengkap. Silakan sesuaikan harga & detail paket ini melalui menu Manajemen Paket.'
+  },
+  {
+    nama: 'Umrah Eksklusif 9 Hari Bintang 5',
+    nama_paket: 'Umrah Eksklusif 9 Hari Bintang 5',
+    kategori: 'Umrah Eksklusif',
+    harga: 36500000,
+    brand: 'Badar',
+    durasi_hari: 9,
+    fasilitas: 'Hotel Bintang 5 Ring 1, Tiket Business PP, Visa VIP, Lounge Eksklusif, Muthawwif Khusus',
+    foto: '/images/Paket%209%20hari%20bintang%205.png',
+    deskripsi: 'Paket umrah eksklusif dengan akomodasi hotel bintang 5 premium. Silakan sesuaikan harga & detail paket ini melalui menu Manajemen Paket.'
+  }
+];
+
+// Isi katalog paket HANYA bila tabel nwh_paket kosong. Tidak pernah menghapus
+// atau menimpa paket yang sudah ada -- aman dipanggil di semua environment,
+// termasuk production, setiap kali server boot.
+function ensureCorePaketExist(cb) {
+  db.get('SELECT COUNT(*) as count FROM nwh_paket', (err, row) => {
+    if (err) {
+      console.error('Gagal cek tabel nwh_paket:', err.message);
+      return cb ? cb() : null;
+    }
+    if (row && row.count > 0) return cb ? cb() : null;
+
+    const crypto = require('crypto');
+    const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    let remaining = DEFAULT_PAKET.length;
+    DEFAULT_PAKET.forEach((p) => {
+      db.run(
+        `INSERT INTO nwh_paket (id, nama, deskripsi, harga_base, kategori, brand, nama_paket, harga, durasi_hari, fasilitas, foto, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
+        [crypto.randomUUID(), p.nama, p.deskripsi, p.harga, p.kategori, p.brand, p.nama_paket, p.harga, p.durasi_hari, p.fasilitas, p.foto, now, now],
+        (insErr) => {
+          if (insErr) console.error('Gagal seed paket dasar:', insErr.message);
+          remaining--;
+          if (remaining === 0) {
+            console.log('[SEED] Tabel nwh_paket kosong -> 4 paket placeholder dibuat. Edit/ganti via menu Manajemen Paket.');
+            if (cb) cb();
+          }
+        }
+      );
+    });
+  });
+}
+
 function initializeSchema() {
   try {
     const schemaSql = fs.readFileSync(schemaPath, 'utf8');
@@ -89,7 +172,7 @@ function initializeSchema() {
       } else {
         console.log('Skema database berhasil diinisialisasi.');
         ensureNewColumnsExist(() => {
-          runMigrations(db).then(() => ensureDefaultUsersExist());
+          runMigrations(db).then(() => ensureCorePaketExist(() => ensureDefaultUsersExist()));
         });
       }
     });
@@ -109,13 +192,13 @@ function ensureMissingTablesExist() {
         console.log('Skema database di-ensure (missing tables created).');
       }
       ensureNewColumnsExist(() => {
-        runMigrations(db).then(() => ensureDefaultUsersExist());
+        runMigrations(db).then(() => ensureCorePaketExist(() => ensureDefaultUsersExist()));
       });
     });
   } catch (err) {
     console.error('Gagal ensure schema:', err.message);
     ensureNewColumnsExist(() => {
-      runMigrations(db).then(() => ensureDefaultUsersExist());
+      runMigrations(db).then(() => ensureCorePaketExist(() => ensureDefaultUsersExist()));
     });
   }
 }
@@ -161,8 +244,17 @@ function ensureDefaultUsersExist() {
       console.warn('[SEED] Production tanpa SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD — tidak ada super admin default yang dibuat. Set kredensial via environment.');
     }
 
-    // Akun demo (ops/finance/agen) HANYA untuk non-production.
-    if (isProduction) return;
+    // Akun & data demo (ops/finance/agen/jamaah/pembayaran/dst, lihat seed-demo.js)
+    // HANYA untuk non-production, KECUALI production secara eksplisit meminta
+    // dataset uji coba lewat SEED_DEMO_DATA=true. Set flag ini hanya sementara
+    // untuk keperluan testing di environment production yang belum dipakai
+    // client sungguhan -- lepas kembali variabelnya setelah selesai testing,
+    // karena kredensial demo (mis. password123, finance123) bersifat publik/dikenal.
+    const seedDemoData = process.env.SEED_DEMO_DATA === 'true';
+    if (isProduction && seedDemoData) {
+      console.warn('[SEED] SEED_DEMO_DATA=true di production — dataset demo (agen/jamaah/pembayaran dummy) akan dibuat. Lepas variabel ini setelah selesai testing.');
+    }
+    if (isProduction && !seedDemoData) return;
 
     // 2. Operasional
     db.get('SELECT id FROM users WHERE email = ?', ['ops@haji-umrah.com'], (err, row) => {

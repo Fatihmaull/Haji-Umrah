@@ -798,18 +798,6 @@ CREATE TABLE IF NOT EXISTS nwh_rewards (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
--- Tabel Reward Requests
-CREATE TABLE IF NOT EXISTS nwh_reward_requests (
-    id TEXT PRIMARY KEY,
-    agen_id TEXT NOT NULL,
-    reward_id TEXT NOT NULL,
-    status TEXT DEFAULT 'Menunggu', -- Menunggu, Disetujui, Ditolak, Selesai
-    catatan TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
-);
-
 -- Tabel Predictions (Predictive Analytics)
 CREATE TABLE IF NOT EXISTS nwh_predictions (
     id TEXT PRIMARY KEY,
