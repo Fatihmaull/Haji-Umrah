@@ -431,7 +431,7 @@ router.post('/users/auth-refresh', authenticateToken, (req, res) => {
 // CRUD generik (PocketBase-compatible)
 // ------------------------------------------------------------------
 
-const PUBLIC_READ_COLLECTIONS = new Set(['nwh_paket', 'nwh_settings']);
+const PUBLIC_READ_COLLECTIONS = new Set(['nwh_paket', 'nwh_settings', 'nwh_master_dokumen']);
 
 // GET list
 router.get('/:col/records', (req, res) => {

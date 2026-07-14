@@ -22,6 +22,7 @@ import KemitraanAgenPage from '@/pages/KemitraanAgenPage.jsx';
 import PendaftaranJamaahPage from '@/pages/PendaftaranJamaahPage.jsx';
 import LoginPage from '@/pages/LoginPage.jsx';
 import AdminLoginPage from '@/pages/AdminLoginPage.jsx';
+import SyaratKetentuanPage from '@/pages/SyaratKetentuanPage.jsx';
 
 // Core Dashboard Pages (Agent)
 import DashboardAgenPage from '@/pages/DashboardAgenPage.jsx';
@@ -137,6 +138,7 @@ const AppContent = () => {
         <Route path="/daftar" element={<PendaftaranJamaahPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/admin-login" element={<AdminLoginPage />} />
+        <Route path="/syarat-ketentuan" element={<SyaratKetentuanPage />} />
         
         {/* Admin Protected Routes */}
         <Route path="/admin-dashboard" element={<ProtectedAdminRoute><AdminDashboard /></ProtectedAdminRoute>} />
