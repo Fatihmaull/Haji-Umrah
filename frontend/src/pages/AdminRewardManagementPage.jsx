@@ -121,6 +121,13 @@ const AdminRewardManagementPage = () => {
     }
   ];
 
+  const rewardColumns = [
+    { header: 'Nama Reward', accessor: 'nama' },
+    { header: 'Deskripsi', accessor: 'deskripsi' },
+    { header: 'Poin Dibutuhkan', accessor: 'poin_dibutuhkan' },
+    { header: 'Stok', accessor: 'stok' }
+  ];
+
   const stats = {
     pending: requests.filter(r => r.status === 'Menunggu').length,
     approved: requests.filter(r => r.status === 'Disetujui').length,
@@ -171,6 +178,11 @@ const AdminRewardManagementPage = () => {
         <DashboardCardComponent title="Klaim Menunggu" value={stats.pending} icon={Clock} variant="blue" />
         <DashboardCardComponent title="Disetujui" value={stats.approved} icon={CheckCircle2} variant="green" />
         <DashboardCardComponent title="Ditolak" value={stats.rejected} icon={XCircle} variant="red" />
+      </div>
+
+      <div className="bg-white rounded-3xl border border-gray-200 shadow-sm p-6 mb-8">
+        <h3 className="text-xl font-bold mb-4">Katalog Reward</h3>
+        <DataTable columns={rewardColumns} data={rewards} loading={loading} emptyMessage="Katalog reward masih kosong" />
       </div>
 
       <div className="bg-white rounded-3xl border border-gray-200 shadow-sm p-6 mb-8">
