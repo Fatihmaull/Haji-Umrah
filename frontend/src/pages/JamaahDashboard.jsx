@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 const JamaahDashboard = () => {
   const { currentUser, logout } = useAuth();
   const [jamaah, setJamaah] = useState(null);
+  const [dokumen, setDokumen] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -23,6 +24,11 @@ const JamaahDashboard = () => {
           expand: 'agen_id'
         });
         setJamaah(data);
+
+        const docs = await pb.collection('nwh_jamaah_dokumen').getFullList({
+          filter: `jamaah_id = "${currentUser.jamaah_id}"`,
+        });
+        setDokumen(docs);
       } catch (err) {
         console.error("Error fetching jamaah data:", err);
         toast.error('Gagal mengambil data profil Anda');
@@ -49,7 +55,6 @@ const JamaahDashboard = () => {
   if (!jamaah) {
     return (
       <div className="min-h-screen flex flex-col bg-gray-50">
-        <Header />
         <main className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <h2 className="text-2xl font-bold mb-2 text-gray-800">Data Jamaah Tidak Ditemukan</h2>
@@ -57,7 +62,6 @@ const JamaahDashboard = () => {
             <button onClick={logout} className="px-6 py-2 bg-red-500 text-white rounded-lg">Logout</button>
           </div>
         </main>
-        <Footer />
       </div>
     );
   }
@@ -68,9 +72,7 @@ const JamaahDashboard = () => {
         <title>Dashboard Jamaah | PT Bahana Optimal Mandiri</title>
       </Helmet>
       
-      <Header />
-
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 py-8 mt-20">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 py-8">
         {/* Header Section */}
         <div className="bg-white rounded-3xl p-8 mb-8 shadow-sm border border-gray-100 flex justify-between items-center relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-[#D4AF37]/20 to-transparent rounded-full blur-3xl -mr-32 -mt-32"></div>
@@ -222,10 +224,39 @@ const JamaahDashboard = () => {
             </Card>
           </div>
         </div>
+        
+        {/* Dokumen Section */}
+        <div className="mt-8">
+          <Card className="shadow-sm border-gray-100">
+            <CardHeader className="border-b border-gray-50 bg-gray-50/50">
+              <CardTitle className="text-lg">Dokumen Anda</CardTitle>
+            </CardHeader>
+            <CardContent className="p-6">
+              {dokumen.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {dokumen.map(doc => (
+                    <div key={doc.id} className="flex items-center gap-3 p-3 bg-gray-50 border rounded-xl">
+                      <FileText className="w-6 h-6 text-blue-500" />
+                      <div className="flex-1">
+                        <p className="text-sm font-semibold text-gray-900">{doc.jenis_dokumen}</p>
+                        <p className="text-xs text-gray-500">{doc.status_dokumen}</p>
+                      </div>
+                      {doc.file_url && (
+                        <a href={`${import.meta.env.VITE_API_URL || ''}${doc.file_url}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-blue-600 hover:underline">
+                          Lihat
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-gray-500 text-center py-4">Belum ada dokumen yang diunggah.</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
       </main>
-
-      <Footer />
     </div>
   );
 };
