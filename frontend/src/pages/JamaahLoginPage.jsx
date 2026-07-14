@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 import Footer from '@/components/Footer.jsx';
 import Header from '@/components/Header.jsx';
+import { getForgotPasswordLink } from '@/lib/whatsappService';
 
 const JamaahLoginPage = () => {
   const [formData, setFormData] = useState({ email: '', password: '' });
@@ -40,6 +41,16 @@ const JamaahLoginPage = () => {
       toast.error(err?.message || 'Email atau password salah.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    try {
+      const link = await getForgotPasswordLink();
+      window.open(link, '_blank');
+    } catch (error) {
+      toast.error('Gagal membuka link WhatsApp');
     }
   };
 
@@ -84,6 +95,9 @@ const JamaahLoginPage = () => {
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
                   <label className="text-sm font-semibold text-gray-700">Password</label>
+                  <a href="#" onClick={handleForgotPassword} className="text-sm text-[hsl(var(--primary))] hover:underline font-medium">
+                    Lupa Password?
+                  </a>
                 </div>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">

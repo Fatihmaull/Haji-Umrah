@@ -41,3 +41,12 @@ export const getAdminContactLinkForJamaah = async (jamaahName) => {
   const message = `Halo Admin, saya ingin menanyakan tentang kesiapan jamaah ${jamaahName || ''}`;
   return generateWhatsappLink(adminPhone, message);
 };
+
+/**
+ * Helper to get a ready-to-use admin contact link for forgot password
+ */
+export const getForgotPasswordLink = async () => {
+  const adminPhone = await getAdminWhatsappNumber();
+  const message = `Halo Admin, saya lupa password akun saya. Mohon bantuannya untuk melakukan reset password.`;
+  return generateWhatsappLink(adminPhone, message);
+};

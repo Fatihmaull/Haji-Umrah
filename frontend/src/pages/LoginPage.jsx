@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 import { toast } from 'sonner';
 import { Eye, EyeOff } from 'lucide-react';
+import { getForgotPasswordLink } from '@/lib/whatsappService';
 
 const LoginPage = () => {
   const [email, setEmail] = useState('');
@@ -23,6 +24,16 @@ const LoginPage = () => {
       toast.error('Login gagal. Periksa email dan password Anda.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    try {
+      const link = await getForgotPasswordLink();
+      window.open(link, '_blank');
+    } catch (error) {
+      toast.error('Gagal membuka link WhatsApp');
     }
   };
 
@@ -86,6 +97,9 @@ const LoginPage = () => {
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
+              </div>
+              <div className="flex justify-end mt-2">
+                <a href="#" onClick={handleForgotPassword} className="text-sm text-[hsl(var(--primary))] hover:underline font-medium">Lupa Password?</a>
               </div>
             </div>
 

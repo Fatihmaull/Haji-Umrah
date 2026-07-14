@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
+import { getForgotPasswordLink } from '@/lib/whatsappService';
 
 const AdminLoginPage = () => {
   const [email, setEmail] = useState('');
@@ -46,6 +47,16 @@ const AdminLoginPage = () => {
     }
   };
 
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    try {
+      const link = await getForgotPasswordLink();
+      window.open(link, '_blank');
+    } catch (error) {
+      toast.error('Gagal membuka link WhatsApp');
+    }
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[hsl(var(--admin-primary))] to-blue-900 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8 bg-white p-10 rounded-3xl shadow-2xl border border-gray-100">
@@ -81,7 +92,10 @@ const AdminLoginPage = () => {
               {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+              <div className="flex justify-between items-center mb-1">
+                <label className="block text-sm font-medium text-gray-700">Password</label>
+                <a href="#" onClick={handleForgotPassword} className="text-sm text-blue-600 hover:underline font-medium">Lupa Password?</a>
+              </div>
               <input
                 type="password"
                 value={password}
