@@ -1,7 +1,16 @@
 const crypto = require('crypto');
 
-const keySecret = process.env.ENCRYPTION_KEY || 'haji-umrah-secret-key-12345';
-const ENCRYPTION_KEY = crypto.scryptSync(keySecret, 'salt-haji-umrah', 32); 
+// Wajib di-set via environment. Tidak ada fallback hardcoded — kalau kosong,
+// enkripsi NIK/KTP jadi ilusi (bisa didekripsi siapa pun yang punya source code).
+const keySecret = process.env.ENCRYPTION_KEY;
+if (!keySecret) {
+  throw new Error('FATAL: ENCRYPTION_KEY tidak di-set. Set variabel environment ENCRYPTION_KEY (minimal 16 karakter) sebelum menjalankan server.');
+}
+if (keySecret.length < 16) {
+  throw new Error('FATAL: ENCRYPTION_KEY terlalu pendek. Gunakan minimal 16 karakter (disarankan 32).');
+}
+// Salt tetap konstan agar data lama tetap bisa didekripsi; JANGAN diubah di production.
+const ENCRYPTION_KEY = crypto.scryptSync(keySecret, 'salt-haji-umrah', 32);
 const ALGORITHM = 'aes-256-cbc';
 const IV_LENGTH = 16;
 

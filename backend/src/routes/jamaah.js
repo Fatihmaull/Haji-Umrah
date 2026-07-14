@@ -96,6 +96,28 @@ router.post('/register', (req, res) => {
                  </ul>`
               );
 
+              // In-App Notification (Notifikasi Sistem)
+              // Notifikasi untuk Operasional/Admin
+              const adminNotifId = crypto.randomUUID();
+              db.run(`
+                INSERT INTO nwh_notifications (id, role, title, message, type, link)
+                VALUES (?, ?, ?, ?, ?, ?)
+              `, [adminNotifId, 'operasional', 'Jamaah Baru Mendaftar', `Jamaah ${full_name} (${generatedNup}) baru saja mendaftar.`, 'info', `/admin/jamaah`]);
+
+              // Notifikasi untuk Agen (jika via referral)
+              if (agentId) {
+                // Cari user_id dari nwh_agents untuk dikirim notifikasi
+                db.get('SELECT user_id FROM nwh_agents WHERE id = ?', [agentId], (err, agentRow) => {
+                  if (agentRow && agentRow.user_id) {
+                    const agentNotifId = crypto.randomUUID();
+                    db.run(`
+                      INSERT INTO nwh_notifications (id, user_id, title, message, type, link)
+                      VALUES (?, ?, ?, ?, ?, ?)
+                    `, [agentNotifId, agentRow.user_id, 'Prospek Jamaah Baru', `Jamaah ${full_name} mendaftar menggunakan referral Anda.`, 'success', `/jamaah-dashboard`]);
+                  }
+                });
+              }
+
               return res.status(201).json({
                 message: 'Pendaftaran Anda berhasil disimpan! Tim operasional kami akan segera menghubungi Anda.',
                 jamaah_id: jamaahId,
@@ -130,7 +152,7 @@ router.post('/register', (req, res) => {
  * @route GET /api/jamaah/list
  * @desc Mendapatkan seluruh daftar jamaah (Hanya untuk Super Admin, Operasional, Finance)
  */
-router.get('/list', authenticateToken, authorizeRoles(['super_admin', 'operasional', 'finance']), (req, res) => {
+router.get('/list', authenticateToken, authorizeRoles(['super_admin', 'admin', 'operasional', 'finance']), (req, res) => {
   const query = `
     SELECT j.*, j.nama as full_name, j.telepon as phone_number, j.nik as identity_number,
            a.referral_code, u.full_name as agent_name 
@@ -273,7 +295,7 @@ router.put('/agents/:id/kyc-verify', authenticateToken, authorizeRoles(['super_a
  * @route GET /api/jamaah/agents/list
  * @desc Mendapatkan seluruh daftar agen untuk panel Admin (Hanya Super Admin, Operasional, Finance)
  */
-router.get('/agents/list', authenticateToken, authorizeRoles(['super_admin', 'operasional', 'finance']), (req, res) => {
+router.get('/agents/list', authenticateToken, authorizeRoles(['super_admin', 'admin', 'operasional', 'finance']), (req, res) => {
   const query = `
     SELECT a.*, u.full_name, u.email, 
       (SELECT COUNT(*) FROM nwh_jamaah WHERE agen_id = a.id) as total_leads,
@@ -285,10 +307,24 @@ router.get('/agents/list', authenticateToken, authorizeRoles(['super_admin', 'op
 
   db.all(query, [], (err, rows) => {
     if (err) return res.status(500).json({ message: 'Database error', error: err.message });
-    const processedRows = rows.map(row => ({
-      ...row,
-      identity_number: decrypt(row.ktp)
-    }));
+    const processedRows = rows.map(row => {
+      let decryptedId = row.ktp ? decrypt(row.ktp) : null;
+      let maskedId = null;
+
+      if (decryptedId) {
+        if (decryptedId.length > 6) {
+          maskedId = decryptedId.slice(0, 6) + '*'.repeat(decryptedId.length - 10) + decryptedId.slice(-4);
+        } else {
+          maskedId = '******';
+        }
+      }
+
+      return {
+        ...row,
+        identity_number: (req.user.role === 'super_admin' || req.user.role === 'operasional') ? decryptedId : maskedId,
+        identity_number_masked: maskedId
+      };
+    });
     return res.json(processedRows);
   });
 });

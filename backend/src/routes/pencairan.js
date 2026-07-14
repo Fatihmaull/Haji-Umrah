@@ -49,47 +49,47 @@ router.post('/request', authenticateToken, authorizeRoles(['agent']), (req, res)
 
             const requestId = crypto.randomUUID();
 
-            db.serialize(() => {
-              db.run('BEGIN TRANSACTION');
-
-              // 1. Catat ke nwh_komisi_pencairan_history
-              db.run(
-                `INSERT INTO nwh_komisi_pencairan_history 
-                  (id, agen_id, nama_agent, nama_bank, atas_nama, nominal_komisi, status, catatan, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, 'Menunggu', 'Pengajuan pencairan oleh agen', ?, ?)`,
-                [requestId, agenId, agent.nama, agent.nama_bank, agent.atas_nama, totalNominal, now, now],
-                (hErr) => {
-                  if (hErr) {
-                    db.run('ROLLBACK');
-                    return res.status(500).json({ message: 'Gagal mencatat request', error: hErr.message });
+            // Atomisitas dijamin oleh UNIQUE partial index (status='Menunggu' per agen),
+            // BUKAN oleh transaksi manual — BEGIN/COMMIT pada koneksi bersama bisa bentrok
+            // ("cannot start a transaction within a transaction") saat request konkuren.
+            // 1. Catat pengajuan. Bila agen sudah punya pengajuan 'Menunggu', INSERT ini
+            //    ditolak unique index → 400.
+            db.run(
+              `INSERT INTO nwh_komisi_pencairan_history
+                (id, agen_id, nama_agent, nama_bank, atas_nama, nominal_komisi, status, catatan, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, 'Menunggu', 'Pengajuan pencairan oleh agen', ?, ?)`,
+              [requestId, agenId, agent.nama, agent.nama_bank, agent.atas_nama, totalNominal, now, now],
+              (hErr) => {
+                if (hErr) {
+                  if (/UNIQUE constraint/i.test(hErr.message)) {
+                    return res.status(400).json({ message: 'Anda masih memiliki pengajuan pencairan yang sedang diproses.' });
                   }
-
-                  // 2. Update status komisi terkait
-                  db.run(
-                    `UPDATE nwh_komisi 
-                     SET status_pencairan = 'Menunggu Persetujuan', updated_at = ?
-                     WHERE agen_id = ? AND (status_pencairan = 'Belum Dicairkan' OR status_pencairan IS NULL)`,
-                    [now, agenId],
-                    (uErr) => {
-                      if (uErr) {
-                        db.run('ROLLBACK');
-                        return res.status(500).json({ message: 'Gagal update status komisi', error: uErr.message });
-                      }
-
-                      db.run('COMMIT');
-
-                      logAudit(userId, 'WD_REQUEST', `Agen mengajukan pencairan Rp ${totalNominal}`, req.ip);
-                      
-                      return res.json({
-                        message: 'Pengajuan pencairan berhasil dibuat dan menunggu persetujuan.',
-                        request_id: requestId,
-                        total_nominal: totalNominal
-                      });
-                    }
-                  );
+                  return res.status(500).json({ message: 'Gagal mencatat request', error: hErr.message });
                 }
-              );
-            });
+
+                // 2. Tautkan komisi ke request ini (pencairan_id) agar approval hanya
+                //    memproses komisi milik request spesifik, bukan blanket semua.
+                db.run(
+                  `UPDATE nwh_komisi
+                   SET status_pencairan = 'Menunggu Persetujuan', pencairan_id = ?, updated_at = ?
+                   WHERE agen_id = ? AND (status_pencairan = 'Belum Dicairkan' OR status_pencairan IS NULL)`,
+                  [requestId, now, agenId],
+                  (uErr) => {
+                    if (uErr) {
+                      return res.status(500).json({ message: 'Gagal update status komisi', error: uErr.message });
+                    }
+
+                    logAudit(userId, 'WD_REQUEST', `Agen mengajukan pencairan Rp ${totalNominal}`, req.ip);
+
+                    return res.json({
+                      message: 'Pengajuan pencairan berhasil dibuat dan menunggu persetujuan.',
+                      request_id: requestId,
+                      total_nominal: totalNominal
+                    });
+                  }
+                );
+              }
+            );
           }
         );
       }
@@ -172,12 +172,14 @@ router.patch('/:id/approve', authenticateToken, authorizeRoles(['admin', 'super_
             return res.status(500).json({ message: 'Gagal update request', error: hErr.message });
           }
 
-          // 2. Update status komisi terkait
+          // 2. Update HANYA komisi yang tertaut ke request ini (pencairan_id),
+          //    bukan blanket semua komisi 'Menunggu Persetujuan' milik agen.
+          //    Saat reject, lepaskan tautan (pencairan_id = NULL) agar bisa diajukan ulang.
           db.run(
-            `UPDATE nwh_komisi 
-             SET status_pencairan = ?, status = ?, tanggal_pencairan = ?, updated_at = ?
-             WHERE agen_id = ? AND status_pencairan = 'Menunggu Persetujuan'`,
-            [komisiStatus, komisiPayoutStatus, action === 'approve' ? now : null, now, request.agen_id],
+            `UPDATE nwh_komisi
+             SET status_pencairan = ?, status = ?, tanggal_pencairan = ?, pencairan_id = ?, updated_at = ?
+             WHERE agen_id = ? AND pencairan_id = ?`,
+            [komisiStatus, komisiPayoutStatus, action === 'approve' ? now : null, action === 'approve' ? id : null, now, request.agen_id, id],
             (uErr) => {
               if (uErr) {
                 db.run('ROLLBACK');

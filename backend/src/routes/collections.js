@@ -1,15 +1,16 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, signToken } = require('../middleware/auth');
+const { access, stripSensitive, filterWritableFields, OWNED_AGEN } = require('./collectionPolicy');
 const { sendNotification } = require('../utils/emailService');
 
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-// Ensure uploads folder exists in backend root
-const uploadsDir = path.join(__dirname, '../../uploads');
+// Ensure uploads folder exists
+const uploadsDir = process.env.UPLOADS_DIR ? path.resolve(process.env.UPLOADS_DIR) : path.join(__dirname, '../../uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
@@ -186,6 +187,15 @@ function parseFilter(filterStr, cols) {
   return { sql: '', params: [] };
 }
 
+// Gabungkan klausa filter user dengan klausa ownership (isolasi data per-role).
+function combineWhere(baseClause, baseParams, ownership) {
+  if (!ownership) return { clause: baseClause, params: baseParams };
+  if (baseClause) {
+    return { clause: `${baseClause} AND (${ownership.sql})`, params: [...baseParams, ...ownership.params] };
+  }
+  return { clause: ` WHERE ${ownership.sql}`, params: [...ownership.params] };
+}
+
 // Bentuk record ala PocketBase
 function toRecord(row, col) {
   if (!row) return row;
@@ -231,7 +241,9 @@ function toRecord(row, col) {
     record.flyer = row.flyer || '';
   }
 
-  return record;
+  // Buang kolom sensitif (password_hash, temp_password, ktp/nik ciphertext) dari
+  // SETIAP response proxy generik — termasuk record hasil ?expand=.
+  return stripSensitive(record);
 }
 
 // ------------------------------------------------------------------
@@ -276,12 +288,9 @@ router.post('/users/auth-with-password', (req, res) => {
             return res.status(403).json({ message: 'Profil kemitraan agen Anda tidak ditemukan.' });
           }
 
-          const jwt = require('jsonwebtoken');
           // Include agent_id (nwh_agents.id) in JWT so data isolation filters work
-          const token = jwt.sign(
-            { userId: user.id, email: user.email, role: user.role, agent_id: agent.id },
-            process.env.JWT_SECRET || 'haji-umrah-jwt-secret-98765',
-            { expiresIn: '7d' }
+          const token = signToken(
+            { id: user.id, email: user.email, role: user.role, agent_id: agent.id }
           );
 
           res.json({
@@ -299,12 +308,31 @@ router.post('/users/auth-with-password', (req, res) => {
             token
           });
         });
+      } else if (user.role === 'jamaah') {
+        // Sertakan jamaah_id agar filter kepemilikan data jamaah berfungsi
+        db.get('SELECT id FROM nwh_jamaah WHERE user_id = ?', [user.id], (jErr, jamaah) => {
+          if (jErr) return res.status(500).json({ message: jErr.message });
+          const token = signToken(
+            { id: user.id, email: user.email, role: user.role, jamaah_id: jamaah ? jamaah.id : null }
+          );
+          res.json({
+            record: {
+              id: user.id,
+              email: user.email,
+              created: new Date().toISOString(),
+              updated: new Date().toISOString(),
+              collectionId: 'users',
+              collectionName: 'users',
+              nama: user.full_name,
+              role: user.role,
+              jamaah_id: jamaah ? jamaah.id : null
+            },
+            token
+          });
+        });
       } else {
-        const jwt = require('jsonwebtoken');
-        const token = jwt.sign(
-          { userId: user.id, email: user.email, role: user.role },
-          process.env.JWT_SECRET || 'haji-umrah-jwt-secret-98765',
-          { expiresIn: '7d' }
+        const token = signToken(
+          { id: user.id, email: user.email, role: user.role }
         );
 
         res.json({
@@ -327,8 +355,7 @@ router.post('/users/auth-with-password', (req, res) => {
 
 // POST /api/collections/users/auth-refresh
 router.post('/users/auth-refresh', authenticateToken, (req, res) => {
-  const jwt = require('jsonwebtoken');
-  const { userId } = req.user;
+  const userId = req.user.id;
 
   db.get(
     'SELECT id, email, full_name, role FROM users WHERE id = ?',
@@ -337,11 +364,9 @@ router.post('/users/auth-refresh', authenticateToken, (req, res) => {
       if (err || !user) return res.status(401).json({ message: 'User tidak ditemukan' });
 
       if (user.role === 'agent') {
-        db.get('SELECT referral_code FROM nwh_agents WHERE user_id = ?', [user.id], (err, agent) => {
-          const newToken = jwt.sign(
-            { userId: user.id, email: user.email, role: user.role },
-            process.env.JWT_SECRET || 'haji-umrah-jwt-secret-98765',
-            { expiresIn: '7d' }
+        db.get('SELECT id, referral_code FROM nwh_agents WHERE user_id = ?', [user.id], (err, agent) => {
+          const newToken = signToken(
+            { id: user.id, email: user.email, role: user.role, agent_id: agent ? agent.id : null }
           );
 
           res.json({
@@ -359,11 +384,29 @@ router.post('/users/auth-refresh', authenticateToken, (req, res) => {
             token: newToken
           });
         });
+      } else if (user.role === 'jamaah') {
+        db.get('SELECT id FROM nwh_jamaah WHERE user_id = ?', [user.id], (jErr, jamaah) => {
+          const newToken = signToken(
+            { id: user.id, email: user.email, role: user.role, jamaah_id: jamaah ? jamaah.id : null }
+          );
+          res.json({
+            record: {
+              id: user.id,
+              email: user.email,
+              created: new Date().toISOString(),
+              updated: new Date().toISOString(),
+              collectionId: 'users',
+              collectionName: 'users',
+              nama: user.full_name,
+              role: user.role,
+              jamaah_id: jamaah ? jamaah.id : null
+            },
+            token: newToken
+          });
+        });
       } else {
-        const newToken = jwt.sign(
-          { userId: user.id, email: user.email, role: user.role },
-          process.env.JWT_SECRET || 'haji-umrah-jwt-secret-98765',
-          { expiresIn: '7d' }
+        const newToken = signToken(
+          { id: user.id, email: user.email, role: user.role }
         );
 
         res.json({
@@ -396,20 +439,20 @@ router.get('/:col/records', (req, res) => {
   const { page = 1, perPage = 50, sort, expand, filter } = req.query;
 
   const handleRequest = () => {
-    isAllowed(col, (ok) => {
-      if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
+    isAllowed(col, (tableOk) => {
+      if (!tableOk) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
+
+      // Kebijakan akses per-role (kecuali koleksi baca-publik) + filter kepemilikan.
+      let ownership = null;
+      if (!PUBLIC_READ_COLLECTIONS.has(col)) {
+        const decision = access(col, 'list', req.user);
+        if (!decision.ok) return res.status(decision.status).json({ message: decision.message });
+        ownership = decision.ownership;
+      }
 
       getColumns(col, (cols) => {
-        // Parse filter parameter and enforce data isolation for Agent role
-        let targetFilter = filter;
-        if (req.user && req.user.role === 'agent') {
-          const agentId = req.user.agent_id;
-          if (['nwh_jamaah', 'nwh_komisi', 'prospek_akad', 'nwh_pembayaran'].includes(col)) {
-            targetFilter = filter ? `(${filter}) && agen_id = "${agentId}"` : `agen_id = "${agentId}"`;
-          }
-        }
-        
-        const { sql: filterClause, params: filterParams } = parseFilter(targetFilter, cols);
+        const { sql: filterClause, params: filterParams } = parseFilter(filter, cols);
+        const { clause: whereClause, params: whereParams } = combineWhere(filterClause, filterParams, ownership);
 
         // Sort: dukung "-field"/"field", map created/updated, abaikan kolom yang tak ada
         let orderClause = '';
@@ -432,12 +475,12 @@ router.get('/:col/records', (req, res) => {
         const pageNum = Math.max(1, parseInt(page) || 1);
         const offset = (pageNum - 1) * per;
 
-        const query = `SELECT * FROM ${col}${filterClause}${orderClause} LIMIT ${per} OFFSET ${offset}`;
-        db.all(query, filterParams, (err, rows) => {
+        const query = `SELECT * FROM ${col}${whereClause}${orderClause} LIMIT ${per} OFFSET ${offset}`;
+        db.all(query, whereParams, (err, rows) => {
           if (err) return res.status(500).json({ message: err.message });
 
           expandRows(rows, expand, (expandedRows) => {
-            db.get(`SELECT COUNT(*) as total FROM ${col}${filterClause}`, filterParams, (cErr, cRow) => {
+            db.get(`SELECT COUNT(*) as total FROM ${col}${whereClause}`, whereParams, (cErr, cRow) => {
               const total = cRow ? cRow.total : expandedRows.length;
               res.json({
                 page: pageNum,
@@ -465,21 +508,26 @@ router.get('/:col/records/:id', (req, res) => {
   const { col, id } = req.params;
 
   const handleRequest = () => {
-    isAllowed(col, (ok) => {
-      if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
+    isAllowed(col, (tableOk) => {
+      if (!tableOk) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
+
+      let ownership = null;
+      if (!PUBLIC_READ_COLLECTIONS.has(col)) {
+        const decision = access(col, 'view', req.user);
+        if (!decision.ok) return res.status(decision.status).json({ message: decision.message });
+        ownership = decision.ownership;
+      }
+
       db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (err, row) => {
         if (err) return res.status(500).json({ message: err.message });
         if (!row) return res.status(404).json({ message: 'Record tidak ditemukan' });
 
-        // Security check for Agent role
-        if (req.user && req.user.role === 'agent') {
-          const agentId = req.user.agent_id;
-          if (['nwh_jamaah', 'nwh_komisi', 'prospek_akad', 'nwh_pembayaran'].includes(col) && row.agen_id !== agentId) {
-            return res.status(403).json({ message: 'Akses ditolak: Data ini bukan milik Anda.' });
-          }
-        }
-
-        res.json(toRecord(row, col));
+        // Verifikasi kepemilikan untuk role non-admin.
+        if (!ownership) return res.json(toRecord(row, col));
+        ownership.verify(row, (owned) => {
+          if (!owned) return res.status(403).json({ message: 'Akses ditolak: Data ini bukan milik Anda.' });
+          res.json(toRecord(row, col));
+        });
       });
     });
   };
@@ -497,13 +545,23 @@ router.post('/:col/records', uploadMiddleware, (req, res) => {
   const data = req.body || {};
 
   const handleRequest = () => {
-    isAllowed(col, (ok) => {
-      if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
+    isAllowed(col, (tableOk) => {
+      if (!tableOk) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
+
+      // Kebijakan akses: siapa yang boleh membuat record di koleksi ini.
+      const decision = access(col, 'create', req.user);
+      if (!decision.ok) return res.status(decision.status).json({ message: decision.message });
 
       getColumns(col, (cols) => {
         const crypto = require('crypto');
         const id = data.id || crypto.randomUUID();
         const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
+
+        // Buang field terlindungi untuk role non-admin (mis. status_pembayaran, nominal).
+        const { updates: cleanData, removed } = filterWritableFields(col, data, req.user);
+        if (removed.length) {
+          Object.keys(data).forEach(k => { if (removed.includes(k)) delete data[k]; });
+        }
 
         // Map incoming fields to database columns
         if (col === 'nwh_settings') {
@@ -512,6 +570,13 @@ router.post('/:col/records', uploadMiddleware, (req, res) => {
         }
         if (data.agent_id !== undefined && cols.includes('agen_id')) {
           data.agen_id = data.agent_id;
+        }
+
+        // Paksa kepemilikan pada pembuatan record oleh agen (tidak bisa atas nama agen lain).
+        if (req.user && req.user.role === 'agent') {
+          if (OWNED_AGEN.has(col) && cols.includes('agen_id')) {
+            data.agen_id = req.user.agent_id;
+          }
         }
         if (col === 'nwh_agents') {
           if (data.phone !== undefined && cols.includes('telepon')) {
@@ -697,24 +762,22 @@ router.patch('/:col/records/:id', authenticateToken, uploadMiddleware, (req, res
   const { col, id } = req.params;
   const updates = req.body || {};
 
-  isAllowed(col, (ok) => {
-    if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
+  isAllowed(col, (tableOk) => {
+    if (!tableOk) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
+
+    // Kebijakan akses per-role untuk operasi update.
+    const decision = access(col, 'update', req.user);
+    if (!decision.ok) return res.status(decision.status).json({ message: decision.message });
 
     db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (err, row) => {
       if (err || !row) return res.status(404).json({ message: 'Record tidak ditemukan' });
 
-      // Security check for Agent role
-      if (req.user && req.user.role === 'agent') {
-        const agentId = req.user.agent_id;
-        if (['nwh_jamaah', 'nwh_komisi', 'prospek_akad', 'nwh_pembayaran'].includes(col) && row.agen_id !== agentId) {
-          return res.status(403).json({ message: 'Akses ditolak: Anda tidak memiliki wewenang untuk mengubah data ini.' });
-        }
-        if (updates.agen_id !== undefined && updates.agen_id !== agentId) {
-          return res.status(403).json({ message: 'Akses ditolak: Anda tidak dapat mengubah kepemilikan agen.' });
-        }
-      }
-
+      const proceed = () => {
       getColumns(col, (cols) => {
+      // Buang field terlindungi untuk role non-admin (role, status_pembayaran, fee_percentage, dll).
+      const { removed } = filterWritableFields(col, updates, req.user);
+      removed.forEach((k) => { delete updates[k]; });
+
       // Map incoming fields to database columns
       if (col === 'nwh_settings') {
         if (updates.setting_key !== undefined) updates.key = updates.setting_key;
@@ -727,9 +790,8 @@ router.patch('/:col/records/:id', authenticateToken, uploadMiddleware, (req, res
         if (updates.phone !== undefined && cols.includes('telepon')) {
           updates.telepon = updates.phone;
         }
-        if (updates.password !== undefined && updates.password.trim() !== '') {
-          updates.temp_password = updates.password;
-        }
+        // (M4) Password TIDAK lagi disimpan plaintext di temp_password.
+        // Sinkronisasi ke users.password_hash (di-hash) ditangani di blok bawah.
       }
 
       const fields = Object.keys(updates).filter(k => k !== 'id' && cols.includes(k));
@@ -824,8 +886,16 @@ router.patch('/:col/records/:id', authenticateToken, uploadMiddleware, (req, res
         }
       });
     });
+      };
+
+      // Verifikasi kepemilikan (non-admin) sebelum mengeksekusi update.
+      if (!decision.ownership) return proceed();
+      decision.ownership.verify(row, (owned) => {
+        if (!owned) return res.status(403).json({ message: 'Akses ditolak: Anda tidak memiliki wewenang untuk mengubah data ini.' });
+        proceed();
+      });
+    });
   });
-});
 });
 
 // Helper function to handle payment side effects (Booking Fee & Logistik Threshold)
@@ -1069,28 +1139,32 @@ function getBillingPeriod() {
 // DELETE
 router.delete('/:col/records/:id', authenticateToken, (req, res) => {
   const { col, id } = req.params;
-  isAllowed(col, (ok) => {
-    if (!ok) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
+  isAllowed(col, (tableOk) => {
+    if (!tableOk) return res.status(404).json({ message: `Koleksi '${col}' tidak ditemukan` });
 
     if (col === 'nwh_paket') {
       return res.status(400).json({ message: 'Paket tidak dapat dihapus untuk menjaga data audit, silakan ubah status paket menjadi suspended.' });
     }
 
+    const decision = access(col, 'delete', req.user);
+    if (!decision.ok) return res.status(decision.status).json({ message: decision.message });
+
     db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (err, row) => {
       if (err || !row) return res.status(404).json({ message: 'Record tidak ditemukan' });
 
-      // Security check for Agent role
-      if (req.user && req.user.role === 'agent') {
-        const agentId = req.user.agent_id;
-        if (['nwh_jamaah', 'nwh_komisi', 'prospek_akad', 'nwh_pembayaran'].includes(col) && row.agen_id !== agentId) {
-          return res.status(403).json({ message: 'Akses ditolak: Anda tidak memiliki wewenang untuk menghapus data ini.' });
-        }
-      }
+      const doDelete = () => {
+        db.run(`DELETE FROM ${col} WHERE id = ?`, [id], function (err) {
+          if (err) return res.status(500).json({ message: err.message });
+          if (this.changes === 0) return res.status(404).json({ message: 'Record tidak ditemukan' });
+          res.json({ id });
+        });
+      };
 
-      db.run(`DELETE FROM ${col} WHERE id = ?`, [id], function (err) {
-        if (err) return res.status(500).json({ message: err.message });
-        if (this.changes === 0) return res.status(404).json({ message: 'Record tidak ditemukan' });
-        res.json({ id });
+      // Verifikasi kepemilikan untuk role non-admin sebelum menghapus.
+      if (!decision.ownership) return doDelete();
+      decision.ownership.verify(row, (owned) => {
+        if (!owned) return res.status(403).json({ message: 'Akses ditolak: Anda tidak memiliki wewenang untuk menghapus data ini.' });
+        doDelete();
       });
     });
   });

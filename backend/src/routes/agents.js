@@ -102,7 +102,11 @@ router.post('/kyc', authenticateToken, authorizeRoles(['agent']), (req, res) => 
         return res.status(500).json({ message: 'Gagal memperbarui data KYC', error: err.message });
       }
 
-      logAudit(userId, 'AGENT_KYC_SUBMIT', `Agen mengupload dokumen KYC. No Identitas: ${identity_number}`, ip);
+      // (L1) Jangan tulis NIK plaintext ke audit log (PII permanen tak terenkripsi).
+      const maskedId = identity_number.length > 6
+        ? identity_number.slice(0, 4) + '****' + identity_number.slice(-2)
+        : '******';
+      logAudit(userId, 'AGENT_KYC_SUBMIT', `Agen mengupload dokumen KYC. No Identitas: ${maskedId}`, ip);
 
       return res.json({
         message: 'Pengajuan KYC berhasil dikirim! Status akun Anda kembali ke Peninjauan (Pending).',
@@ -110,6 +114,46 @@ router.post('/kyc', authenticateToken, authorizeRoles(['agent']), (req, res) => 
       });
     }
   );
+});
+
+/**
+ * @route GET /api/agents/leaderboard
+ * @desc Mendapatkan data klasemen agen dengan total komisi, jamaah, akad, dan poin
+ */
+router.get('/leaderboard', authenticateToken, (req, res) => {
+  const query = `
+    SELECT 
+      a.id,
+      a.nama,
+      COALESCE(SUM(k.nominal_komisi), 0) as komisi,
+      (SELECT COUNT(*) FROM nwh_jamaah j WHERE j.agen_id = a.id) as jamaah,
+      (SELECT COUNT(*) FROM nwh_jamaah j WHERE j.agen_id = a.id AND j.status = 'closed') as akad,
+      COALESCE(o.total_omzet, 0) as total_omzet,
+      (COALESCE(o.total_omzet, 0) / 1000000) as point_reward,
+      0 as growth -- Growth bisa dihitung lebih lanjut jika diperlukan
+    FROM nwh_agents a
+    LEFT JOIN nwh_komisi k ON a.id = k.agen_id
+    LEFT JOIN nwh_agen_omzet o ON a.id = o.agen_id
+    WHERE a.status != 'inactive'
+    GROUP BY a.id
+    ORDER BY komisi DESC, point_reward DESC
+  `;
+
+  db.all(query, [], (err, rows) => {
+    if (err) {
+      console.error('Error fetching leaderboard:', err);
+      return res.status(500).json({ message: 'Gagal mengambil data papan peringkat', error: err.message });
+    }
+    
+    // Calculate precise points by subtracting used points if needed, but for simplicity we'll just use total_omzet / 1jt
+    // Or we could fetch used points from nwh_reward_requests
+    const finalData = rows.map(r => ({
+      ...r,
+      point_reward: Math.floor(r.point_reward)
+    }));
+
+    res.json(finalData);
+  });
 });
 
 module.exports = router;

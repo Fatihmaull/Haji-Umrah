@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Search, Stethoscope, Baby, AlertTriangle, FileText, Accessibility } from 'lucide-react';
 import { toast } from 'sonner';
+import pb from '@/lib/pocketbaseClient.js';
 
-const API_BASE = 'http://localhost:5000/api';
+// (H5) Gunakan base URL dari env (bukan hardcoded localhost:5000 yang gagal di production).
+const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api';
 
 const ManifesMedisPage = () => {
   const [jamaahList, setJamaahList] = useState([]);
@@ -29,7 +31,7 @@ const ManifesMedisPage = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem('admin_token');
+      const token = pb.authStore.token;
       const res = await fetch(`${API_BASE}/collections/nwh_jamaah/records`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });

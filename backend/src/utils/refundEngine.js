@@ -46,8 +46,20 @@ function calculateRefund({ totalTerbayar, tanggalKeberangkatan, tanggalRequest, 
     hariSebelumBerangkat = Math.floor((tglBerangkat - tglRequest) / msPerDay);
   }
 
+  // (L2) Tanpa tanggal keberangkatan, JANGAN otomatis pakai bracket termurah
+  // (potongan 10% / refund ~90%). Tandai untuk review manual admin — nominal
+  // final ditentukan setelah admin memverifikasi tanggal keberangkatan.
+  if (hariSebelumBerangkat === null) {
+    return {
+      jumlahRefund: 0,
+      persentase: 0,
+      alasan: 'Tanggal keberangkatan tidak tersedia — pengajuan memerlukan review manual admin sebelum nominal ditentukan.',
+      kategori: 'PERLU_REVIEW_MANUAL',
+    };
+  }
+
   // Skenario 3: > 30 hari sebelum keberangkatan → Potongan Admin 10% + Logistik
-  if (hariSebelumBerangkat === null || hariSebelumBerangkat > 30) {
+  if (hariSebelumBerangkat > 30) {
     let potongan = 0;
     let alasanArr = [];
     

@@ -16,6 +16,9 @@ if (isSmtpConfigured) {
       pass: process.env.SMTP_PASS,
     },
   });
+  console.log('[EmailService] SMTP terkonfigurasi — email notifikasi & reset password aktif.');
+} else {
+  console.warn('[EmailService] SMTP BELUM dikonfigurasi. Fitur email (forgot-password, notifikasi) tidak akan mengirim email sampai SMTP_HOST/USER/PASS di-set.');
 }
 
 /**
@@ -117,14 +120,18 @@ async function sendEmail(to, subject, htmlBody) {
     if (transporter) {
       await transporter.sendMail(mailOptions);
       console.log(`[EmailService] Email sent successfully to: ${to}`);
+      return true;
     } else {
-      console.log(`[EmailService LOG MOCK] Sending direct email:`);
-      console.log(`To: ${to}`);
-      console.log(`Subject: ${subject}`);
-      console.log(`Body: ${htmlBody}`);
+      // (Memo 6) SMTP belum dikonfigurasi → email TIDAK benar-benar terkirim.
+      // Jangan "sukses diam-diam" — beri peringatan jelas (mis. link reset password
+      // tidak akan sampai ke user sampai SMTP_* di-set di environment).
+      console.warn('[EmailService] SMTP BELUM DIKONFIGURASI (SMTP_HOST/USER/PASS kosong). Email TIDAK terkirim:');
+      console.warn(`  To: ${to} | Subject: ${subject}`);
+      return false;
     }
   } catch (error) {
     console.error('[EmailService ERROR]', error);
+    return false;
   }
 }
 

@@ -21,18 +21,22 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext.jsx';
+import pb from '@/lib/pocketbaseClient.js';
 
 const API = import.meta.env.VITE_API_URL || '';
 
 const DashboardAgenPage = () => {
   const navigate = useNavigate();
-  const { currentUser, token } = useAuth();
+  const { currentUser } = useAuth();
   const [stats, setStats] = useState(null);
   const [recentJamaah, setRecentJamaah] = useState([]);
   const [loading, setLoading] = useState(true);
   const [referralCode, setReferralCode] = useState(currentUser?.referral_code || '');
 
   useEffect(() => {
+    // (H2) Token JWT ada di pb.authStore.token, bukan di useAuth() — sebelumnya
+    // `token` selalu undefined sehingga fetchData tak pernah jalan (dashboard kosong).
+    const token = pb.authStore.token;
     const headers = { Authorization: `Bearer ${token}` };
 
     const fetchData = async () => {
@@ -74,7 +78,9 @@ const DashboardAgenPage = () => {
 
         setRecentJamaah(jamaahItems.slice(0, 5));
       } catch (e) {
+        // (Memo 2) Bedakan "gagal memuat" dari "data kosong" — beri sinyal jelas ke user.
         console.error('Dashboard fetch error:', e);
+        toast.error('Gagal memuat data dashboard. Periksa koneksi Anda lalu muat ulang.');
       } finally {
         setLoading(false);
       }
@@ -82,14 +88,13 @@ const DashboardAgenPage = () => {
 
     if (token) fetchData();
     else setLoading(false);
-  }, [token]);
+  }, [currentUser?.id]);
 
   const menuItems = [
     { title: 'Manajemen Jamaah', description: 'Data & status jamaah Anda', icon: Users, path: '/manajemen-jamaah', color: 'from-emerald-500 to-teal-600' },
     { title: 'Progress Komisi', description: 'Estimasi & riwayat pencairan', icon: TrendingUp, path: '/komisi-finance', color: 'from-blue-500 to-indigo-600' },
     { title: 'Capaian Sales', description: 'Laporan penjualan & performa', icon: BarChart3, path: '/capaian-sales', color: 'from-violet-500 to-purple-600' },
     { title: 'Prospek & Akad', description: 'Kelola pipeline calon jamaah', icon: Target, path: '/prospek-akad', color: 'from-orange-500 to-amber-600' },
-    { title: 'Kunjungan Site', description: 'Laporan tatap muka prospek', icon: MapPin, path: '/kunjungan-site', color: 'from-pink-500 to-rose-600' },
     { title: 'Manajemen Pembayaran', description: 'Status & tagihan jamaah', icon: DollarSign, path: '/manajemen-pembayaran', color: 'from-cyan-500 to-sky-600' },
     { title: 'Simulasi Angsuran', description: 'Hitung cicilan paket umrah', icon: Calculator, path: '/simulasi-angsuran', color: 'from-lime-500 to-green-600' },
     { title: 'Request Refund', description: 'Pengajuan pembatalan jamaah', icon: AlertCircle, path: '/request-refund', color: 'from-red-500 to-rose-700' },

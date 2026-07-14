@@ -33,6 +33,12 @@ const db = new sqlite3.Database(dbPath, (err) => {
   }
 });
 
+// Safety net: cegah error SQLite non-fatal (mis. statement tanpa callback saat
+// konkuren) memicu unhandled 'error' event yang bisa meng-crash proses.
+db.on('error', (e) => {
+  console.error('[DB ERROR]', e && e.message ? e.message : e);
+});
+
 function ensureNewColumnsExist(cb) {
   const columns = [
     { table: 'nwh_paket', column: 'brand', type: "TEXT DEFAULT 'NWH'" },
@@ -72,6 +78,8 @@ function ensureNewColumnsExist(cb) {
   });
 }
 
+const { runMigrations } = require('./migrations');
+
 function initializeSchema() {
   try {
     const schemaSql = fs.readFileSync(schemaPath, 'utf8');
@@ -81,7 +89,7 @@ function initializeSchema() {
       } else {
         console.log('Skema database berhasil diinisialisasi.');
         ensureNewColumnsExist(() => {
-          ensureDefaultUsersExist();
+          runMigrations(db).then(() => ensureDefaultUsersExist());
         });
       }
     });
@@ -101,13 +109,13 @@ function ensureMissingTablesExist() {
         console.log('Skema database di-ensure (missing tables created).');
       }
       ensureNewColumnsExist(() => {
-        ensureDefaultUsersExist();
+        runMigrations(db).then(() => ensureDefaultUsersExist());
       });
     });
   } catch (err) {
     console.error('Gagal ensure schema:', err.message);
     ensureNewColumnsExist(() => {
-      ensureDefaultUsersExist();
+      runMigrations(db).then(() => ensureDefaultUsersExist());
     });
   }
 }
@@ -116,28 +124,45 @@ function ensureDefaultUsersExist() {
   const bcrypt = require('bcryptjs');
   const crypto = require('crypto');
   const salt = bcrypt.genSaltSync(10);
+  const isProduction = process.env.NODE_ENV === 'production';
 
   db.serialize(() => {
     // 1. Super Admin
-    db.get('SELECT id FROM users WHERE email = ?', ['admin@haji-umrah.com'], (err, row) => {
-      if (!row) {
-        const adminId = crypto.randomUUID();
-        const hash = bcrypt.hashSync('admin123', salt);
-        db.run(
-          `INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, ?)`,
-          [adminId, 'admin@haji-umrah.com', hash, 'Super Admin Haji & Umrah', 'super_admin'],
-          (err) => {
-            if (!err) {
-              const auditId = crypto.randomUUID();
-              db.run(
-                `INSERT INTO audit_trails (id, user_id, action, details, ip_address) VALUES (?, ?, ?, ?, ?)`,
-                [auditId, adminId, 'INITIALIZE_SYSTEM', 'Sistem berhasil diinisialisasi dengan Super Admin default', '127.0.0.1']
-              );
+    // Di production: gunakan kredensial dari environment (SEED_ADMIN_*) bila diberikan;
+    // JANGAN pernah seed password default 'admin123' di production.
+    const adminEmail = isProduction
+      ? (process.env.SEED_ADMIN_EMAIL || null)
+      : 'admin@haji-umrah.com';
+    const adminPassword = isProduction
+      ? (process.env.SEED_ADMIN_PASSWORD || null)
+      : 'admin123';
+
+    if (adminEmail && adminPassword) {
+      db.get('SELECT id FROM users WHERE email = ?', [adminEmail], (err, row) => {
+        if (!row) {
+          const adminId = crypto.randomUUID();
+          const hash = bcrypt.hashSync(adminPassword, salt);
+          db.run(
+            `INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, ?)`,
+            [adminId, adminEmail, hash, 'Super Admin Haji & Umrah', 'super_admin'],
+            (err) => {
+              if (!err) {
+                const auditId = crypto.randomUUID();
+                db.run(
+                  `INSERT INTO audit_trails (id, user_id, action, details, ip_address) VALUES (?, ?, ?, ?, ?)`,
+                  [auditId, adminId, 'INITIALIZE_SYSTEM', 'Sistem berhasil diinisialisasi dengan Super Admin default', '127.0.0.1']
+                );
+              }
             }
-          }
-        );
-      }
-    });
+          );
+        }
+      });
+    } else if (isProduction) {
+      console.warn('[SEED] Production tanpa SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD — tidak ada super admin default yang dibuat. Set kredensial via environment.');
+    }
+
+    // Akun demo (ops/finance/agen) HANYA untuk non-production.
+    if (isProduction) return;
 
     // 2. Operasional
     db.get('SELECT id FROM users WHERE email = ?', ['ops@haji-umrah.com'], (err, row) => {

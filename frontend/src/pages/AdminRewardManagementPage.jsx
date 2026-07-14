@@ -64,6 +64,10 @@ const AdminRewardManagementPage = () => {
 
   const handleProcessRequest = async (id, status) => {
     if (!window.confirm(`Yakin ingin mengubah status menjadi ${status}?`)) return;
+    
+    // Optimistic Update untuk mencegah race condition
+    setRequests(prev => prev.map(r => r.id === id ? { ...r, status } : r));
+
     try {
       const res = await fetch(`/api/rewards/requests/${id}`, {
         method: 'PATCH',
@@ -76,10 +80,13 @@ const AdminRewardManagementPage = () => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Gagal');
       
-      toast.success(data.message);
+      toast.success(`Berhasil mengubah status menjadi ${status}`);
+      // Lakukan fetch data di background untuk rekonsiliasi
       fetchData();
     } catch (err) {
       toast.error(err.message);
+      // Rollback jika gagal (bisa dengan fetch ulang)
+      fetchData();
     }
   };
 

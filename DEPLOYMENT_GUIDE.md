@@ -115,8 +115,9 @@ Platform dirancang untuk mendukung dinamika multi-brand berdasarkan subdomain (m
 
 Sebelum platform resmi digunakan oleh client/publik, pastikan:
 
-- [ ] **Dual JWT Secret Diperbaiki**: Pastikan tidak ada fallback hardcoded `'secret123'` di route registrasi.
-- [ ] **Data Sensitif Terenkripsi**: Field NIK sudah terenkripsi dengan `ENCRYPTION_KEY` produksi yang aman.
+- [x] **JWT Secret tanpa fallback**: Fallback hardcoded sudah dihapus. `JWT_SECRET` kini WAJIB di-set — server menolak start bila kosong (`server.js` fail-fast). Pastikan `JWT_SECRET` produksi di-set di dashboard hosting.
+- [x] **ENCRYPTION_KEY tanpa fallback**: Fallback hardcoded dihapus; `ENCRYPTION_KEY` WAJIB (min. 16 karakter). Pastikan nilainya **sama** dengan yang dipakai saat data NIK lama dienkripsi, atau jalankan skrip re-enkripsi.
+- [x] **Seed demo diguard NODE_ENV**: Akun `admin123`/`finance123`/`ops123`/`jane@email.com` TIDAK lagi di-seed saat `NODE_ENV=production`. Untuk membuat super admin awal di production, set `SEED_ADMIN_EMAIL` & `SEED_ADMIN_PASSWORD`.
 - [ ] **CORS Diaktifkan**: `FRONTEND_URL` di env backend diisi dengan domain frontend produksi Anda secara tepat.
 - [ ] **Local Upload Dir Terproteksi**: Folder `/uploads/` di backend diberi hak akses read-only untuk publik.
-- [ ] **Hapus Seed Demo Data**: Pastikan database di production bersih dari user uji coba seperti `jane@email.com` sebelum launching.
+- [ ] **Verifikasi DB production tidak terkena bug constraint role**: Pastikan tabel `users` di DB production sudah memuat `'jamaah'` pada CHECK constraint (migrasi otomatis dijalankan saat boot — cek log).

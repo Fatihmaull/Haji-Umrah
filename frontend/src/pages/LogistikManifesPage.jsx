@@ -8,8 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Search, Package, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
+import pb from '@/lib/pocketbaseClient.js';
 
-const API_BASE = 'http://localhost:5000/api';
+// (H5) Gunakan base URL dari env (bukan hardcoded localhost:5000 yang gagal di production).
+const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api';
 const formatRp = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val || 0);
 const formatDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) : '-';
 
@@ -32,7 +34,7 @@ const LogistikManifesPage = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem('admin_token');
+      const token = pb.authStore.token;
       const res = await fetch(`${API_BASE}/collections/nwh_jamaah/records`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
@@ -56,7 +58,7 @@ const LogistikManifesPage = () => {
     if (!selectedJamaah) return;
     setIsUpdating(true);
     try {
-      const token = localStorage.getItem('admin_token');
+      const token = pb.authStore.token;
       const now = new Date().toISOString();
       const res = await fetch(`${API_BASE}/collections/nwh_jamaah/records/${selectedJamaah.id}`, {
         method: 'PATCH',

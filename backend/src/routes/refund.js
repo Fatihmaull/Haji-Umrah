@@ -77,18 +77,33 @@ router.post('/request', requireAuth, async (req, res) => {
     // Hitung total terbayar
     const totalTerbayar = await getTotalTerbayar(jamaah_id);
 
+    // (H7) Status visa diambil dari field tepercaya di DB, BUKAN dari body request.
+    // Hanya admin-tier yang boleh meng-override (mereka tahu status visa sebenarnya).
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin' || req.user.role === 'operasional' || req.user.role === 'finance';
+    const visaFromDb = jamaah.status_visa === 'Diterbitkan';
+    const visaFinal = isAdmin && typeof visa_sudah_diterbitkan === 'boolean'
+      ? visa_sudah_diterbitkan
+      : visaFromDb;
+
     // Kalkulasi refund engine
     const refundResult = calculateRefund({
       totalTerbayar,
       tanggalKeberangkatan: tanggal_keberangkatan || jamaah.tanggal_keberangkatan,
       tanggalRequest: new Date().toISOString(),
-      visaSudahDiterbitkan: visa_sudah_diterbitkan,
+      visaSudahDiterbitkan: visaFinal,
       logistikSudahDiambil: jamaah.status_logistik === 'Sudah Diambil'
     });
 
-    // Anti-fraud: cek nama rekening vs atas_nama agen
+    // (M7) Anti-fraud: nama rekening tujuan boleh cocok dengan atas_nama AGEN
+    // (untuk jamaah referral) ATAU nama JAMAAH sendiri (untuk jamaah mandiri tanpa agen).
     const agen = await getAgen(req.user.agent_id || jamaah.agen_id);
-    const fraudCheck = checkAntiFraud(nama_rekening_tujuan, agen ? agen.atas_nama : '');
+    const acceptableNames = [agen && agen.atas_nama, jamaah.nama].filter(Boolean);
+    let fraudCheck = { passed: false, notes: 'Data nama rekening tidak dapat diverifikasi.' };
+    for (const nm of acceptableNames) {
+      const c = checkAntiFraud(nama_rekening_tujuan, nm);
+      fraudCheck = c;
+      if (c.passed) break;
+    }
 
     // SLA deadline
     const slaDeadline = hitungSLADeadline(new Date());

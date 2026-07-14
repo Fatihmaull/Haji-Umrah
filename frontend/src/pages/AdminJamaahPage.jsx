@@ -22,8 +22,15 @@ const AdminJamaahPage = () => {
   const fetchJamaah = async () => {
     setLoading(true);
     try {
-      const records = await pb.collection('nwh_jamaah').getFullList({ sort: '-created', expand: 'agen_id', $autoCancel: false });
-      setJamaahs(records);
+      // (M6) Pakai endpoint khusus yang memasking NIK per-role, bukan proxy generik
+      // yang (kini) menyembunyikan NIK & tidak melakukan masking.
+      const API = import.meta.env.VITE_API_URL || '';
+      const res = await fetch(`${API}/api/jamaah/list`, {
+        headers: { Authorization: `Bearer ${pb.authStore.token}` }
+      });
+      if (!res.ok) throw new Error('fetch gagal');
+      const records = await res.json();
+      setJamaahs(Array.isArray(records) ? records : []);
     } catch (error) {
       toast.error('Gagal mengambil data jamaah');
     } finally {
@@ -122,7 +129,7 @@ const AdminJamaahPage = () => {
                     <td className="font-mono text-xs font-semibold">{j.nup}</td>
                     <td className="font-medium">{j.nama}</td>
                     <td>{j.paket}</td>
-                    <td className="text-sm">{j.expand?.agen_id?.nama || '-'}</td>
+                    <td className="text-sm">{j.agent_name || j.expand?.agen_id?.nama || '-'}</td>
                     <td>{renderBadge(j.status_jamaah || j.status)}</td>
                     <td className="text-right">
                       <div className="flex items-center justify-end gap-1">

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext.jsx';
-import { 
+import NotificationBell from '@/components/NotificationBell.jsx';
+import {
   LayoutDashboard, Users, UserCog, Target, FileSpreadsheet, Activity, FileCheck, Settings, LogOut, Menu, X, ChevronDown, Bell, Package, Stethoscope, RotateCcw, Coins, Gift
 } from 'lucide-react';
 
@@ -11,30 +12,37 @@ const AdminLayout = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const menuItems = [
-    { name: 'Dashboard Admin', path: '/admin-dashboard', icon: LayoutDashboard },
-    { name: 'Website Analytics', path: '/admin/analytics', icon: Activity },
-    { name: 'Manajemen Agen', path: '/admin/agen', icon: UserCog },
-    { name: 'Manajemen Jamaah', path: '/admin/jamaah', icon: Users },
-    { name: 'Manajemen Prospek', path: '/admin/prospek', icon: Target },
-    { name: 'Laporan Komisi', path: '/admin/komisi-laporan', icon: FileSpreadsheet },
-    { name: 'Keuangan Perusahaan', path: '/admin/keuangan', icon: Coins },
-    { name: 'Review Kesehatan', path: '/admin/review-kesehatan', icon: Activity },
-    { name: 'Review Dokumen', path: '/admin/review-dokumen', icon: FileCheck },
-    { name: 'Refund & Pembatalan', path: '/admin/refund', icon: RotateCcw },
-    { name: 'Manajemen Reward', path: '/admin/reward', icon: Gift },
-    { name: 'Logistik Manifes', path: '/admin/logistik-manifes', icon: Package },
-    { name: 'Manifes Medis', path: '/admin/manifes-medis', icon: Stethoscope },
-    { name: 'Master Paket', path: '/admin/paket', icon: Package },
-    { name: 'Settings Admin', path: '/admin/settings', icon: Settings },
+  // (H6) Visibilitas menu per-role. Selaras dengan kebijakan akses backend:
+  // finance → keuangan/komisi/refund; operasional → jamaah/dokumen/kesehatan/logistik;
+  // pengaturan sistem & manajemen agen → hanya super_admin/admin.
+  const ALL_ADMIN = ['super_admin', 'admin', 'operasional', 'finance'];
+  const allMenuItems = [
+    { name: 'Dashboard Admin', path: '/admin-dashboard', icon: LayoutDashboard, roles: ALL_ADMIN },
+    { name: 'Website Analytics', path: '/admin/analytics', icon: Activity, roles: ['super_admin', 'admin'] },
+    { name: 'Manajemen Agen', path: '/admin/agen', icon: UserCog, roles: ['super_admin', 'admin'] },
+    { name: 'Manajemen Jamaah', path: '/admin/jamaah', icon: Users, roles: ['super_admin', 'admin', 'operasional'] },
+    { name: 'Manajemen Prospek', path: '/admin/prospek', icon: Target, roles: ['super_admin', 'admin', 'operasional'] },
+    { name: 'Laporan Komisi', path: '/admin/komisi-laporan', icon: FileSpreadsheet, roles: ['super_admin', 'admin', 'finance'] },
+    { name: 'Keuangan Perusahaan', path: '/admin/keuangan', icon: Coins, roles: ['super_admin', 'admin', 'finance'] },
+    { name: 'Review Kesehatan', path: '/admin/review-kesehatan', icon: Activity, roles: ['super_admin', 'admin', 'operasional'] },
+    { name: 'Review Dokumen', path: '/admin/review-dokumen', icon: FileCheck, roles: ['super_admin', 'admin', 'operasional'] },
+    { name: 'Refund & Pembatalan', path: '/admin/refund', icon: RotateCcw, roles: ['super_admin', 'admin', 'finance'] },
+    { name: 'Manajemen Reward', path: '/admin/reward', icon: Gift, roles: ['super_admin', 'admin'] },
+    { name: 'Logistik Manifes', path: '/admin/logistik-manifes', icon: Package, roles: ['super_admin', 'admin', 'operasional'] },
+    { name: 'Manifes Medis', path: '/admin/manifes-medis', icon: Stethoscope, roles: ['super_admin', 'admin', 'operasional'] },
+    { name: 'Master Paket', path: '/admin/paket', icon: Package, roles: ['super_admin', 'admin'] },
+    { name: 'Settings Admin', path: '/admin/settings', icon: Settings, roles: ['super_admin'] },
   ];
+  const role = currentUser?.role;
+  const menuItems = allMenuItems.filter(i => i.roles.includes(role));
 
-  const agentMenuItems = [
+  // Preview fitur agen hanya untuk super_admin & admin.
+  const agentMenuItems = ['super_admin', 'admin'].includes(role) ? [
     { name: 'Dashboard Agen', path: '/dashboard', icon: LayoutDashboard },
     { name: 'Pipeline Penjualan', path: '/pipeline-penjualan', icon: Target },
     { name: 'Stok Unit', path: '/stok-unit', icon: FileSpreadsheet },
     { name: 'Simulasi Angsuran', path: '/simulasi-angsuran', icon: Settings },
-  ];
+  ] : [];
 
   const handleLogout = () => {
     logout();
@@ -99,6 +107,7 @@ const AdminLayout = ({ children }) => {
             )
           })}
 
+          {agentMenuItems.length > 0 && (
           <div className="pt-6 mt-6 border-t border-white/10">
             <p className="px-4 text-xs font-semibold text-white/40 uppercase tracking-wider mb-4">Akses Fitur Agen</p>
             {agentMenuItems.map((item) => {
@@ -120,6 +129,7 @@ const AdminLayout = ({ children }) => {
               )
             })}
           </div>
+          )}
         </nav>
 
         <div className="p-4 border-t border-white/10 shrink-0">
@@ -148,11 +158,8 @@ const AdminLayout = ({ children }) => {
           </div>
           
           <div className="flex items-center gap-3 sm:gap-5">
-            <button className="relative p-2 text-gray-500 hover:bg-gray-100 rounded-full transition-colors">
-              <Bell className="w-5 h-5" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
-            </button>
-            
+            <NotificationBell />
+
             <div className="h-6 w-px bg-gray-200 dark:bg-gray-800 hidden sm:block"></div>
             
             <div className="flex items-center gap-3 cursor-pointer group">

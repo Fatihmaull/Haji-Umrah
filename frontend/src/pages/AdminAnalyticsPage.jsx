@@ -39,16 +39,22 @@ const AdminAnalyticsPage = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [agents, jamaahs] = await Promise.all([
+        const API = import.meta.env.VITE_API_URL || '';
+        const [agents, jamaahs, visitRes] = await Promise.all([
           pb.collection('nwh_agents').getFullList({ $autoCancel: false }),
-          pb.collection('nwh_jamaah').getFullList({ $autoCancel: false })
+          pb.collection('nwh_jamaah').getFullList({ $autoCancel: false }),
+          fetch(`${API}/api/analytics/visit`, { headers: { Authorization: `Bearer ${pb.authStore.token}` } })
         ]);
-        
+
+        // (M8) Pakai data kunjungan nyata dari nwh_site_visits, bukan angka mock 12450.
+        const visits = visitRes.ok ? await visitRes.json() : [];
+        const totalVisitors = Array.isArray(visits) ? visits.length : 0;
+
         setStats({
-          totalVisitors: 12450, // Mocked for now, need GA integration
+          totalVisitors,
           activeAgents: agents.length,
           totalJamaah: jamaahs.length,
-          conversionRate: ((jamaahs.length / 12450) * 100).toFixed(2)
+          conversionRate: totalVisitors > 0 ? ((jamaahs.length / totalVisitors) * 100).toFixed(2) : '0.00'
         });
       } catch (err) {
         console.error("Error loading analytics data:", err);

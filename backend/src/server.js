@@ -1,4 +1,25 @@
 require('dotenv').config();
+
+// ── Fail-fast: pastikan secret wajib sudah di-set sebelum server berjalan ──
+// Tanpa ini, fallback hardcoded lama membuat JWT & enkripsi NIK bisa dipalsukan.
+(() => {
+  const missing = [];
+  if (!process.env.JWT_SECRET) missing.push('JWT_SECRET');
+  if (!process.env.ENCRYPTION_KEY) missing.push('ENCRYPTION_KEY');
+  if (missing.length > 0) {
+    console.error('====================================================');
+    console.error('  GAGAL START: variabel environment wajib belum di-set:');
+    missing.forEach((k) => console.error(`   - ${k}`));
+    console.error('  Set di file .env (dev) atau dashboard hosting (prod).');
+    console.error('====================================================');
+    process.exit(1);
+  }
+  if (process.env.ENCRYPTION_KEY && process.env.ENCRYPTION_KEY.length < 16) {
+    console.error('GAGAL START: ENCRYPTION_KEY minimal 16 karakter (disarankan 32).');
+    process.exit(1);
+  }
+})();
+
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -14,6 +35,7 @@ const pencairanRoutes = require('./routes/pencairan');
 const notificationsRoutes = require('./routes/notifications');
 const invoicesRoutes = require('./routes/invoices');
 const rewardsRoutes = require('./routes/rewards');
+const analyticsRoutes = require('./routes/analytics');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -81,7 +103,8 @@ app.use('/api/invoices', invoicesRoutes);
 // Rewards API
 app.use('/api/rewards', rewardsRoutes);
 
-
+// Analytics API
+app.use('/api/analytics', analyticsRoutes);
 // Serve static files from React build folder in production
 // Explicitly set CORS headers for static assets so crossorigin script tags work
 app.use((req, res, next) => {
@@ -90,7 +113,8 @@ app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   next();
 });
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+const uploadsDir = process.env.UPLOADS_DIR ? path.resolve(process.env.UPLOADS_DIR) : path.join(__dirname, '../uploads');
+app.use('/uploads', express.static(uploadsDir));
 app.use(express.static(path.join(__dirname, '../../frontend/dist')));
 
 // Route fallback to React app (Single Page Application routing)

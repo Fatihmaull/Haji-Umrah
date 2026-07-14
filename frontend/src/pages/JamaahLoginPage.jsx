@@ -22,20 +22,22 @@ const JamaahLoginPage = () => {
     setLoading(true);
     
     try {
-      const result = await login(formData.email, formData.password);
-      if (result.success) {
-        toast.success('Login berhasil! Selamat datang.');
-        if (result.user?.role === 'jamaah') {
-          navigate('/jamaah-dashboard');
-        } else {
-          toast.info('Anda dialihkan ke dashboard sesuai profil Anda.');
-          navigate('/dashboard'); // default dashboard
-        }
+      // (H3) login() mengembalikan authData PocketBase ({ token, record }),
+      // BUKAN { success, user }. Sebelumnya login sukses pun jatuh ke cabang
+      // error & tidak redirect. Baca role dari authData.record.
+      const authData = await login(formData.email, formData.password);
+      const role = authData?.record?.role;
+      toast.success('Login berhasil! Selamat datang.');
+      if (role === 'jamaah') {
+        navigate('/jamaah-dashboard');
+      } else if (['admin', 'super_admin', 'finance', 'operasional'].includes(role)) {
+        navigate('/admin-dashboard');
       } else {
-        toast.error(result.message || 'Login gagal');
+        navigate('/dashboard');
       }
     } catch (err) {
-      toast.error('Terjadi kesalahan pada sistem');
+      // PocketBase melempar error saat kredensial salah.
+      toast.error(err?.message || 'Email atau password salah.');
     } finally {
       setLoading(false);
     }

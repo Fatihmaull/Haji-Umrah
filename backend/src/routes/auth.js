@@ -1,16 +1,24 @@
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const db = require('../db');
-const { authenticateToken, JWT_SECRET } = require('../middleware/auth');
+const { authenticateToken, signToken } = require('../middleware/auth');
 const { logAudit } = require('../utils/audit');
 const { encrypt, decrypt } = require('../utils/crypto');
 
 // Helper untuk menghasilkan referral code acak & unik
 function generateReferralCode() {
   return 'REF-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+}
+
+// (Memo 8) Validasi kekuatan password minimal. Kembalikan pesan error atau null.
+const MIN_PASSWORD_LENGTH = 8;
+function validatePassword(pw) {
+  if (!pw || String(pw).length < MIN_PASSWORD_LENGTH) {
+    return `Password minimal ${MIN_PASSWORD_LENGTH} karakter.`;
+  }
+  return null;
 }
 
 /**
@@ -24,6 +32,8 @@ router.post('/register-agent', (req, res) => {
   if (!email || !password || !full_name) {
     return res.status(400).json({ message: 'Harap isi semua kolom wajib' });
   }
+  const pwErr = validatePassword(password);
+  if (pwErr) return res.status(400).json({ message: pwErr });
 
   // Cek apakah email sudah terdaftar
   db.get('SELECT id FROM users WHERE email = ?', [email], (err, user) => {
@@ -96,6 +106,8 @@ router.post('/register-jamaah', (req, res) => {
   if (!email || !password || !full_name || !phone_number) {
     return res.status(400).json({ message: 'Email, password, nama lengkap, dan nomor telepon wajib diisi' });
   }
+  const pwErrJamaah = validatePassword(password);
+  if (pwErrJamaah) return res.status(400).json({ message: pwErrJamaah });
 
   // Cek apakah email sudah terdaftar
   db.get('SELECT id FROM users WHERE email = ?', [email], (err, user) => {
@@ -162,10 +174,16 @@ router.post('/register-jamaah', (req, res) => {
                     const { logAudit } = require('../utils/audit');
                     logAudit(userId, 'JAMAAH_REGISTER_MANDIRI', `Jamaah mandiri terdaftar: ${full_name} (${email})`, ip);
 
-                    const token = jwt.sign(
-                      { id: userId, email, role: 'jamaah', jamaah_id: jamaahId },
-                      JWT_SECRET,
-                      { expiresIn: '2h' }
+                    // 6. Notifikasi in-app untuk operasional (H4) — konsisten dengan /api/jamaah/register
+                    const notifId = crypto.randomUUID();
+                    db.run(
+                      `INSERT INTO nwh_notifications (id, role, title, message, type, link)
+                       VALUES (?, ?, ?, ?, ?, ?)`,
+                      [notifId, 'operasional', 'Jamaah Baru Mendaftar', `Jamaah ${full_name} baru saja mendaftar mandiri.`, 'info', '/admin/jamaah']
+                    );
+
+                    const token = signToken(
+                      { id: userId, email, role: 'jamaah', jamaah_id: jamaahId }
                     );
 
                     return res.status(201).json({
@@ -243,10 +261,8 @@ router.post('/login', (req, res) => {
           }
         }
 
-        const token = jwt.sign(
-          { id: user.id, email: user.email, role: user.role, agent_id: agent ? agent.id : null },
-          JWT_SECRET,
-          { expiresIn: '2h' } // Session expiry ketat
+        const token = signToken(
+          { id: user.id, email: user.email, role: user.role, agent_id: agent ? agent.id : null }
         );
 
         logAudit(user.id, 'USER_LOGIN', `Login berhasil (Role: ${user.role})`, ip);
@@ -268,10 +284,8 @@ router.post('/login', (req, res) => {
       db.get('SELECT id FROM nwh_jamaah WHERE user_id = ?', [user.id], (err, jamaah) => {
         if (err) return res.status(500).json({ message: 'Database error', error: err.message });
         
-        const token = jwt.sign(
-          { id: user.id, email: user.email, role: user.role, jamaah_id: jamaah ? jamaah.id : null },
-          JWT_SECRET,
-          { expiresIn: '2h' }
+        const token = signToken(
+          { id: user.id, email: user.email, role: user.role, jamaah_id: jamaah ? jamaah.id : null }
         );
 
         logAudit(user.id, 'USER_LOGIN', `Login berhasil (Role: jamaah)`, ip);
@@ -289,10 +303,8 @@ router.post('/login', (req, res) => {
       });
     } else {
       // Role lain (admin, finance, dll)
-      const token = jwt.sign(
-        { id: user.id, email: user.email, role: user.role },
-        JWT_SECRET,
-        { expiresIn: '2h' }
+      const token = signToken(
+        { id: user.id, email: user.email, role: user.role }
       );
 
       logAudit(user.id, 'USER_LOGIN', `Login berhasil (Role: ${user.role})`, ip);
@@ -354,6 +366,8 @@ router.put('/change-password', authenticateToken, (req, res) => {
   if (!old_password || !new_password) {
     return res.status(400).json({ message: 'Password lama dan baru harus diisi' });
   }
+  const pwErrChange = validatePassword(new_password);
+  if (pwErrChange) return res.status(400).json({ message: pwErrChange });
 
   db.get('SELECT password_hash FROM users WHERE id = ?', [userId], (err, user) => {
     if (err) return res.status(500).json({ message: 'Database error', error: err.message });
@@ -369,9 +383,10 @@ router.put('/change-password', authenticateToken, (req, res) => {
 
     db.run('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, userId], function(uErr) {
       if (uErr) return res.status(500).json({ message: 'Gagal memperbarui password', error: uErr.message });
-      
-      // Sync temp_password in nwh_agents if it exists
-      db.run('UPDATE nwh_agents SET temp_password = ? WHERE user_id = ?', [new_password, userId]);
+
+      // (M4) Tidak menyimpan password plaintext ke nwh_agents.temp_password.
+      // Bersihkan sisa temp_password lama agar tidak ada kredensial cleartext tertinggal.
+      db.run('UPDATE nwh_agents SET temp_password = NULL WHERE user_id = ?', [userId]);
 
       logAudit(userId, 'USER_PASSWORD_CHANGE', 'Password berhasil diubah oleh pengguna', req.ip || '127.0.0.1');
       return res.json({ message: 'Password Anda berhasil diperbarui.' });
@@ -437,6 +452,8 @@ router.post('/reset-password', (req, res) => {
   if (!token || !new_password) {
     return res.status(400).json({ message: 'Token dan password baru wajib disertakan' });
   }
+  const pwErrReset = validatePassword(new_password);
+  if (pwErrReset) return res.status(400).json({ message: pwErrReset });
 
   const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
 
@@ -453,7 +470,8 @@ router.post('/reset-password', (req, res) => {
 
       db.serialize(() => {
         db.run('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, userId]);
-        db.run('UPDATE nwh_agents SET temp_password = ? WHERE user_id = ?', [new_password, userId]);
+        // (M4) Jangan simpan plaintext; bersihkan temp_password lama bila ada.
+        db.run('UPDATE nwh_agents SET temp_password = NULL WHERE user_id = ?', [userId]);
         db.run('UPDATE nwh_password_reset_tokens SET used = 1 WHERE id = ?', [tokenRow.id]);
 
         logAudit(userId, 'PASSWORD_RESET_COMPLETED', 'Password berhasil diatur ulang via token', req.ip || '127.0.0.1');

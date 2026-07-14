@@ -60,11 +60,13 @@ export const AuthProvider = ({ children }) => {
     try {
       const authData = await pb.collection('users').authWithPassword(email, password, { $autoCancel: false });
 
-      const adminRoles = ['admin', 'super_admin'];
+      // Portal admin dapat diakses admin, super_admin, finance, & operasional
+      // (harus sama dengan ProtectedAdminRoute agar tidak ada yang tertolak keliru).
+      const adminRoles = ['admin', 'super_admin', 'finance', 'operasional'];
       if (!adminRoles.includes(authData.record.role)) {
         localStorage.removeItem('pb_auth');
         pb.authStore?.clear?.();
-        throw new Error('Anda bukan admin');
+        throw new Error('Akun ini tidak memiliki akses ke portal admin.');
       }
 
       // Store in localStorage

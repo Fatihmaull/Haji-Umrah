@@ -559,6 +559,19 @@ CREATE TABLE IF NOT EXISTS nwh_email_config (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Tabel Notifikasi In-App
+CREATE TABLE IF NOT EXISTS nwh_notifications (
+    id TEXT PRIMARY KEY,
+    user_id TEXT, -- ID User (Agen, Admin, dll) yang menerima notifikasi (NULL jika untuk semua admin)
+    role TEXT, -- Role yang menerima jika user_id NULL (misal: 'admin', 'operasional')
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    type TEXT, -- e.g. 'info', 'success', 'warning', 'error'
+    is_read INTEGER DEFAULT 0, -- 0=unread, 1=read
+    link TEXT, -- Opsional, link untuk navigasi saat diklik
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Tabel Bulk Pencairan History
 CREATE TABLE IF NOT EXISTS nwh_bulk_pencairan (
     id TEXT PRIMARY KEY,
@@ -1014,4 +1027,15 @@ CREATE TABLE IF NOT EXISTS nwh_surat_rekomendasi (
     file_path TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(jamaah_id) REFERENCES nwh_jamaah(id) ON DELETE CASCADE
+);
+
+
+-- Tabel Kunjungan Site (Website Analytics)
+CREATE TABLE IF NOT EXISTS nwh_site_visits (
+    id TEXT PRIMARY KEY,
+    ip_address TEXT,
+    kota TEXT,
+    negara TEXT,
+    halaman TEXT,
+    waktu DATETIME DEFAULT CURRENT_TIMESTAMP
 );

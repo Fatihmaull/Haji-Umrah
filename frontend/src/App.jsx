@@ -87,6 +87,37 @@ const AppContent = () => {
   // Hide global Bahana Assistant on admin dashboard because it is explicitly rendered inside AdminDashboard with admin layout requirements
   const isHidden = location.pathname.startsWith('/admin');
 
+  React.useEffect(() => {
+    // (Memo 5) Hanya lacak kunjungan di halaman PUBLIK (marketing). Jangan jalankan
+    // di dalam portal admin/agen/jamaah — buang ketergantungan eksternal (ipapi.co)
+    // & latensi di setiap navigasi internal, dan tak perlu melacak IP staf sendiri.
+    const privatePrefixes = ['/admin', '/dashboard', '/jamaah-dashboard', '/manajemen-', '/komisi', '/pipeline', '/prospek', '/tracker', '/monitoring', '/reward', '/capaian', '/stok', '/simulasi', '/request-refund', '/dokumen', '/profil'];
+    const isPrivate = privatePrefixes.some((p) => location.pathname.startsWith(p));
+    if (isPrivate) return;
+
+    const logVisit = async () => {
+      try {
+        const ipRes = await fetch('https://ipapi.co/json/');
+        const ipData = await ipRes.json();
+
+        // IP sebenarnya diambil server dari koneksi; body hanya kirim lokasi + halaman.
+        await fetch(`${import.meta.env.VITE_API_URL || ''}/api/analytics/visit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            kota: ipData.city,
+            negara: ipData.country_name,
+            halaman: location.pathname
+          })
+        });
+      } catch (err) {
+        // Diam-diam gagal — jangan ganggu pengalaman pengguna.
+      }
+    };
+
+    logVisit();
+  }, [location.pathname]);
+
   return (
     <>
       <Routes>
@@ -132,6 +163,7 @@ const AppContent = () => {
         <Route path="/admin/jamaah-completeness" element={<ProtectedAdminRoute><AdminJamaahCompletenessPage /></ProtectedAdminRoute>} />
         <Route path="/admin/agent-performance" element={<ProtectedAdminRoute><AdminAgentPerformanceMetricsPage /></ProtectedAdminRoute>} />
         <Route path="/admin/reward" element={<ProtectedAdminRoute><AdminRewardManagementPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/kunjungan-site" element={<ProtectedAdminRoute><KunjunganSitePage /></ProtectedAdminRoute>} />
         
         {/* Shared Route */}
         <Route path="/monitoring-kesiapan-jamaah" element={<ProtectedRoute roleRequired="agent"><MonitoringKesiapanJamaahPage /></ProtectedRoute>} />
@@ -155,7 +187,6 @@ const AppContent = () => {
         {/* Additional Sub-pages */}
         <Route path="/capaian-sales" element={<ProtectedRoute roleRequired="agent"><CapaianSalesPage /></ProtectedRoute>} />
         <Route path="/prospek-akad" element={<ProtectedRoute roleRequired="agent"><ProspekAkadPage /></ProtectedRoute>} />
-        <Route path="/kunjungan-site" element={<ProtectedRoute roleRequired="agent"><KunjunganSitePage /></ProtectedRoute>} />
         <Route path="/simulasi-angsuran" element={<ProtectedRoute roleRequired="agent"><SimulasiAngsuranPage /></ProtectedRoute>} />
         <Route path="/stok-unit" element={<ProtectedRoute roleRequired="agent"><StokUnitPage /></ProtectedRoute>} />
         <Route path="/request-refund" element={<ProtectedRoute roleRequired="agent"><RequestRefundPage /></ProtectedRoute>} />

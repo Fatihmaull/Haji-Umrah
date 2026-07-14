@@ -132,11 +132,16 @@ router.post('/request', authenticateToken, authorizeRoles(['agent']), (req, res)
                 return res.status(500).json({ message: 'Gagal mengajukan klaim', error: reqErr.message });
               }
 
-              // Kurangi Stok
-              db.run(`UPDATE nwh_rewards SET stok = stok - 1 WHERE id = ?`, [reward_id], (uErr) => {
+              // Kurangi stok secara atomik (WHERE stok > 0) agar tidak pernah minus
+              // walau ada klaim bersamaan (race). Cek this.changes untuk memastikan berhasil.
+              db.run(`UPDATE nwh_rewards SET stok = stok - 1 WHERE id = ? AND stok > 0`, [reward_id], function (uErr) {
                 if (uErr) {
                   db.run('ROLLBACK');
                   return res.status(500).json({ message: 'Gagal update stok', error: uErr.message });
+                }
+                if (this.changes === 0) {
+                  db.run('ROLLBACK');
+                  return res.status(400).json({ message: 'Stok reward habis.' });
                 }
 
                 db.run('COMMIT');
