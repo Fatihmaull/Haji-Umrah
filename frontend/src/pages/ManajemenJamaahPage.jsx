@@ -573,11 +573,11 @@ const ManajemenJamaahPage = () => {
               </div>
             )}
             
-            {editingId && formData.temp_password && (
+            {editingId && (
               <div className="p-4 bg-blue-50/80 text-blue-900 rounded-xl text-sm border border-blue-100 font-mono">
                 <strong className="block mb-2 font-sans text-blue-950">Akses Kredensial Jamaah:</strong>
-                <div className="mb-1"><strong>Email:</strong> {formData.email}</div>
-                <div><strong>Password:</strong> {formData.temp_password}</div>
+                <div className="mb-1"><strong>Email:</strong> {formData.email || <span className="text-gray-500 italic">Belum di-set</span>}</div>
+                <div><strong>Password:</strong> {formData.temp_password || <span className="text-gray-500 italic">Belum di-set (Minta Admin)</span>}</div>
                 <p className="text-xs font-sans text-blue-700 mt-2 opacity-80">Berikan kredensial ini kepada jamaah agar mereka bisa login ke portal mereka sendiri.</p>
               </div>
             )}

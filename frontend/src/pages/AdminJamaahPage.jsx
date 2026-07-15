@@ -164,24 +164,26 @@ const AdminJamaahPage = () => {
                 <div className="admin-form-group"><span className="admin-label">Paket</span><p>{selectedJamaah.paket}</p></div>
                 <div className="admin-form-group"><span className="admin-label">Kesiapan</span><p>{selectedJamaah.status_kesiapan || 0}%</p></div>
               </div>
-              {selectedJamaah.temp_password && (
-                <div className="p-4 bg-blue-50 text-blue-900 rounded-xl text-sm mt-4 border border-blue-100 font-mono">
-                  <strong className="block mb-2 font-sans text-blue-950">Akses Credentials Jamaah:</strong>
-                  <div className="mb-1"><strong>Email:</strong> {selectedJamaah.email}</div>
-                  <div className="mb-3"><strong>Password:</strong> {selectedJamaah.temp_password}</div>
-                  <Button 
-                    size="sm" 
-                    variant="outline" 
-                    className="bg-white border-blue-200 hover:bg-blue-100 hover:text-blue-900 text-blue-700 h-8 font-sans"
-                    onClick={() => {
-                      navigator.clipboard.writeText(`Berikut adalah akses akun Jamaah Anda:\n\nEmail: ${selectedJamaah.email}\nPassword: ${selectedJamaah.temp_password}\n\nSilakan login untuk memantau pendaftaran Anda.`);
-                      toast.success('Kredensial disalin ke clipboard');
-                    }}
-                  >
-                    Copy Credentials
-                  </Button>
-                </div>
-              )}
+              <div className="p-4 bg-blue-50 text-blue-900 rounded-xl text-sm mt-4 border border-blue-100 font-mono">
+                <strong className="block mb-2 font-sans text-blue-950">Akses Credentials Jamaah:</strong>
+                <div className="mb-1"><strong>Email:</strong> {selectedJamaah.email || <span className="text-gray-500 italic">Belum di-set</span>}</div>
+                <div className="mb-3"><strong>Password:</strong> {selectedJamaah.temp_password || <span className="text-gray-500 italic">Belum di-set (Bisa di-set via Edit)</span>}</div>
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="bg-white border-blue-200 hover:bg-blue-100 hover:text-blue-900 text-blue-700 h-8 font-sans"
+                  onClick={() => {
+                    if (!selectedJamaah.temp_password) {
+                      toast.error('Password belum diset, silakan set melalui menu Edit terlebih dahulu.');
+                      return;
+                    }
+                    navigator.clipboard.writeText(`Berikut adalah akses akun Jamaah Anda:\n\nEmail: ${selectedJamaah.email}\nPassword: ${selectedJamaah.temp_password}\n\nSilakan login untuk memantau pendaftaran Anda.`);
+                    toast.success('Kredensial disalin ke clipboard');
+                  }}
+                >
+                  Copy Credentials
+                </Button>
+              </div>
             </div>
           )}
         </DialogContent>
