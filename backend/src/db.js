@@ -59,7 +59,8 @@ function ensureNewColumnsExist(cb) {
     { table: 'nwh_jamaah', column: 'consent_kebijakan_refund', type: 'INTEGER DEFAULT 0' },
     { table: 'nwh_jamaah', column: 'consent_data_pribadi', type: 'INTEGER DEFAULT 0' },
     { table: 'nwh_jamaah', column: 'consent_timestamp', type: 'TEXT' },
-    { table: 'nwh_jamaah', column: 'consent_by_agent_id', type: 'TEXT' }
+    { table: 'nwh_jamaah', column: 'consent_by_agent_id', type: 'TEXT' },
+    { table: 'nwh_master_dokumen', column: 'file_url', type: 'TEXT' }
   ];
   
   let completed = 0;

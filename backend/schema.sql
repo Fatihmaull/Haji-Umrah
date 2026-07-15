@@ -1002,6 +1002,7 @@ CREATE TABLE IF NOT EXISTS nwh_master_dokumen (
     nama_dokumen TEXT NOT NULL,
     wajib BOOLEAN DEFAULT 1,
     deskripsi TEXT,
+    file_url TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -31,7 +31,7 @@ const AdminSettingsPage = () => {
   const [komisiRateId, setKomisiRateId] = useState(null);
 
   const [masterDokumen, setMasterDokumen] = useState([]);
-  const [newDokumen, setNewDokumen] = useState({ nama_dokumen: '', deskripsi: '', wajib: true });
+  const [newDokumen, setNewDokumen] = useState({ nama_dokumen: '', deskripsi: '', wajib: true, file: null });
 
   const [formData, setFormData] = useState({
     nama_perusahaan: 'PT Bahana Optimal Mandiri',
@@ -275,13 +275,17 @@ const AdminSettingsPage = () => {
     if (!newDokumen.nama_dokumen) return toast.error('Nama dokumen wajib diisi');
     
     try {
-      await pb.collection('nwh_master_dokumen').create({
-        nama_dokumen: newDokumen.nama_dokumen,
-        deskripsi: newDokumen.deskripsi,
-        wajib: newDokumen.wajib
-      });
+      const formData = new FormData();
+      formData.append('nama_dokumen', newDokumen.nama_dokumen);
+      formData.append('deskripsi', newDokumen.deskripsi);
+      formData.append('wajib', newDokumen.wajib);
+      if (newDokumen.file) {
+        formData.append('file_url', newDokumen.file);
+      }
+
+      await pb.collection('nwh_master_dokumen').create(formData);
       toast.success('Master dokumen ditambahkan');
-      setNewDokumen({ nama_dokumen: '', deskripsi: '', wajib: true });
+      setNewDokumen({ nama_dokumen: '', deskripsi: '', wajib: true, file: null });
       fetchMasterDokumen();
     } catch (err) {
       toast.error('Gagal menambah dokumen');
@@ -576,7 +580,16 @@ const AdminSettingsPage = () => {
                 placeholder="Contoh: Wajib nama 3 suku kata" 
               />
             </div>
-            <div className="flex flex-col gap-3 py-2">
+            <div className="space-y-2">
+              <Label className="text-gray-700">File Dokumen (Opsional)</Label>
+              <Input 
+                type="file"
+                onChange={(e) => setNewDokumen(prev => ({ ...prev, file: e.target.files[0] }))}
+                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                className="file:bg-blue-50 file:text-blue-700 file:border-0 file:rounded-md file:px-4 file:py-1 file:mr-4 file:font-medium hover:file:bg-blue-100"
+              />
+            </div>
+            <div className="flex flex-col gap-4">
               <label className="flex items-center gap-2 text-sm text-gray-600 font-medium cursor-pointer">
                 <input 
                   type="checkbox" 
@@ -596,6 +609,7 @@ const AdminSettingsPage = () => {
                 <tr>
                   <th className="p-4">Nama Dokumen</th>
                   <th className="p-4">Deskripsi</th>
+                  <th className="p-4 text-center">File</th>
                   <th className="p-4 text-center">Wajib?</th>
                   <th className="p-4 text-center">Aksi</th>
                 </tr>
@@ -605,6 +619,13 @@ const AdminSettingsPage = () => {
                   <tr key={doc.id} className="hover:bg-gray-50/50">
                     <td className="p-4 font-medium text-gray-900">{doc.nama_dokumen}</td>
                     <td className="p-4">{doc.deskripsi || '-'}</td>
+                    <td className="p-4 text-center">
+                      {doc.file_url ? (
+                        <a href={`${import.meta.env.VITE_API_URL || ''}${doc.file_url}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline text-sm font-medium">Lihat File</a>
+                      ) : (
+                        <span className="text-gray-400 text-sm">-</span>
+                      )}
+                    </td>
                     <td className="p-4 text-center">
                       <button 
                         onClick={() => handleToggleDokumenWajib(doc)}
