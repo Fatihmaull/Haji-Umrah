@@ -97,7 +97,7 @@ const RELATION_MAP = {
 };
 
 // Resolusi ?expand=field1,field2 -> menempelkan record terkait ke row.expand[field]
-function expandRows(rows, expandParam, done) {
+function expandRows(rows, expandParam, user, done) {
   if (!expandParam || !rows.length) return done(rows);
   const fields = String(expandParam).split(',').map(s => s.trim()).filter(f => RELATION_MAP[f]);
   if (!fields.length) return done(rows);
@@ -113,7 +113,7 @@ function expandRows(rows, expandParam, done) {
     db.all(`SELECT * FROM ${table} WHERE id IN (${placeholders})`, ids, (err, related) => {
       if (!err && related) {
         const map = {};
-        related.forEach(rec => { map[rec.id] = toRecord(rec, table, req.user); });
+        related.forEach(rec => { map[rec.id] = toRecord(rec, table, user); });
         rows.forEach(r => {
           if (r[dbCol] && map[r[dbCol]]) {
             r.expand = r.expand || {};
@@ -479,7 +479,7 @@ router.get('/:col/records', (req, res) => {
         db.all(query, whereParams, (err, rows) => {
           if (err) return res.status(500).json({ message: err.message });
 
-          expandRows(rows, expand, (expandedRows) => {
+          expandRows(rows, expand, req.user, (expandedRows) => {
             db.get(`SELECT COUNT(*) as total FROM ${col}${whereClause}`, whereParams, (cErr, cRow) => {
               const total = cRow ? cRow.total : expandedRows.length;
               res.json({
