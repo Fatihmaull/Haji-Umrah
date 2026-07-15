@@ -288,7 +288,8 @@ const AdminSettingsPage = () => {
       setNewDokumen({ nama_dokumen: '', deskripsi: '', wajib: true, file: null });
       fetchMasterDokumen();
     } catch (err) {
-      toast.error('Gagal menambah dokumen');
+      console.error(err);
+      toast.error(err.message || 'Gagal menambah dokumen');
     }
   };
 

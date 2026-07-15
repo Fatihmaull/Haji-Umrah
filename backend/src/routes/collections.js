@@ -56,15 +56,10 @@ const EXTRA_ALLOWED = new Set([
   'jamaah_documents', 'fee_transactions', 'agent_monthly_report'
 ]);
 
-let tableSetCache = null;
-const columnCache = {};
-
 function loadTableSet(cb) {
-  if (tableSetCache) return cb(tableSetCache);
   db.all("SELECT name FROM sqlite_master WHERE type='table'", (err, rows) => {
     if (err) return cb(new Set());
-    tableSetCache = new Set(rows.map(r => r.name));
-    cb(tableSetCache);
+    cb(new Set(rows.map(r => r.name)));
   });
 }
 
@@ -76,11 +71,9 @@ function isAllowed(col, cb) {
 }
 
 function getColumns(col, cb) {
-  if (columnCache[col]) return cb(columnCache[col]);
   db.all(`PRAGMA table_info(${col})`, (err, rows) => {
     if (err || !rows) return cb([]);
     const cols = rows.map(r => r.name);
-    columnCache[col] = cols;
     cb(cols);
   });
 }
