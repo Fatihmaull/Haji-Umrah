@@ -77,9 +77,6 @@ const LoginPage = () => {
             <div>
               <div className="flex justify-between items-center mb-2">
                 <label className="block text-xs font-semibold uppercase tracking-wider text-[hsl(var(--secondary))]/80">Kata Sandi</label>
-                <Link to="/faq" className="text-xs font-semibold text-[hsl(var(--primary))] hover:underline">
-                  Lupa Kata Sandi?
-                </Link>
               </div>
               <div className="relative">
                 <input

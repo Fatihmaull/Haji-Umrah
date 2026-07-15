@@ -81,18 +81,22 @@ const mapJamaah = (j) => {
   if (j.status_pembayaran !== 'Lunas') issues.push('Pembayaran belum lunas');
   if (doc.score < 100) issues.push('Dokumen belum lengkap');
   if (j.status_kesehatan !== 'Sehat') issues.push('Perlu tinjauan kesehatan');
+  const pScore = payScore(j.status_pembayaran);
+  const mScore = medScore(j.status_kesehatan);
+  const totalScore = Math.round((doc.score + pScore + mScore) / 3);
+
   return {
     id: j.id,
     nama: j.nama,
     paket: j.paket,
-    health_score: j.health_score ?? 0,
+    health_score: totalScore,
     doc_score: doc.score,
     doc_status: doc.status,
-    pay_score: payScore(j.status_pembayaran),
+    pay_score: pScore,
     pay_status: j.status_pembayaran || 'Pending',
-    med_score: medScore(j.status_kesehatan),
+    med_score: mScore,
     health_status: healthLabel(j.status_kesehatan),
-    comm_score: Math.min(100, (j.health_score ?? 50) + 5),
+    comm_score: Math.min(100, totalScore + 5),
     issues
   };
 };

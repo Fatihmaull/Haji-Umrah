@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Helmet } from 'react-helmet';
+import { Link } from 'react-router-dom';
 import Layout from '@/components/Layout.jsx';
 import { Search, Plus, Edit, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
@@ -545,7 +546,7 @@ const ManajemenJamaahPage = () => {
                     checked={formData.consent_syarat_ketentuan === 1}
                     onChange={e => setFormData({...formData, consent_syarat_ketentuan: e.target.checked ? 1 : 0})}
                   />
-                  <span>Jamaah menyatakan menyetujui seluruh <strong>Syarat & Ketentuan</strong> perjalanan NWH. <span className="text-red-500">*</span></span>
+                  <span>Jamaah menyatakan menyetujui seluruh <Link to="/syarat-ketentuan" target="_blank" className="text-blue-600 hover:underline"><strong>Syarat & Ketentuan</strong></Link> perjalanan NWH. <span className="text-red-500">*</span></span>
                 </label>
 
                 <label className="flex items-start gap-2.5 text-xs text-gray-600 cursor-pointer leading-normal">
@@ -569,6 +570,15 @@ const ManajemenJamaahPage = () => {
                 </label>
 
                 {errors.consent && <p className="text-xs text-red-500 font-medium">{errors.consent}</p>}
+              </div>
+            )}
+            
+            {editingId && formData.temp_password && (
+              <div className="p-4 bg-blue-50/80 text-blue-900 rounded-xl text-sm border border-blue-100 font-mono">
+                <strong className="block mb-2 font-sans text-blue-950">Akses Kredensial Jamaah:</strong>
+                <div className="mb-1"><strong>Email:</strong> {formData.email}</div>
+                <div><strong>Password:</strong> {formData.temp_password}</div>
+                <p className="text-xs font-sans text-blue-700 mt-2 opacity-80">Berikan kredensial ini kepada jamaah agar mereka bisa login ke portal mereka sendiri.</p>
               </div>
             )}
 

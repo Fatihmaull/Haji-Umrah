@@ -54,12 +54,13 @@ function stripSensitive(record, user) {
   delete c.password_hash;
   
   const role = user?.role;
-  const isStrictAdmin = role === 'super_admin' || role === 'admin';
+  const isStrictAdmin = ['super_admin', 'admin', 'operasional', 'finance'].includes(role);
+  const isOwnerAgent = role === 'agent' && user?.agent_id && (c.agen_id === user.agent_id || c.id === user.agent_id);
   
-  if (!isStrictAdmin) {
+  if (!isStrictAdmin && !isOwnerAgent) {
     delete c.temp_password;
-    delete c.ktp; // NIK agen (ciphertext) — akses via endpoint khusus bermasking
-    delete c.nik; // NIK jamaah (ciphertext) — akses via endpoint khusus bermasking
+    delete c.ktp; // NIK agen (ciphertext) - akses via endpoint khusus bermasking
+    delete c.nik; // NIK jamaah (ciphertext) - akses via endpoint khusus bermasking
   }
   
   return c;
