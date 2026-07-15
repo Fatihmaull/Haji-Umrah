@@ -118,7 +118,7 @@ const DocumentUploadPage = () => {
         const file = validFiles[i];
         const formData = new FormData();
         formData.append('jamaah_id', selectedJamaahId);
-        formData.append('file', file);
+        formData.append('file_path', file);
         if (selectedDocType === 'Surat Rekomendasi') {
           formData.append('nomor_surat', `SR-${Date.now()}`);
           await pb.collection('nwh_surat_rekomendasi').create(formData, { $autoCancel: false });
@@ -171,7 +171,7 @@ const DocumentUploadPage = () => {
   };
 
   const handleDownload = (doc) => {
-    const url = `${import.meta.env.VITE_API_URL || ''}${doc.file}`;
+    const url = `${import.meta.env.VITE_API_URL || ''}${doc.file_path}`;
     window.open(url, '_blank');
   };
 
@@ -333,7 +333,7 @@ const DocumentUploadPage = () => {
                                 </div>
                                 <div>
                                   <p className="font-medium text-gray-900">{doc.expand?.jamaah_id?.nama || 'Unknown'}</p>
-                                  <p className="text-xs text-gray-500 max-w-[200px] truncate">{doc.file}</p>
+                                  <p className="text-xs text-gray-500 max-w-[200px] truncate">{doc.file_path}</p>
                                 </div>
                               </div>
                             </td>

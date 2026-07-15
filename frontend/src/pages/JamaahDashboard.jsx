@@ -238,11 +238,11 @@ const JamaahDashboard = () => {
                     <div key={doc.id} className="flex items-center gap-3 p-3 bg-gray-50 border rounded-xl">
                       <FileText className="w-6 h-6 text-blue-500" />
                       <div className="flex-1">
-                        <p className="text-sm font-semibold text-gray-900">{doc.jenis_dokumen}</p>
-                        <p className="text-xs text-gray-500">{doc.status_dokumen}</p>
+                        <p className="text-sm font-semibold text-gray-900">{doc.nama_dokumen || doc.tipe_dokumen}</p>
+                        <p className="text-xs text-gray-500 capitalize">{doc.status_verifikasi}</p>
                       </div>
-                      {doc.file_url && (
-                        <a href={`${import.meta.env.VITE_API_URL || ''}${doc.file_url}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-blue-600 hover:underline">
+                      {doc.file_path && (
+                        <a href={`${import.meta.env.VITE_API_URL || ''}${doc.file_path}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-blue-600 hover:underline">
                           Lihat
                         </a>
                       )}

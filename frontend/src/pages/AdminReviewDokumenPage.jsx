@@ -84,7 +84,7 @@ const AdminReviewDokumenPage = () => {
                 <tr key={item.id}>
                   <td className="font-medium">{item.expand?.jamaah_id?.nama || '-'}</td>
                   <td>{item.tipe_dokumen || '-'}</td>
-                  <td className="text-xs text-gray-500 truncate max-w-[150px]">{item.file}</td>
+                  <td className="text-xs text-gray-500 truncate max-w-[150px]">{item.file_path}</td>
                   <td>{new Date(item.tanggal_upload || item.created).toLocaleDateString('id-ID')}</td>
                   <td>{renderBadge(item.status_verifikasi)}</td>
                   <td className="text-right">
@@ -113,9 +113,9 @@ const AdminReviewDokumenPage = () => {
                 <div className="flex justify-between items-center p-3 border rounded-lg">
                   <div>
                     <p className="font-medium text-sm">{selectedItem.tipe_dokumen}</p>
-                    <p className="text-xs text-gray-500">{selectedItem.file}</p>
+                    <p className="text-xs text-gray-500">{selectedItem.file_path}</p>
                   </div>
-                  <button onClick={() => window.open(`${import.meta.env.VITE_API_URL || ''}${selectedItem.file}`, '_blank')} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded text-xs font-medium inline-flex items-center gap-1.5">
+                  <button onClick={() => window.open(`${import.meta.env.VITE_API_URL || ''}${selectedItem.file_path}`, '_blank')} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded text-xs font-medium inline-flex items-center gap-1.5">
                     <Download className="w-3.5 h-3.5"/> Buka File
                   </button>
                 </div>
