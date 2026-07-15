@@ -7,15 +7,25 @@ const ModernSidebar = ({ isOpen, setIsOpen }) => {
   const location = useLocation();
   const { currentUser, logout } = useAuth();
   
-  const coreMenuItems = [
+  const role = currentUser?.role || 'agent';
+
+  const agentCoreMenuItems = [
     { name: 'Dashboard', path: '/dashboard', icon: BarChart3 },
     { name: 'Manajemen Jamaah', path: '/manajemen-jamaah', icon: Users },
     { name: 'Manajemen Penjualan', path: '/manajemen-penjualan', icon: ShoppingCart },
     { name: 'Manajemen Pembayaran', path: '/manajemen-pembayaran', icon: CreditCard },
     { name: 'Komisi & Finance', path: '/komisi-finance', icon: DollarSign },
     { name: 'Dokumen', path: '/dokumen', icon: FileText },
+    { name: 'Rekomendasi Paspor', path: '/rekomendasi-paspor', icon: FileText },
     { name: 'Profil Agen', path: '/profil-agen', icon: User },
   ];
+
+  const jamaahCoreMenuItems = [
+    { name: 'Dashboard', path: '/jamaah-dashboard', icon: BarChart3 },
+    { name: 'Pengajuan Dokumen', path: '/jamaah/rekomendasi-paspor', icon: FileText },
+  ];
+
+  const coreMenuItems = role === 'jamaah' ? jamaahCoreMenuItems : agentCoreMenuItems;
 
   const growthMenuItems = [
     { name: 'Pipeline Penjualan', path: '/pipeline-penjualan', icon: Funnel, color: 'text-blue-400', bg: 'bg-blue-400/10' },
@@ -81,31 +91,33 @@ const ModernSidebar = ({ isOpen, setIsOpen }) => {
             })}
           </div>
 
-          <div>
-            <p className="px-4 text-[10px] font-bold uppercase tracking-widest text-white/40 mb-3">Growth Features</p>
-            <div className="grid grid-cols-2 gap-3 px-2">
-              {growthMenuItems.map(item => {
-                const isActive = location.pathname === item.path;
-                return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    onClick={handleClose}
-                    className={`flex flex-col items-center justify-center p-4 rounded-2xl border transition-all duration-200 text-center gap-2 group ${
-                      isActive 
-                        ? `border-[#D4AF37] bg-[#D4AF37] text-white shadow-md scale-[1.02]` 
-                        : `border-white/5 bg-white/5 text-white/70 hover:border-white/20 hover:text-white hover:bg-white/10 hover:-translate-y-0.5`
-                    }`}
-                  >
-                    <div className={`p-2 rounded-xl transition-colors ${isActive ? 'bg-white/20' : item.bg}`}>
-                      <item.icon className={`w-5 h-5 ${isActive ? 'text-white' : item.color} group-hover:scale-110 transition-transform`} />
-                    </div>
-                    <span className="text-[11px] font-medium leading-tight">{item.name}</span>
-                  </Link>
-                );
-              })}
+          {role !== 'jamaah' && (
+            <div>
+              <p className="px-4 text-[10px] font-bold uppercase tracking-widest text-white/40 mb-3">Growth Features</p>
+              <div className="grid grid-cols-2 gap-3 px-2">
+                {growthMenuItems.map(item => {
+                  const isActive = location.pathname === item.path;
+                  return (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      onClick={handleClose}
+                      className={`flex flex-col items-center justify-center p-4 rounded-2xl border transition-all duration-200 text-center gap-2 group ${
+                        isActive 
+                          ? `border-[#D4AF37] bg-[#D4AF37] text-white shadow-md scale-[1.02]` 
+                          : `border-white/5 bg-white/5 text-white/70 hover:border-white/20 hover:text-white hover:bg-white/10 hover:-translate-y-0.5`
+                      }`}
+                    >
+                      <div className={`p-2 rounded-xl transition-colors ${isActive ? 'bg-white/20' : item.bg}`}>
+                        <item.icon className={`w-6 h-6 ${isActive ? 'text-white' : item.color}`} />
+                      </div>
+                      <span className="text-[10px] font-semibold leading-tight">{item.name}</span>
+                    </Link>
+                  )
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </nav>
 
         <div className="p-4 border-t border-white/10 space-y-2">

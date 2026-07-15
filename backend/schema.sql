@@ -1039,3 +1039,21 @@ CREATE TABLE IF NOT EXISTS nwh_email_logs (
     error_message TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS nwh_rekomendasi_paspor (
+    id TEXT PRIMARY KEY,
+    jamaah_id TEXT NOT NULL,
+    agen_id TEXT,
+    nama_lengkap TEXT NOT NULL,
+    tempat_lahir TEXT NOT NULL,
+    tanggal_lahir TEXT NOT NULL,
+    alamat TEXT NOT NULL,
+    kota_kabupaten TEXT NOT NULL,
+    provinsi TEXT NOT NULL,
+    kantor_imigrasi TEXT NOT NULL,
+    status TEXT DEFAULT 'Tercetak',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (jamaah_id) REFERENCES nwh_jamaah(id),
+    FOREIGN KEY (agen_id) REFERENCES nwh_agents(id)
+);
+

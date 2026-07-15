@@ -45,7 +45,7 @@ const OWNED_AGEN = new Set([
 const JAMAAH_CHILD = new Set([
   'nwh_jamaah_dokumen', 'nwh_jamaah_kesehatan', 'perjalanan',
   'milestone_perjalanan', 'foto_jamaah', 'komunikasi', 'kesehatan',
-  'jamaah_documents', 'nwh_surat_rekomendasi',
+  'jamaah_documents', 'nwh_surat_rekomendasi', 'nwh_rekomendasi_paspor',
 ]);
 
 function stripSensitive(record, user) {

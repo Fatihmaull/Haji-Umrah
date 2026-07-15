@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
 import { useAuth } from '@/contexts/AuthContext.jsx';
-import Header from '@/components/Header.jsx';
-import Footer from '@/components/Footer.jsx';
+import Layout from '@/components/Layout.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Package, FileText, CheckCircle, Truck, Clock, ShieldCheck, CreditCard, Stethoscope } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient.js';
@@ -54,27 +53,27 @@ const JamaahDashboard = () => {
 
   if (!jamaah) {
     return (
-      <div className="min-h-screen flex flex-col bg-gray-50">
-        <main className="flex-1 flex items-center justify-center">
+      <Layout>
+        <div className="flex-1 flex items-center justify-center min-h-[500px]">
           <div className="text-center">
             <h2 className="text-2xl font-bold mb-2 text-gray-800">Data Jamaah Tidak Ditemukan</h2>
             <p className="text-gray-600 mb-6">Akun Anda belum tertaut dengan data keberangkatan apapun.</p>
             <button onClick={logout} className="px-6 py-2 bg-red-500 text-white rounded-lg">Logout</button>
           </div>
-        </main>
-      </div>
+        </div>
+      </Layout>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50 font-sans">
+    <Layout>
       <Helmet>
-        <title>Dashboard Jamaah | PT Bahana Optimal Mandiri</title>
+        <title>Dashboard Jamaah - Bahana Tour</title>
       </Helmet>
-      
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 py-8">
+
+      <div className="max-w-7xl mx-auto space-y-8">
         {/* Header Section */}
-        <div className="bg-white rounded-3xl p-8 mb-8 shadow-sm border border-gray-100 flex justify-between items-center relative overflow-hidden">
+        <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-[#D4AF37]/20 to-transparent rounded-full blur-3xl -mr-32 -mt-32"></div>
           
           <div className="relative z-10">
@@ -256,8 +255,8 @@ const JamaahDashboard = () => {
           </Card>
         </div>
 
-      </main>
-    </div>
+      </div>
+    </Layout>
   );
 };
 

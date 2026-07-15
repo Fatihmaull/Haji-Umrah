@@ -26,6 +26,7 @@ const AdminLayout = ({ children }) => {
     { name: 'Keuangan Perusahaan', path: '/admin/keuangan', icon: Coins, roles: ['super_admin', 'admin', 'finance'] },
     { name: 'Review Kesehatan', path: '/admin/review-kesehatan', icon: Activity, roles: ['super_admin', 'admin', 'operasional'] },
     { name: 'Review Dokumen', path: '/admin/review-dokumen', icon: FileCheck, roles: ['super_admin', 'admin', 'operasional'] },
+    { name: 'Rekomendasi Paspor', path: '/admin/rekomendasi-paspor', icon: FileCheck, roles: ['super_admin', 'admin', 'operasional'] },
     { name: 'Refund & Pembatalan', path: '/admin/refund', icon: RotateCcw, roles: ['super_admin', 'admin', 'finance'] },
     { name: 'Manajemen Reward', path: '/admin/reward', icon: Gift, roles: ['super_admin', 'admin'] },
     { name: 'Logistik Manifes', path: '/admin/logistik-manifes', icon: Package, roles: ['super_admin', 'admin', 'operasional'] },

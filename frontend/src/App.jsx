@@ -51,6 +51,7 @@ import AdminKeuanganPage from '@/pages/AdminKeuanganPage.jsx';
 import AdminAnalyticsPage from '@/pages/AdminAnalyticsPage.jsx';
 import JamaahLoginPage from '@/pages/JamaahLoginPage.jsx';
 import JamaahDashboard from '@/pages/JamaahDashboard.jsx';
+import RekomendasiPasporPage from '@/pages/RekomendasiPasporPage.jsx';
 
 // New Admin Monitoring Pages
 import AdminAgentMonitoringPage from '@/pages/AdminAgentMonitoringPage.jsx';
@@ -59,6 +60,7 @@ import AdminFinancialReportPage from '@/pages/AdminFinancialReportPage.jsx';
 import AdminFeeManagementPage from '@/pages/AdminFeeManagementPage.jsx';
 import AdminJamaahCompletenessPage from '@/pages/AdminJamaahCompletenessPage.jsx';
 import AdminAgentPerformanceMetricsPage from '@/pages/AdminAgentPerformanceMetricsPage.jsx';
+import RiwayatRekomPasporPage from '@/pages/RiwayatRekomPasporPage.jsx';
 
 // Phase 1 Growth Pages
 import PipelinePenjualanPage from '@/pages/PipelinePenjualanPage.jsx';
@@ -125,6 +127,7 @@ const AppContent = () => {
         <Route path="/jamaah-login" element={<JamaahLoginPage />} />
         {/* Protected Routes for Jamaah */}
         <Route path="/jamaah-dashboard" element={<ProtectedRoute roleRequired="jamaah"><JamaahDashboard /></ProtectedRoute>} />
+        <Route path="/jamaah/rekomendasi-paspor" element={<ProtectedRoute roleRequired="jamaah"><RekomendasiPasporPage /></ProtectedRoute>} />
         <Route path="/gallery" element={<GalleryPage />} />
         <Route path="/tentang-kami" element={<TentangKamiPage />} />
         <Route path="/hubungi-kami" element={<HubungiKamiPage />} />
@@ -165,6 +168,7 @@ const AppContent = () => {
         <Route path="/admin/jamaah-completeness" element={<ProtectedAdminRoute><AdminJamaahCompletenessPage /></ProtectedAdminRoute>} />
         <Route path="/admin/agent-performance" element={<ProtectedAdminRoute><AdminAgentPerformanceMetricsPage /></ProtectedAdminRoute>} />
         <Route path="/admin/reward" element={<ProtectedAdminRoute><AdminRewardManagementPage /></ProtectedAdminRoute>} />
+        <Route path="/admin/rekomendasi-paspor" element={<ProtectedAdminRoute><RiwayatRekomPasporPage /></ProtectedAdminRoute>} />
         <Route path="/admin/kunjungan-site" element={<ProtectedAdminRoute><KunjunganSitePage /></ProtectedAdminRoute>} />
         
         {/* Shared Route */}
@@ -177,6 +181,7 @@ const AppContent = () => {
         <Route path="/manajemen-pembayaran" element={<ProtectedRoute roleRequired="agent"><ManajemenPembayaranPage /></ProtectedRoute>} />
         <Route path="/komisi-finance" element={<ProtectedRoute roleRequired="agent"><KomisiPage /></ProtectedRoute>} />
         <Route path="/dokumen" element={<ProtectedRoute roleRequired="agent"><DocumentUploadPage /></ProtectedRoute>} />
+        <Route path="/rekomendasi-paspor" element={<ProtectedRoute roleRequired="agent"><RiwayatRekomPasporPage /></ProtectedRoute>} />
         <Route path="/profil-agen" element={<ProtectedRoute roleRequired="agent"><ProfilePage /></ProtectedRoute>} />
         
         {/* Phase 1 Growth Routes */}
