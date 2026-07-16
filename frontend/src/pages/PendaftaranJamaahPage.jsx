@@ -185,7 +185,11 @@ const PendaftaranJamaahPage = () => {
                   </div>
                   <div className="flex items-start gap-3">
                     <input type="checkbox" name="consent_kebenaran_data" checked={formData.consent_kebenaran_data} onChange={handleChange} id="consent_kd" className="mt-1" required />
-                    <label htmlFor="consent_kd" className="text-sm text-gray-600">Saya menyatakan bahwa seluruh data yang saya isikan adalah benar dan dapat dipertanggungjawabkan.</label>
+                    <label htmlFor="consent_kd" className="text-sm text-gray-600">
+                      Pembayaran Sah hanya melalui rekening, yaitu : <br/><br/>
+                      7090086469 - Bank Central Asia - Bahana Optimal Mandiri<br/>
+                      1230067000788 - Bank Mandiri - Nur wisata haramain
+                    </label>
                   </div>
                 </div>
                 <div className="pt-6">

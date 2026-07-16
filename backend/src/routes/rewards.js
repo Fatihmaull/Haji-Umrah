@@ -4,6 +4,26 @@ const db = require('../db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
 const crypto = require('crypto');
 const { logAudit } = require('../utils/audit');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+
+const uploadsDir = path.join(__dirname, '../../uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, uniqueSuffix + path.extname(file.originalname));
+  }
+});
+
+const upload = multer({ storage });
 
 const uid = () => crypto.randomUUID();
 
@@ -71,21 +91,39 @@ router.get('/', authenticateToken, (req, res) => {
  * @route POST /api/rewards
  * @desc Menambah reward baru (Admin)
  */
-router.post('/', authenticateToken, authorizeRoles(['admin', 'super_admin']), (req, res) => {
-  const { nama, deskripsi, poin_dibutuhkan, stok, gambar } = req.body;
+router.post('/', authenticateToken, authorizeRoles(['admin', 'super_admin']), upload.single('gambar'), (req, res) => {
+  const { nama, deskripsi, poin_dibutuhkan, stok } = req.body;
   
   if (!nama || !poin_dibutuhkan) return res.status(400).json({ message: 'Nama dan poin dibutuhkan wajib diisi' });
+
+  let fileUrl = '';
+  if (req.file) {
+    fileUrl = `/uploads/${req.file.filename}`;
+  }
 
   const id = uid();
   db.run(
     `INSERT INTO nwh_rewards (id, nama, deskripsi, poin_dibutuhkan, stok, gambar) VALUES (?, ?, ?, ?, ?, ?)`,
-    [id, nama, deskripsi || '', poin_dibutuhkan, stok || 0, gambar || ''],
+    [id, nama, deskripsi || '', poin_dibutuhkan, stok || 0, fileUrl],
     function (err) {
       if (err) return res.status(500).json({ message: 'Gagal menambah reward', error: err.message });
       logAudit(req.user.id, 'CREATE_REWARD', `Admin membuat reward ${nama}`, req.ip);
       res.json({ message: 'Reward berhasil ditambahkan', id });
     }
   );
+});
+
+/**
+ * @route DELETE /api/rewards/:id
+ * @desc Menghapus reward (soft delete atau hard delete, kita pakai soft delete dengan is_active = 0)
+ */
+router.delete('/:id', authenticateToken, authorizeRoles(['admin', 'super_admin']), (req, res) => {
+  const { id } = req.params;
+  db.run(`UPDATE nwh_rewards SET is_active = 0 WHERE id = ?`, [id], function (err) {
+    if (err) return res.status(500).json({ message: 'Gagal menghapus reward', error: err.message });
+    logAudit(req.user.id, 'DELETE_REWARD', `Admin menghapus reward ${id}`, req.ip);
+    res.json({ message: 'Reward berhasil dihapus' });
+  });
 });
 
 /**

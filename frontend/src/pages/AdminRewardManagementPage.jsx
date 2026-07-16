@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
 import AdminLayout from '@/components/AdminLayout.jsx';
-import { Gift, CheckCircle2, XCircle, Clock } from 'lucide-react';
+import { Gift, CheckCircle2, XCircle, Clock, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import pb from '@/lib/pocketbaseClient';
 import DataTable from '@/components/DataTable.jsx';
@@ -13,7 +13,7 @@ const AdminRewardManagementPage = () => {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [formData, setFormData] = useState({ nama: '', deskripsi: '', poin_dibutuhkan: '', stok: '' });
+  const [formData, setFormData] = useState({ nama: '', deskripsi: '', poin_dibutuhkan: '', stok: '', gambar: null });
 
   const fetchData = async () => {
     try {
@@ -42,20 +42,46 @@ const AdminRewardManagementPage = () => {
   const handleAddReward = async (e) => {
     e.preventDefault();
     try {
+      const data = new FormData();
+      data.append('nama', formData.nama);
+      data.append('deskripsi', formData.deskripsi);
+      data.append('poin_dibutuhkan', formData.poin_dibutuhkan);
+      data.append('stok', formData.stok);
+      if (formData.gambar) {
+        data.append('gambar', formData.gambar);
+      }
+
       const res = await fetch('/api/rewards', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           'Authorization': `Bearer ${pb.authStore.token}`
         },
-        body: JSON.stringify(formData)
+        body: data
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Gagal');
+      const resData = await res.json();
+      if (!res.ok) throw new Error(resData.message || 'Gagal');
       
       toast.success('Reward berhasil ditambahkan');
       setIsModalOpen(false);
-      setFormData({ nama: '', deskripsi: '', poin_dibutuhkan: '', stok: '' });
+      setFormData({ nama: '', deskripsi: '', poin_dibutuhkan: '', stok: '', gambar: null });
+      fetchData();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const handleDeleteReward = async (id) => {
+    if (!window.confirm('Yakin ingin menghapus reward ini?')) return;
+    try {
+      const res = await fetch(`/api/rewards/${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${pb.authStore.token}`
+        }
+      });
+      const resData = await res.json();
+      if (!res.ok) throw new Error(resData.message || 'Gagal menghapus reward');
+      toast.success('Reward berhasil dihapus');
       fetchData();
     } catch (err) {
       toast.error(err.message);
@@ -122,10 +148,22 @@ const AdminRewardManagementPage = () => {
   ];
 
   const rewardColumns = [
+    { 
+      header: 'Gambar', 
+      render: (row) => row.gambar ? <img src={row.gambar} alt={row.nama} className="w-12 h-12 rounded object-cover" /> : <div className="w-12 h-12 bg-gray-200 flex items-center justify-center rounded"><Gift className="w-6 h-6 text-gray-400" /></div> 
+    },
     { header: 'Nama Reward', accessor: 'nama' },
     { header: 'Deskripsi', accessor: 'deskripsi' },
     { header: 'Poin Dibutuhkan', accessor: 'poin_dibutuhkan' },
-    { header: 'Stok', accessor: 'stok' }
+    { header: 'Stok', accessor: 'stok' },
+    {
+      header: 'Aksi',
+      render: (row) => (
+        <button onClick={() => handleDeleteReward(row.id)} className="p-1.5 text-red-600 hover:bg-red-50 rounded">
+          <Trash2 className="w-4 h-4" />
+        </button>
+      )
+    }
   ];
 
   const stats = {
@@ -167,6 +205,10 @@ const AdminRewardManagementPage = () => {
               <div>
                 <label className="block text-sm font-semibold mb-1">Deskripsi Singkat</label>
                 <textarea className="w-full border p-2 rounded" value={formData.deskripsi} onChange={e=>setFormData({...formData, deskripsi: e.target.value})}></textarea>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold mb-1">Gambar Reward</label>
+                <input type="file" accept="image/*" className="w-full border p-2 rounded" onChange={e=>setFormData({...formData, gambar: e.target.files[0]})} />
               </div>
               <button type="submit" className="w-full bg-blue-600 text-white py-2 rounded font-bold">Simpan</button>
             </form>
