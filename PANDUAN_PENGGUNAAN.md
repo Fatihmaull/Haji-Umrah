@@ -128,7 +128,7 @@ Pastikan variabel berikut sudah di-set di Railway (Service Backend → Variables
 | `SEED_ADMIN_EMAIL` | Disarankan | Email super admin awal di produksi. |
 | `SEED_ADMIN_PASSWORD` | Disarankan | Password super admin awal (pilih yang kuat). |
 | `SEED_DEMO_DATA` | Opsional | `true` **hanya** saat ingin mengisi data dummy (agen/jamaah/pembayaran) untuk testing. **Lepas / set `false`** sebelum client memakai data sungguhan. |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | ⚠️ Untuk email | API key Resend sudah ada & sudah teruji aktif (lihat 4.3) — tinggal isi ke Railway + verifikasi domain sebelum kirim dari `noreply@bahanapartnership.com`. |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | ✅ Siap | Domain terverifikasi & API key teruji aktif (lihat 4.3) — tinggal salin ke Railway. |
 
 > ⚠️ **Persistent Volume adalah yang paling penting.** Jika `DATABASE_PATH` tidak berada di volume yang di-mount, database (termasuk akun & paket) akan terhapus setiap kali re-deploy.
 
@@ -140,31 +140,29 @@ Database lokal/produksi saat ini mungkin berisi sisa data uji coba (akun bernama
 3. Restart server → data demo bersih (paket, agen, jamaah, pembayaran) akan dibuat ulang.
 4. Setelah puas, kembalikan `SEED_DEMO_DATA=false` dan ganti data dengan data asli.
 
-### 4.3 SMTP / Email — Status: API key aktif, tinggal 1 langkah lagi (verifikasi domain)
+### 4.3 SMTP / Email — ✅ Selesai & Aktif Sepenuhnya
 
-Sudah disiapkan & diuji end-to-end secara lokal:
-- Akun Resend + API key sudah aktif (dites langsung, email benar-benar terkirim — cek "Riwayat Pengiriman Email" di Admin Settings).
+Sudah disiapkan, diverifikasi, dan diuji end-to-end secara lokal:
+- Domain `bahanapartnership.com` **sudah terverifikasi di Resend** (DKIM, SPF aktif).
+- Email berhasil terkirim langsung dari alamat resmi `noreply@bahanapartnership.com` — dites 2x (kirim langsung + lewat alur pendaftaran jamaah asli), semua sukses.
 - Ditemukan & diperbaiki bug: notifikasi "Jamaah Baru Mendaftar" sebelumnya tidak pernah terkirim sama sekali karena kodenya nyasar di endpoint yang tidak dipakai halaman `/daftar` — sudah dipindah ke endpoint yang benar.
 - Sudah ditambahkan **1 penerima notifikasi default** (`nurrwisataharamain@gmail.com`, subscribe ke ketiga event: Jamaah Baru, Komisi Cair, Agen Baru) via Admin Settings → Pengaturan Penerima Notifikasi Email. Tambah/ubah penerima lain dari halaman yang sama.
 
-**Yang masih perlu dilakukan sebelum email terkirim dari alamat resmi (`noreply@bahanapartnership.com`) di produksi:**
+**Satu-satunya langkah tersisa: pindahkan kredensial ini ke Railway** (saat ini baru ada di `.env` lokal untuk testing):
 
-1. **Verifikasi domain di Resend** (baru API key saja belum cukup — Resend menolak kirim dari domain yang belum diverifikasi):
-   - Login ke [resend.com](https://resend.com) → menu **Domains** → **Add Domain** → masukkan `bahanapartnership.com`.
-   - Resend akan memberi beberapa DNS record (SPF, DKIM, dst.) → tambahkan record tersebut di pengaturan DNS domain (Cloudflare/Niagahoster/Hostinger, dst — tempat domain didaftarkan).
-   - Kembali ke Resend, klik **Verify**. Biasanya aktif dalam beberapa menit hingga beberapa jam tergantung propagasi DNS.
-2. **Set variabel di Railway** (Service Backend → Variables):
-   ```
-   SMTP_HOST=smtp.resend.com
-   SMTP_PORT=587
-   SMTP_SECURE=false
-   SMTP_USER=resend
-   SMTP_PASS=<API key Resend>
-   SMTP_FROM=Noreply PT Bahana <noreply@bahanapartnership.com>
-   ```
-3. Setelah domain terverifikasi, `SMTP_FROM` bisa langsung pakai `noreply@bahanapartnership.com`. **Sebelum** domain terverifikasi, kalau ingin email tetap terkirim untuk sementara (misal demo), set `SMTP_FROM` ke `Noreply PT Bahana <onboarding@resend.dev>` — sandbox sender bawaan Resend yang tidak butuh verifikasi domain, tapi kurang profesional untuk produksi jangka panjang.
+Set variabel berikut di Railway (Service Backend → Variables):
+```
+SMTP_HOST=smtp.resend.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=resend
+SMTP_PASS=<API key Resend milikmu>
+SMTP_FROM=Noreply PT Bahana <noreply@bahanapartnership.com>
+```
 
-Fitur "Lupa Password" **tidak** bergantung pada email sama sekali (memakai WhatsApp), jadi tetap berfungsi normal kapan pun status SMTP di atas.
+Setelah di-set dan Railway redeploy, semua notifikasi (jamaah baru daftar, agen baru daftar, komisi cair) akan otomatis terkirim ke email yang terdaftar di Admin Settings.
+
+Fitur "Lupa Password" **tidak** bergantung pada email sama sekali (memakai WhatsApp), jadi tetap berfungsi normal terlepas dari status SMTP.
 
 ---
 
