@@ -140,29 +140,25 @@ Database lokal/produksi saat ini mungkin berisi sisa data uji coba (akun bernama
 3. Restart server → data demo bersih (paket, agen, jamaah, pembayaran) akan dibuat ulang.
 4. Setelah puas, kembalikan `SEED_DEMO_DATA=false` dan ganti data dengan data asli.
 
-### 4.3 SMTP / Email — ✅ Selesai & Aktif Sepenuhnya
+### 4.3 Email (Resend) — ✅ Aktif via HTTP API (bukan SMTP)
 
-Sudah disiapkan, diverifikasi, dan diuji end-to-end secara lokal:
-- Domain `bahanapartnership.com` **sudah terverifikasi di Resend** (DKIM, SPF aktif).
-- Email berhasil terkirim langsung dari alamat resmi `noreply@bahanapartnership.com` — dites 2x (kirim langsung + lewat alur pendaftaran jamaah asli), semua sukses.
-- Ditemukan & diperbaiki bug: notifikasi "Jamaah Baru Mendaftar" sebelumnya tidak pernah terkirim sama sekali karena kodenya nyasar di endpoint yang tidak dipakai halaman `/daftar` — sudah dipindah ke endpoint yang benar.
-- Sudah ditambahkan **1 penerima notifikasi default** (`nurrwisataharamain@gmail.com`, subscribe ke ketiga event: Jamaah Baru, Komisi Cair, Agen Baru) via Admin Settings → Pengaturan Penerima Notifikasi Email. Tambah/ubah penerima lain dari halaman yang sama.
+Perjalanan setup ini menemukan masalah infrastruktur penting: **Railway memblokir koneksi keluar (outbound) ke port SMTP standar** (587 dan 465 dua-duanya gagal dengan "connection timeout" dari Railway, padahal sukses dari luar Railway) — ini kebijakan anti-spam umum di banyak platform PaaS, bukan masalah kredensial atau domain.
 
-**Satu-satunya langkah tersisa: pindahkan kredensial ini ke Railway** (saat ini baru ada di `.env` lokal untuk testing):
+**Solusinya:** kode diubah untuk mengirim email lewat **Resend HTTP API** (`https://api.resend.com/emails`) alih-alih SMTP. HTTP API berjalan di atas HTTPS (port 443) yang tidak mungkin diblokir, karena port itu juga dipakai aplikasi ini sendiri untuk berjalan. Variabel `SMTP_PASS` tetap dipakai apa adanya sebagai Resend API key — tidak perlu variabel baru.
 
-Set variabel berikut di Railway (Service Backend → Variables):
+**Status saat ini — semua sudah teruji & berjalan:**
+- Domain `bahanapartnership.com` terverifikasi di Resend (DKIM, SPF aktif).
+- Endpoint pendaftaran jamaah (`/daftar`) sudah benar memicu notifikasi (bug sebelumnya: notifikasi nyasar di endpoint yang tidak dipakai — sudah diperbaiki).
+- Penerima notifikasi sudah didaftarkan via Admin Settings → Pengaturan Penerima Notifikasi Email (bisa tambah/hapus dari sana kapan saja).
+- Diuji end-to-end lewat form pendaftaran asli di production — email benar-benar terkirim, tercatat "Terkirim" di Laporan SMTP.
+
+**Variabel di Railway yang relevan** (`SMTP_PORT`/`SMTP_SECURE`/`SMTP_HOST` tidak lagi dipakai kode, boleh dibiarkan atau dihapus — tidak berpengaruh):
 ```
-SMTP_HOST=smtp.resend.com
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER=resend
-SMTP_PASS=<API key Resend milikmu>
+SMTP_PASS=<API key Resend>
 SMTP_FROM=Noreply PT Bahana <noreply@bahanapartnership.com>
 ```
 
-Setelah di-set dan Railway redeploy, semua notifikasi (jamaah baru daftar, agen baru daftar, komisi cair) akan otomatis terkirim ke email yang terdaftar di Admin Settings.
-
-Fitur "Lupa Password" **tidak** bergantung pada email sama sekali (memakai WhatsApp), jadi tetap berfungsi normal terlepas dari status SMTP.
+Fitur "Lupa Password" **tidak** bergantung pada email sama sekali (memakai WhatsApp), jadi tetap berfungsi normal terlepas dari status email.
 
 ---
 
