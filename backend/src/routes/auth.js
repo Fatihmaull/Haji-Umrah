@@ -6,6 +6,7 @@ const db = require('../db');
 const { authenticateToken, signToken } = require('../middleware/auth');
 const { logAudit } = require('../utils/audit');
 const { encrypt, decrypt } = require('../utils/crypto');
+const { sendNotification } = require('../utils/emailService');
 
 // Helper untuk menghasilkan referral code acak & unik
 function generateReferralCode() {
@@ -182,6 +183,27 @@ router.post('/register-jamaah', (req, res) => {
                       `INSERT INTO nwh_notifications (id, role, title, message, type, link)
                        VALUES (?, ?, ?, ?, ?, ?)`,
                       [notifId, 'operasional', 'Jamaah Baru Mendaftar', `Jamaah ${full_name} baru saja mendaftar mandiri.`, 'info', '/admin/jamaah']
+                    );
+
+                    // 7. Notifikasi email ke penerima terdaftar (nwh_email_config).
+                    // Sebelumnya event 'pendaftaran_jamaah' ini hanya ada di rute
+                    // /api/jamaah/register yang tidak dipakai frontend manapun — halaman
+                    // /daftar sesungguhnya memanggil endpoint ini (register-jamaah).
+                    sendNotification(
+                      'pendaftaran_jamaah',
+                      'Pendaftaran Jamaah Baru',
+                      `<h3>Pendaftaran Jamaah Baru Berhasil</h3>
+                       <p>Telah terdaftar jamaah baru secara mandiri di sistem:</p>
+                       <ul>
+                         <li><strong>Nama Lengkap:</strong> ${full_name}</li>
+                         <li><strong>Nomor Telepon:</strong> ${phone_number}</li>
+                         <li><strong>Email:</strong> ${email}</li>
+                         <li><strong>Pilihan Paket:</strong> ${paket || 'Umrah Standar'}</li>
+                         <li><strong>Harga Paket:</strong> Rp ${new Intl.NumberFormat('id-ID').format(hargaPaket)}</li>
+                         <li><strong>NUP:</strong> ${generatedNup}</li>
+                         <li><strong>Referral Agen:</strong> ${agentId ? 'Referral Code: ' + referral_code : 'Pendaftaran Langsung'}</li>
+                         <li><strong>Waktu Pendaftaran:</strong> ${new Date().toLocaleString('id-ID')}</li>
+                       </ul>`
                     );
 
                     const token = signToken(
