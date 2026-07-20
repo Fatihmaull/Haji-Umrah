@@ -3,7 +3,7 @@ const router = express.Router();
 const db = require('../db');
 const { authenticateToken, signToken } = require('../middleware/auth');
 const { access, stripSensitive, filterWritableFields, OWNED_AGEN } = require('./collectionPolicy');
-const { sendNotification } = require('../utils/emailService');
+const { sendNotification, sendEmail } = require('../utils/emailService');
 
 const multer = require('multer');
 const path = require('path');
@@ -748,16 +748,35 @@ function afterAgentApproved(agentId, cb) {
         const passwordHash = bcrypt.hashSync(randomPassword, 10);
 
         db.run(
-          `INSERT INTO users (id, email, password_hash, full_name, role) 
+          `INSERT INTO users (id, email, password_hash, full_name, role)
            VALUES (?, ?, ?, ?, 'agent')`,
           [newUserId, agent.email, passwordHash, agent.nama],
           (insErr) => {
             if (!insErr) {
               // Update agent record's user_id and store temp_password
               db.run(
-                'UPDATE nwh_agents SET user_id = ?, temp_password = ? WHERE id = ?', 
+                'UPDATE nwh_agents SET user_id = ?, temp_password = ? WHERE id = ?',
                 [newUserId, randomPassword, agentId],
-                () => { if (cb) cb(); }
+                () => {
+                  // Email selamat datang berisi kredensial akun -- hanya dikirim
+                  // sekali di sini, saat akun benar-benar baru dibuat (bukan di
+                  // cabang "user sudah ada" di bawah, karena tidak ada password
+                  // baru untuk dikirim di sana).
+                  sendEmail(
+                    agent.email,
+                    'Selamat Bergabung! Akun Agen Anda Telah Disetujui',
+                    `<h3>Selamat Datang, ${agent.nama}!</h3>
+                     <p>Pengajuan kemitraan agen Anda telah <strong>disetujui</strong> oleh tim kami. Berikut adalah kredensial untuk masuk ke Portal Agen:</p>
+                     <ul>
+                       <li><strong>Email:</strong> ${agent.email}</li>
+                       <li><strong>Password:</strong> ${randomPassword}</li>
+                     </ul>
+                     <p>Silakan login melalui <a href="${process.env.FRONTEND_URL || 'https://bahanapartnership.com'}/login">halaman login agen</a> menggunakan kredensial di atas.</p>
+                     <p><strong>Demi keamanan akun Anda, mohon segera ganti password setelah login pertama dan lakukan penggantian password secara berkala.</strong></p>
+                     <p>Selamat bergabung dan sukses selalu!</p>`
+                  );
+                  if (cb) cb();
+                }
               );
             } else {
               if (cb) cb();
