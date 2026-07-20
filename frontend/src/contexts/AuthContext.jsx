@@ -6,14 +6,16 @@ const AuthContext = createContext();
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
-  // Safe initialization: check if authStore exists, fallback to localStorage
+  // Safe initialization: check if authStore exists, fallback to sessionStorage.
+  // Sengaja sessionStorage (bukan localStorage) -- sesi wajib hilang begitu
+  // tab/browser ditutup, sesuai permintaan client (lihat pocketbaseClient.js).
   const getInitialUser = () => {
     try {
       if (pb.authStore?.model) return pb.authStore.model;
     } catch (e) {
       console.warn('authStore access failed:', e.message);
     }
-    const stored = localStorage.getItem('pb_auth');
+    const stored = sessionStorage.getItem('pb_auth');
     return stored ? JSON.parse(stored).model : null;
   };
 
@@ -43,8 +45,8 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     try {
       const authData = await pb.collection('users').authWithPassword(email, password, { $autoCancel: false });
-      // Store in localStorage for persistence
-      localStorage.setItem('pb_auth', JSON.stringify({
+      // Simpan ke sessionStorage (bukan localStorage) -- lihat catatan di atas.
+      sessionStorage.setItem('pb_auth', JSON.stringify({
         token: authData.token,
         model: authData.record
       }));
@@ -64,13 +66,13 @@ export const AuthProvider = ({ children }) => {
       // (harus sama dengan ProtectedAdminRoute agar tidak ada yang tertolak keliru).
       const adminRoles = ['admin', 'super_admin', 'finance', 'operasional'];
       if (!adminRoles.includes(authData.record.role)) {
-        localStorage.removeItem('pb_auth');
+        sessionStorage.removeItem('pb_auth');
         pb.authStore?.clear?.();
         throw new Error('Akun ini tidak memiliki akses ke portal admin.');
       }
 
-      // Store in localStorage
-      localStorage.setItem('pb_auth', JSON.stringify({
+      // Simpan ke sessionStorage (bukan localStorage) -- lihat catatan di atas.
+      sessionStorage.setItem('pb_auth', JSON.stringify({
         token: authData.token,
         model: authData.record
       }));
@@ -83,14 +85,14 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem('pb_auth');
+    sessionStorage.removeItem('pb_auth');
     pb.authStore?.clear?.();
     setCurrentUser(null);
     setIsAuthenticated(false);
   };
 
   const adminLogout = () => {
-    localStorage.removeItem('pb_auth');
+    sessionStorage.removeItem('pb_auth');
     pb.authStore?.clear?.();
     setCurrentUser(null);
     setIsAuthenticated(false);
