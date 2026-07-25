@@ -1227,11 +1227,42 @@ router.delete('/:col/records/:id', authenticateToken, (req, res) => {
     db.get(`SELECT * FROM ${col} WHERE id = ?`, [id], (err, row) => {
       if (err || !row) return res.status(404).json({ message: 'Record tidak ditemukan' });
 
+      // Tabel anak yang harus ikut dibersihkan saat induknya dihapus.
+      // SQLite TIDAK menegakkan FOREIGN KEY secara default (PRAGMA foreign_keys
+      // OFF), jadi klausa ON DELETE CASCADE di schema.sql tidak pernah berjalan.
+      // Akibatnya menghapus jamaah meninggalkan pembayaran/komisi/prospek yatim
+      // yang tetap ikut terhitung di laporan keuangan tapi tidak punya induk
+      // (terbukti di produksi: 1 pembayaran Rp 1.500.000 tanpa jamaah).
+      // Dibersihkan manual di sini, bukan lewat PRAGMA, supaya tidak mengubah
+      // perilaku seluruh koneksi DB menjelang rilis.
+      const CASCADE = {
+        nwh_jamaah: [
+          ['nwh_pembayaran', 'jamaah_id'], ['nwh_komisi', 'jamaah_id'],
+          ['prospek_akad', 'jamaah_id'], ['nwh_jamaah_dokumen', 'jamaah_id'],
+          ['nwh_jamaah_kesehatan', 'jamaah_id'], ['nwh_invoice', 'jamaah_id'],
+          ['refund_requests', 'jamaah_id'], ['nwh_surat_rekomendasi', 'jamaah_id'],
+        ],
+      };
+
       const doDelete = () => {
-        db.run(`DELETE FROM ${col} WHERE id = ?`, [id], function (err) {
-          if (err) return res.status(500).json({ message: err.message });
-          if (this.changes === 0) return res.status(404).json({ message: 'Record tidak ditemukan' });
-          res.json({ id });
+        const children = CASCADE[col] || [];
+        let pending = children.length;
+
+        const removeParent = () => {
+          db.run(`DELETE FROM ${col} WHERE id = ?`, [id], function (err) {
+            if (err) return res.status(500).json({ message: err.message });
+            if (this.changes === 0) return res.status(404).json({ message: 'Record tidak ditemukan' });
+            res.json({ id });
+          });
+        };
+
+        if (!pending) return removeParent();
+        children.forEach(([childTable, fk]) => {
+          db.run(`DELETE FROM ${childTable} WHERE ${fk} = ?`, [id], (cErr) => {
+            // Tabel anak bisa saja belum ada di DB lama -- jangan gagalkan penghapusan.
+            if (cErr) console.warn(`[CASCADE] gagal bersihkan ${childTable}:`, cErr.message);
+            if (--pending === 0) removeParent();
+          });
         });
       };
 
