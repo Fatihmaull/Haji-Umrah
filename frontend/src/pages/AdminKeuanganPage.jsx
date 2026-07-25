@@ -95,6 +95,23 @@ const AdminKeuanganPage = () => {
       }
       setRefunds(refundList);
 
+      // 5. Fetch pengajuan pencairan komisi (nwh_komisi_pencairan_history via API).
+      // Ini BEDA dari komisi yang "belum dicairkan": ini adalah pengajuan yang
+      // benar-benar disubmit agen dan menunggu diproses admin. Notifikasi
+      // "antrean perlu diproses" + tombol "Proses Komisi" harus mengacu ke SINI,
+      // bukan ke total komisi earned -- kalau tidak, notifikasi muncul padahal
+      // tidak ada pengajuan apa pun untuk diproses (tombolnya mengarah ke halaman
+      // yang kosong).
+      let pencairanRequests = [];
+      try {
+        const res = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/pencairan/all`, {
+          headers: { 'Authorization': `Bearer ${pb.authStore.token}` }
+        });
+        if (res.ok) pencairanRequests = await res.json();
+      } catch (err) {
+        console.error('Failed to fetch pencairan requests:', err);
+      }
+
       // --- CALCULATE STATS ---
       // Revenue Inflow: uang yang benar-benar sudah masuk.
       // CATATAN: sebelumnya filter ini memakai status 'Terverifikasi'/'Selesai'
@@ -115,7 +132,11 @@ const AdminKeuanganPage = () => {
       // Outflow 1: Commission paid out (status_pencairan = 'Dicairkan')
       const paidCommissions = commList.filter(c => c.status_pencairan === 'Dicairkan');
       const totalCommPaid = paidCommissions.reduce((sum, c) => sum + (c.nominal_komisi || 0), 0);
-      const pendingCommissions = commList.filter(c => c.status_pencairan === 'Pending' || c.status_pencairan === 'pending' || c.status === 'pending').reduce((sum, c) => sum + (c.nominal_komisi || 0), 0);
+      // "Antrean perlu diproses" = pengajuan pencairan yang MENUNGGU persetujuan
+      // admin (status 'Menunggu'), bukan total komisi yang belum dicairkan.
+      const pendingCommissions = (pencairanRequests || [])
+        .filter(r => r.status === 'Menunggu')
+        .reduce((sum, r) => sum + (r.nominal_komisi || r.jumlah || 0), 0);
 
       // Outflow 2: Approved refunds (status = 'Disetujui')
       const approvedRefunds = refundList.filter(r => r.status === 'Disetujui');
