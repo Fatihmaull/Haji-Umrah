@@ -68,16 +68,30 @@ const AdminRefundManagementPage = () => {
     }
   };
 
+  // Status refund datang dalam DUA kosakata: alur aplikasi nyata menulis Title
+  // Case Indonesia ('Menunggu Review'/'Disetujui'/'Ditolak'), sedangkan sebagian
+  // data (mis. seed demo) memakai lowercase Inggris ('pending'/'approved'/
+  // 'rejected'). Tanpa normalisasi, badge tampil mentah "pending"/"approved",
+  // warnanya salah, dan filter dropdown tidak cocok. Helper ini memetakan
+  // keduanya ke satu bentuk kanonik.
+  const refundStatusInfo = (raw) => {
+    const s = (raw || '').toLowerCase();
+    if (['disetujui', 'approved', 'selesai'].includes(s)) return { label: s === 'selesai' ? 'Selesai' : 'Disetujui', kind: 'approved' };
+    if (['ditolak', 'rejected', 'ditolak otomatis'].includes(s)) return { label: s === 'ditolak otomatis' ? 'Ditolak Otomatis' : 'Ditolak', kind: 'rejected' };
+    return { label: 'Menunggu Review', kind: 'pending' };
+  };
+
   const filteredRefunds = refunds.filter(r => {
-    const matchSearch = (r.nama_jamaah || '').toLowerCase().includes(search.toLowerCase()) || 
+    const matchSearch = (r.nama_jamaah || '').toLowerCase().includes(search.toLowerCase()) ||
                         (r.nama_agen || '').toLowerCase().includes(search.toLowerCase());
-    const matchStatus = filterStatus === 'Semua' || r.status === filterStatus;
+    const matchStatus = filterStatus === 'Semua' || refundStatusInfo(r.status).label === filterStatus;
     return matchSearch && matchStatus;
   });
 
   const getSlaIndicator = (slaDateStr, status) => {
     if (!slaDateStr) return null;
-    if (['Disetujui', 'Ditolak', 'Ditolak Otomatis', 'Selesai'].includes(status)) return null;
+    // SLA hanya relevan untuk yang masih menunggu diproses.
+    if (refundStatusInfo(status).kind !== 'pending') return null;
 
     const deadline = new Date(slaDateStr);
     const today = new Date();
@@ -223,14 +237,14 @@ const AdminRefundManagementPage = () => {
                     </TableCell>
                     <TableCell>
                       <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                        ['Disetujui', 'Selesai'].includes(r.status) ? 'bg-green-100 text-green-700' :
-                        ['Ditolak', 'Ditolak Otomatis'].includes(r.status) ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
+                        refundStatusInfo(r.status).kind === 'approved' ? 'bg-green-100 text-green-700' :
+                        refundStatusInfo(r.status).kind === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
                       }`}>
-                        {r.status || 'Pending'}
+                        {refundStatusInfo(r.status).label}
                       </span>
                     </TableCell>
                     <TableCell className="text-right">
-                      {['pending', 'pending', 'menunggu review'].includes((r.status || '').toLowerCase()) ? (
+                      {refundStatusInfo(r.status).kind === 'pending' ? (
                         <div className="flex flex-col gap-2 items-end">
                           <input 
                             placeholder="Catatan persetujuan/penolakan..." 
