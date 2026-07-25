@@ -52,8 +52,12 @@ const AdminKeuanganPage = () => {
     setLoading(true);
     try {
       // 1. Fetch verified/all payments
+      // expand jamaah_id supaya tabel "Validasi Pembayaran Pending" bisa
+      // menampilkan NAMA jamaah, bukan UUID mentah (render-nya memang sudah
+      // membaca p.expand.jamaah_id.nama, tapi expand-nya tidak pernah diminta).
       const paymentList = await pb.collection('nwh_pembayaran').getFullList({
         sort: '-created',
+        expand: 'jamaah_id',
         $autoCancel: false
       });
       setPayments(paymentList);
@@ -92,8 +96,16 @@ const AdminKeuanganPage = () => {
       setRefunds(refundList);
 
       // --- CALCULATE STATS ---
-      // Revenue Inflow: status is 'Terverifikasi' or 'Selesai'
-      const approvedPayments = paymentList.filter(p => p.status === 'Terverifikasi' || p.status === 'Selesai');
+      // Revenue Inflow: uang yang benar-benar sudah masuk.
+      // CATATAN: sebelumnya filter ini memakai status 'Terverifikasi'/'Selesai'
+      // yang TIDAK PERNAH dipakai sistem -- status nwh_pembayaran yang valid
+      // adalah 'Lunas' | 'Sebagian' | 'Pending' | 'Overdue'. Akibatnya
+      // approvedPayments selalu kosong dan Total Pendapatan, grafik arus kas,
+      // serta Saluran Pembayaran selalu menampilkan Rp 0 walau pembayaran
+      // sudah masuk. 'Sebagian' ikut dihitung karena dananya memang sudah
+      // diterima, hanya belum melunasi seluruh tagihan.
+      const LUNAS_STATUSES = ['Lunas', 'Sebagian', 'Terverifikasi', 'Selesai'];
+      const approvedPayments = paymentList.filter(p => LUNAS_STATUSES.includes(p.status));
       const totalInflow = approvedPayments.reduce((sum, p) => sum + (p.jumlah || 0), 0);
       
       const pendingList = paymentList.filter(p => p.status === 'pending' || p.status === 'Pending');
