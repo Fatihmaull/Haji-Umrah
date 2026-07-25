@@ -8,7 +8,12 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-const uploadsDir = path.join(__dirname, '../../uploads');
+// Harus konsisten dengan server.js (static serving) & collections.js (upload
+// generik) -- keduanya menghormati UPLOADS_DIR agar file tersimpan di
+// persistent volume Railway. Sebelumnya file ini hardcode path lokal, jadi
+// gambar reward tersimpan di direktori sementara yang tidak pernah dibaca
+// oleh /uploads (dan hilang tiap redeploy karena bukan di volume).
+const uploadsDir = process.env.UPLOADS_DIR ? path.resolve(process.env.UPLOADS_DIR) : path.join(__dirname, '../../uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }

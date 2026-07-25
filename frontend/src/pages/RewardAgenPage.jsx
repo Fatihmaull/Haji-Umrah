@@ -116,7 +116,7 @@ const RewardAgenPage = () => {
           rewards.map(r => (
             <div key={r.id} className="bg-white border border-gray-200 rounded-2xl overflow-hidden hover:shadow-lg transition-shadow">
               <div className="h-40 bg-gray-100 flex items-center justify-center">
-                {r.gambar ? <img src={r.gambar} alt={r.nama} className="w-full h-full object-cover" /> : <Gift className="w-12 h-12 text-gray-300" />}
+                {r.gambar ? <img src={`${import.meta.env.VITE_API_URL || ''}${r.gambar}`} alt={r.nama} className="w-full h-full object-cover" /> : <Gift className="w-12 h-12 text-gray-300" />}
               </div>
               <div className="p-5">
                 <h4 className="font-bold text-gray-900 mb-1">{r.nama}</h4>

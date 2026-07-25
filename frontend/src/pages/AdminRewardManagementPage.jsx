@@ -150,7 +150,7 @@ const AdminRewardManagementPage = () => {
   const rewardColumns = [
     { 
       header: 'Gambar', 
-      render: (row) => row.gambar ? <img src={row.gambar} alt={row.nama} className="w-12 h-12 rounded object-cover" /> : <div className="w-12 h-12 bg-gray-200 flex items-center justify-center rounded"><Gift className="w-6 h-6 text-gray-400" /></div> 
+      render: (row) => row.gambar ? <img src={`${import.meta.env.VITE_API_URL || ''}${row.gambar}`} alt={row.nama} className="w-12 h-12 rounded object-cover" /> : <div className="w-12 h-12 bg-gray-200 flex items-center justify-center rounded"><Gift className="w-6 h-6 text-gray-400" /></div>
     },
     { header: 'Nama Reward', accessor: 'nama' },
     { header: 'Deskripsi', accessor: 'deskripsi' },
