@@ -545,6 +545,33 @@ router.post('/:col/records', uploadMiddleware, (req, res) => {
       const decision = access(col, 'create', req.user);
       if (!decision.ok) return res.status(decision.status).json({ message: decision.message });
 
+      // Cegah pendaftaran agen ganda dengan email yang sama.
+      // nwh_agents.email tidak punya constraint UNIQUE (hanya referral_code),
+      // dan pendaftaran agen bersifat publik -- akibatnya satu orang bisa
+      // mendaftar berkali-kali dan tiap kali dapat record agen BARU yang kosong,
+      // sementara jamaah/komisi/omzet menempel di salah satu record saja.
+      // Terjadi nyata di produksi: 1 email -> 3 record agen approved, hanya 1
+      // yang memegang data. Pencarian agen saat login pakai db.get() tanpa
+      // ORDER BY, jadi record mana yang "menang" tidak deterministik.
+      if (col === 'nwh_agents' && data.email) {
+        return db.get(
+          'SELECT id FROM nwh_agents WHERE LOWER(email) = LOWER(?)',
+          [data.email],
+          (dupErr, dupRow) => {
+            if (dupErr) return res.status(500).json({ message: dupErr.message });
+            if (dupRow) {
+              return res.status(400).json({
+                message: 'Email ini sudah terdaftar sebagai agen. Silakan gunakan email lain, atau hubungi admin bila Anda merasa ini akun Anda.'
+              });
+            }
+            proceedCreate();
+          }
+        );
+      }
+
+      proceedCreate();
+
+      function proceedCreate() {
       getColumns(col, (cols) => {
         const crypto = require('crypto');
         const id = data.id || crypto.randomUUID();
@@ -672,11 +699,13 @@ router.post('/:col/records', uploadMiddleware, (req, res) => {
         const finalizeJamaahInsert = () => {
           if (col === 'nwh_jamaah' && !data.nup && cols.includes('nup')) {
             const currentYear = new Date().getFullYear();
+            // Ambil NUP tertinggi, BUKAN COUNT(*) -- lihat catatan di auth.js.
             db.get(
-              "SELECT COUNT(*) as count FROM nwh_jamaah WHERE nup LIKE ?",
+              "SELECT nup FROM nwh_jamaah WHERE nup LIKE ? ORDER BY nup DESC LIMIT 1",
               [`NUP-${currentYear}-%`],
               (nErr, row) => {
-                const nextNum = (row ? row.count : 0) + 1;
+                const lastNum = row && row.nup ? parseInt(String(row.nup).split('-').pop(), 10) : 0;
+                const nextNum = (Number.isNaN(lastNum) ? 0 : lastNum) + 1;
                 const paddedNum = String(nextNum).padStart(4, '0');
                 proceedInsert(`NUP-${currentYear}-${paddedNum}`);
               }
@@ -712,6 +741,7 @@ router.post('/:col/records', uploadMiddleware, (req, res) => {
           finalizeJamaahInsert();
         }
       });
+      } // akhir proceedCreate
     });
   };
 

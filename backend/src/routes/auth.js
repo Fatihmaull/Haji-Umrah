@@ -139,8 +139,12 @@ router.post('/register-jamaah', (req, res) => {
               const hargaPaket = pRow ? pRow.harga : 0;
               const currentYear = new Date().getFullYear();
 
-              db.get("SELECT COUNT(*) as count FROM nwh_jamaah WHERE nup LIKE ?", [`NUP-${currentYear}-%`], (nupErr, nupRow) => {
-                const nextNum = (nupRow ? nupRow.count : 0) + 1;
+              // Ambil NUP tertinggi, BUKAN COUNT(*). Dengan COUNT, menghapus satu
+              // jamaah membuat nomor berikutnya mundur dan menabrak NUP yang sudah
+              // dipakai (terbukti di produksi: NUP-2026-0002 terpakai 2x).
+              db.get("SELECT nup FROM nwh_jamaah WHERE nup LIKE ? ORDER BY nup DESC LIMIT 1", [`NUP-${currentYear}-%`], (nupErr, nupRow) => {
+                const lastNum = nupRow && nupRow.nup ? parseInt(String(nupRow.nup).split('-').pop(), 10) : 0;
+                const nextNum = (Number.isNaN(lastNum) ? 0 : lastNum) + 1;
                 const paddedNum = String(nextNum).padStart(4, '0');
                 const generatedNup = `NUP-${currentYear}-${paddedNum}`;
                 const encryptedIdNum = identity_number ? encrypt(identity_number) : null;
