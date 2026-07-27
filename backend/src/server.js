@@ -117,11 +117,25 @@ const uploadsDir = process.env.UPLOADS_DIR ? path.resolve(process.env.UPLOADS_DI
 app.use('/uploads', express.static(uploadsDir));
 app.use(express.static(path.join(__dirname, '../../frontend/dist')));
 
+// /favicon.ico: banyak crawler (termasuk Google) & browser lama mengakses path
+// ini langsung. Tanpa penanganan eksplisit, SPA fallback di bawah mengembalikan
+// index.html (HTML, bukan gambar) sehingga favicon tidak terbaca. Arahkan ke
+// logo PNG yang sebenarnya.
+app.get('/favicon.ico', (req, res) => {
+  res.sendFile(path.join(__dirname, '../../frontend/dist/favicon.png'));
+});
+
 // Route fallback to React app (Single Page Application routing)
 // IMPORTANT: must NOT intercept /assets/ or static files will serve index.html
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api') || req.path.startsWith('/assets/') || req.path.startsWith('/uploads/')) {
     return next();
+  }
+  // Jangan kembalikan index.html untuk request file statis yang tidak ditemukan
+  // (mis. /sesuatu.png, /robots.txt jika file belum ada) -- kembalikan 404 agar
+  // crawler & tooling tidak menerima HTML dengan content-type keliru.
+  if (path.extname(req.path)) {
+    return res.status(404).send('Not found');
   }
   res.sendFile(path.join(__dirname, '../../frontend/dist/index.html'));
 });

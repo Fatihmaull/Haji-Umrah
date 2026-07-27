@@ -1,0 +1,21 @@
+# robots.txt — PT Bahana Optimal Mandiri (Nur Wisata Haramain / Badar)
+# Izinkan semua mesin pencari mengindeks halaman publik.
+
+User-agent: *
+Allow: /
+
+# Halaman privat (portal login & dashboard) tidak perlu diindeks.
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /admin-dashboard
+Disallow: /login
+Disallow: /jamaah-login
+Disallow: /jamaah-dashboard
+Disallow: /dashboard
+Disallow: /manajemen-
+Disallow: /komisi-finance
+Disallow: /pipeline-penjualan
+Disallow: /prospek-akad
+Disallow: /profil-agen
+
+Sitemap: https://bahanapartnership.com/sitemap.xml
